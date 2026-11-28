@@ -41,6 +41,7 @@ public class MrFx {
         /** 多边形拖尾：用于自制弹药尾迹 */
         polyTrail = new Effect(20f, e -> {
             float r = 10f * e.fout();
+            blurUnderlay(e.x, e.y, 4, r, e.rotation + Time.time * 3f, Color.white);
             Drawf.light(e.x, e.y, r * 1.3f, darkYellow, 0.5f * e.fout());
 
             Draw.color(Color.white, 0.7f * e.fout());
@@ -54,6 +55,7 @@ public class MrFx {
             float rot = e.rotation + Time.time * 2.2f;
             float r = 46f * e.fout();
 
+            blurUnderlay(e.x, e.y, 4, r, rot, darkAmber);
             Drawf.light(e.x, e.y, r * 1.5f, darkAmber, 0.6f * e.fout());
 
             Draw.color(Color.white, 0.9f * e.fout());
@@ -74,6 +76,7 @@ public class MrFx {
             float rot = e.rotation + Time.time * 2.2f;
             float r = 46f * p;
 
+            blurUnderlay(e.x, e.y, 6, r, rot, darkAmber);
             Drawf.light(e.x, e.y, r * 1.5f, darkAmber, 0.6f * e.fout());
             Drawf.light(e.x, e.y, r * 0.8f, darkYellow, 0.7f * e.fout());
 
@@ -93,6 +96,7 @@ public class MrFx {
             float p = e.finpow();
             float rot = e.rotation + Time.time * 3f + e.fin() * 90f;
 
+            blurUnderlay(e.x, e.y, 6, 60f * p, rot, darkAmber);
             Drawf.light(e.x, e.y, 70f * p, darkAmber, 0.7f * e.fout());
             Drawf.light(e.x, e.y, 40f * p, darkYellow, 0.8f * e.fout());
 
@@ -112,6 +116,7 @@ public class MrFx {
         launchEcho = new Effect(26f, e -> {
             float r = 4f + e.finpow() * 130f;
 
+            blurUnderlay(e.x, e.y, 6, r, e.rotation + Time.time * 1.5f, darkYellow);
             Drawf.light(e.x, e.y, r, darkYellow, 0.4f * e.fout());
 
             Draw.color(Color.white, 0.7f * e.fout());
@@ -130,6 +135,7 @@ public class MrFx {
             float p = e.finpow();
             float rot = e.rotation + Time.time * 2.5f;
 
+            blurUnderlay(e.x, e.y, 4, 20f * p, rot, darkAmber);
             Drawf.light(e.x, e.y, 42f * p, darkAmber, 0.5f * e.fout());
 
             // 三层菱形自下而上扫描，像打印机逐层成形
@@ -157,6 +163,7 @@ public class MrFx {
             float dx = Mathf.cosDeg(e.rotation), dy = Mathf.sinDeg(e.rotation);
             float px = -dy, py = dx;
 
+            blurUnderlay(e.x, e.y, 4, 12f, e.rotation, darkYellow);
             Drawf.light(e.x, e.y, 40f, darkYellow, 0.45f * e.fout());
 
             for(int s = -1; s <= 1; s += 2){
@@ -180,6 +187,7 @@ public class MrFx {
             float p = e.finpow();
             float rot = e.rotation + Time.time * 1.5f;
 
+            blurUnderlay(e.x, e.y, 4, 30f * p, rot, darkYellow);
             Drawf.light(e.x, e.y, 36f * p, darkYellow, 0.6f * e.fout());
 
             Draw.color(Color.white, 0.85f * e.fout());
@@ -190,6 +198,178 @@ public class MrFx {
             Lines.stroke(1f * e.fout());
             Lines.square(e.x, e.y, 24f * p, rot + 45f);
 
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /* ================= 新增：几何风格特效（任务 5） ================= */
+
+        /** 六边形爆发 */
+        hexBurst = new Effect(28f, e -> {
+            float p = e.finpow();
+            float r = 34f * p;
+            float rot = e.rotation + Time.time * 2.4f;
+            blurUnderlay(e.x, e.y, 6, r, rot, darkAmber);
+            Drawf.light(e.x, e.y, r * 1.4f, darkYellow, 0.5f * e.fout());
+            Draw.color(Color.white, 0.9f * e.fout());
+            Lines.stroke(2.2f * e.fout() + 0.3f);
+            Lines.poly(e.x, e.y, 6, r, rot);
+            Draw.color(Color.white, 0.45f * e.fout());
+            Lines.stroke(1.2f);
+            Lines.poly(e.x, e.y, 6, r * 0.6f, -rot);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 三角形脉冲 */
+        triPulse = new Effect(24f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 3.2f;
+            float r = 26f * p;
+            blurUnderlay(e.x, e.y, 3, r, rot, darkYellow);
+            Draw.color(Color.white, 0.85f * e.fout());
+            Lines.stroke(2f * e.fout() + 0.3f);
+            Lines.poly(e.x, e.y, 3, r, rot);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 菱形冲击波 */
+        diamondShock = new Effect(30f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + 45f + Time.time * 1.8f;
+            float r = 40f * p;
+            blurUnderlay(e.x, e.y, 4, r, rot, darkAmber);
+            Drawf.light(e.x, e.y, r * 1.3f, darkAmber, 0.45f * e.fout());
+            Draw.color(Color.white, 0.8f * e.fout());
+            Lines.stroke(2.4f * e.fout() + 0.4f);
+            Lines.poly(e.x, e.y, 4, r, rot);
+            Draw.color(Color.white, 0.4f * e.fout());
+            Lines.stroke(1.1f);
+            Lines.poly(e.x, e.y, 4, r * 0.55f, rot);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 方形波纹 */
+        squareWave = new Effect(26f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 2f;
+            float r = 30f * p;
+            blurUnderlay(e.x, e.y, 4, r, rot + 45f, darkYellow);
+            Draw.color(Color.white, 0.8f * e.fout());
+            Lines.stroke(2f * e.fout() + 0.3f);
+            Lines.square(e.x, e.y, r, rot);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 棱镜扫射：三条放射线旋转 */
+        prismSweep = new Effect(24f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 5f;
+            float r = 42f * p;
+            blurUnderlay(e.x, e.y, 6, r * 0.7f, rot, darkAmber);
+            Draw.color(Color.white, 0.75f * e.fout());
+            Lines.stroke(1.6f);
+            for(int i = 0; i < 3; i++){
+                Lines.lineAngle(e.x, e.y, rot + i * 120f, r);
+            }
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 星芒闪光 */
+        starFlash = new Effect(30f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 1.2f;
+            float r = 36f * p;
+            blurUnderlay(e.x, e.y, 4, r * 0.8f, rot, darkYellow);
+            Draw.color(Color.white, 0.9f * e.fout());
+            Lines.stroke(2f * e.fout() + 0.3f);
+            Lines.poly(e.x, e.y, 4, r, rot);
+            Lines.lineAngle(e.x, e.y, rot, r * 1.4f);
+            Lines.lineAngle(e.x, e.y, rot + 90f, r * 1.4f);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 六边形冲击波 */
+        hexShockwave = new Effect(34f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 0.9f;
+            blurUnderlay(e.x, e.y, 6, 44f * p, rot, darkAmber);
+            Draw.color(Color.white, 0.7f * e.fout());
+            Lines.stroke(2.2f * e.fout() + 0.3f);
+            Lines.poly(e.x, e.y, 6, 48f * p, rot);
+            Draw.color(Color.white, 0.35f * e.fout());
+            Lines.stroke(1.2f);
+            Lines.poly(e.x, e.y, 6, 26f * p, -rot);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 镜片飞散：五片菱形向外散开 */
+        mirrorShards = new Effect(34f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 4f;
+            blurUnderlay(e.x, e.y, 4, 18f * p, rot, darkYellow);
+            for(int i = 0; i < 5; i++){
+                float ang = rot + i * 72f;
+                float d = 26f * p;
+                float sx = e.x + Mathf.cosDeg(ang) * d;
+                float sy = e.y + Mathf.sinDeg(ang) * d;
+                Draw.color(Color.white, 0.8f * e.fout());
+                Lines.stroke(1.5f * e.fout() + 0.2f);
+                Lines.poly(sx, sy, 4, 8f * p, ang);
+            }
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 极光爆发：多层六边形错位扩散 */
+        auroraBurst = new Effect(40f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 1.1f;
+            blurUnderlay(e.x, e.y, 6, 40f * p, rot, darkAmber);
+            for(int i = 0; i < 3; i++){
+                Draw.color(Color.white, (0.55f - i * 0.15f) * e.fout());
+                Lines.stroke(1.8f * e.fout() + 0.2f);
+                Lines.poly(e.x, e.y, 6, (30f + i * 12f) * p, rot + i * 30f);
+            }
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 回声脉冲：双六边形环 */
+        echoPulse = new Effect(30f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 1.6f;
+            float r = 14f + 46f * p;
+            blurUnderlay(e.x, e.y, 6, r, rot, darkYellow);
+            Draw.color(Color.white, 0.6f * e.fout());
+            Lines.stroke(1.8f * e.fout() + 0.2f);
+            Lines.poly(e.x, e.y, 6, r, rot);
+            Lines.poly(e.x, e.y, 6, r * 0.72f, -rot);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 虚空裂隙：双层菱形反向旋转 */
+        voidRift = new Effect(46f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 2.8f;
+            blurUnderlay(e.x, e.y, 4, 30f * p, rot, darkAmber);
+            Draw.color(Color.white, 0.85f * e.fout());
+            Lines.stroke(2.2f * e.fout() + 0.4f);
+            Lines.poly(e.x, e.y, 4, 36f * p, rot);
+            Draw.color(Color.white, 0.5f * e.fout());
+            Lines.stroke(1.2f);
+            Lines.poly(e.x, e.y, 4, 20f * p, -rot);
+            Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 十字闪光 */
+        crossFlash = new Effect(22f, e -> {
+            float p = e.finpow();
+            float rot = e.rotation + Time.time * 3f;
+            float r = 34f * p;
+            blurUnderlay(e.x, e.y, 4, r * 0.5f, rot, darkYellow);
+            Draw.color(Color.white, 0.9f * e.fout());
+            Lines.stroke(2f * e.fout() + 0.3f);
+            Lines.lineAngle(e.x, e.y, rot, r);
+            Lines.lineAngle(e.x, e.y, rot + 90f, r);
+            Lines.lineAngle(e.x, e.y, rot + 180f, r);
+            Lines.lineAngle(e.x, e.y, rot + 270f, r);
             Draw.reset();
         }).layer(Layer.effect);
 
@@ -211,6 +391,25 @@ public class MrFx {
         Draw.reset();
     }
 
+    /** 航母载机指示：围绕圆心均匀分布 max 个小菱形，已装载的用亮色填充 */
+    public static void carrierPips(float x, float y, float radius, int loaded, int max, Color color){
+        if(max <= 0) return;
+        for(int i = 0; i < max; i++){
+            float ang = -90f + i * (360f / max) + Time.time * 0.4f;
+            float px = x + Mathf.cosDeg(ang) * radius;
+            float py = y + Mathf.sinDeg(ang) * radius;
+            if(i < loaded){
+                Draw.color(color, 0.95f);
+                Fill.poly(px, py, 4, 3.2f, ang);
+            }else{
+                Draw.color(color, 0.35f);
+                Lines.stroke(1f);
+                Lines.poly(px, py, 4, 3.2f, ang);
+            }
+        }
+        Draw.reset();
+    }
+
     /** 直线进度条：几何风格，替代圆形进度环。位于 (x, y) 处，以中心点居中 */
     public static void bar(float x, float y, float width, float progress, Color color){
         float h = 4f;
@@ -222,10 +421,30 @@ public class MrFx {
     }
 
 
+    /**
+     * 高斯模糊近似底层：先在原特效下方铺一层“同色不透明几何体”，
+     * 再叠加若干层外扩、快速衰减的半透明同色多边形来模拟高斯模糊。
+     * 所有几何特效在绘制主体之前调用它，即可获得“模糊底衬 + 锐利亮层”的镜潮风格。
+     */
+    public static void blurUnderlay(float x, float y, int sides, float radius, float rotation, Color color){
+        if(radius <= 0.05f) return;
+        // 不透明底层（与主体同色）
+        Draw.color(color, 0.88f);
+        Fill.poly(x, y, sides, radius, rotation);
+        // 高斯模糊近似：多层外扩 + 指数衰减
+        for(int i = 1; i <= 4; i++){
+            Draw.color(color, 0.16f / i);
+            Fill.poly(x, y, sides, radius + i * 2.6f, rotation + i * 3f);
+        }
+        Draw.reset();
+    }
+
     /** 通用几何特效核心：暗层偏黄软光晕（高斯模糊近似）+ 亮层纯白低透明描边 */
     private static void geom(Effect.EffectContainer e, int sides, float baseRadius, float spin){
         float p = e.finpow();
         float rot = e.rotation + Time.time * spin + e.fin() * 60f;
+
+        blurUnderlay(e.x, e.y, sides, baseRadius * p, rot, darkAmber);
 
         Drawf.light(e.x, e.y, baseRadius * 1.6f * p, darkAmber, 0.5f * e.fout());
         Drawf.light(e.x, e.y, baseRadius * 0.9f * p, darkYellow, 0.65f * e.fout());

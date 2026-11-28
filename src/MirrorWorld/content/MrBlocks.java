@@ -28,6 +28,7 @@ import mindustry.type.Item;
 import mindustry.type.ItemStack;
 import mindustry.type.LiquidStack;
 import mindustry.type.UnitType;
+import mindustry.ui.Styles;
 import mindustry.world.Block;
 import mindustry.world.Tile;
 import mindustry.world.meta.BuildVisibility;
@@ -120,6 +121,8 @@ public class MrBlocks {
     /* ================= 炮塔 ================= */
     public static Block glintTurret, shardScatter, facetLancer, mirageArc, echoRipple,
             prismCyclone, abyssLance, haloBeam, veilSegment, prismRepair;
+    /* 新增炮塔（不受尺寸限制） */
+    public static Block prismMortar, mirrorShotgun, voidPulsar, auroraRail;
 
     /* ================= 单位生产 ================= */
     public static Block shardAssembler, skyForge, facetUpgrader, prismUpgrader,
@@ -1460,6 +1463,178 @@ public class MrBlocks {
         }};
 
         /* ============================================================
+         *  新增炮塔（任务 6）：不限尺寸，从 3x3 到 7x7
+         * ============================================================ */
+        mirrorShotgun = new ItemTurret("mirror-shotgun") {{
+            requirements(Category.turret, ItemStack.with(mirrorShard, 150, facetPlate, 90, prismCrystal, 60));
+            size = 3;
+            health = 620;
+            range = 200f;
+            reload = 45f;
+            shootCone = 35f;
+            rotateSpeed = 7f;
+            recoil = 3f;
+            shootY = 4f;
+            shootSound = Sounds.shootScatter;
+            targetAir = true;
+            targetGround = true;
+            coolant = consumeCoolant(0.15f);
+
+            ammo(
+                    mirrorShard, new FlakBulletType(5f, 9) {{
+                        width = 7f;
+                        height = 9f;
+                        lifetime = 45f;
+                        ammoMultiplier = 4f;
+                        splashDamage = 10f;
+                        splashDamageRadius = 18f;
+                        hitEffect = despawnEffect = MrFx.triPulse;
+                    }},
+                    lumenCrystal, new FlakBulletType(5.4f, 14) {{
+                        width = 8f;
+                        height = 10f;
+                        lifetime = 45f;
+                        ammoMultiplier = 4f;
+                        splashDamage = 18f;
+                        splashDamageRadius = 26f;
+                        status = StatusEffects.burning;
+                        statusDuration = 120f;
+                        hitEffect = despawnEffect = MrFx.triPulse;
+                    }}
+            );
+        }};
+
+        prismMortar = new ItemTurret("prism-mortar") {{
+            requirements(Category.turret, ItemStack.with(mirrorShard, 260, facetPlate, 180, prismCrystal, 220, mirrorAlloy, 120));
+            size = 4;
+            health = 1400;
+            range = 480f;
+            reload = 150f;
+            shootCone = 12f;
+            rotateSpeed = 1.8f;
+            recoil = 5f;
+            shootY = 6f;
+            inaccuracy = 1.5f;
+            targetAir = false;
+            targetGround = true;
+            shootSound = Sounds.shootBig;
+            ammoUseEffect = Fx.casing1;
+            coolant = consumeCoolant(0.25f);
+
+            ammo(
+                    prismCrystal, new ArtilleryBulletType(2.4f, 90f) {{
+                        width = 12f;
+                        height = 14f;
+                        lifetime = 200f;
+                        splashDamage = 60f;
+                        splashDamageRadius = 58f;
+                        backColor = Color.valueOf("6a6a7a");
+                        frontColor = Color.valueOf("d8d8e8");
+                        hitEffect = despawnEffect = MrFx.diamondShock;
+                        shootEffect = MrFx.crossFlash;
+                    }},
+                    voidOre, new ArtilleryBulletType(2.2f, 140f) {{
+                        width = 14f;
+                        height = 16f;
+                        lifetime = 210f;
+                        splashDamage = 95f;
+                        splashDamageRadius = 72f;
+                        backColor = Color.valueOf("4a2a5a");
+                        frontColor = Color.valueOf("e0d0ff");
+                        hitEffect = despawnEffect = MrFx.voidRift;
+                    }}
+            );
+        }};
+
+        voidPulsar = new ItemTurret("void-pulsar") {{
+            requirements(Category.turret, ItemStack.with(voidOre, 900, prismCrystal, 500, mirrorAlloy, 450, phaseGlass, 300, echoChip, 250));
+            size = 6;
+            health = 4200;
+            range = 360f;
+            reload = 260f;
+            shootCone = 20f;
+            rotateSpeed = 1.1f;
+            recoil = 8f;
+            shootY = 8f;
+            targetAir = true;
+            targetGround = true;
+            shootSound = Sounds.shootBig;
+            coolant = consumeCoolant(0.5f);
+
+            ammo(
+                    voidOre, new BasicBulletType(3.2f, 260f) {{
+                        width = 20f;
+                        height = 26f;
+                        lifetime = 140f;
+                        pierce = true;
+                        pierceCap = 6;
+                        splashDamage = 80f;
+                        splashDamageRadius = 90f;
+                        trailLength = 20;
+                        trailWidth = 4f;
+                        backColor = Color.valueOf("4a2a5a");
+                        frontColor = Color.valueOf("e0d0ff");
+                        hitEffect = despawnEffect = MrFx.hexShockwave;
+                        shootEffect = MrFx.auroraBurst;
+                    }},
+                    abyssCore, new BasicBulletType(3.4f, 380f) {{
+                        width = 24f;
+                        height = 30f;
+                        lifetime = 150f;
+                        pierce = true;
+                        pierceCap = 10;
+                        splashDamage = 130f;
+                        splashDamageRadius = 110f;
+                        trailLength = 24;
+                        trailWidth = 5f;
+                        backColor = Color.valueOf("3a1a4a");
+                        frontColor = Color.valueOf("e8d8ff");
+                        hitEffect = despawnEffect = MrFx.voidRift;
+                        shootEffect = MrFx.auroraBurst;
+                    }}
+            );
+        }};
+
+        auroraRail = new PowerTurret("aurora-rail") {{
+            requirements(Category.turret, ItemStack.with(prismLens, 600, echoChip, 500, abyssCore, 300, resonantAlloy, 700, veilFiber, 400));
+            size = 7;
+            health = 5200;
+            range = 520f;
+            reload = 260f;
+            shootCone = 8f;
+            rotateSpeed = 0.9f;
+            recoil = 10f;
+            shake = 4f;
+            shootEffect = Fx.lancerLaserShoot;
+            heatColor = Color.valueOf("ffd24a");
+            chargeSound = Sounds.chargeLancer;
+            shootSound = Sounds.shootLancer;
+            moveWhileCharging = false;
+            accurateDelay = false;
+            consumePower(45f);
+            coolant = consumeCoolant(0.8f);
+            shoot.firstShotDelay = 90f;
+
+            shootType = new LaserBulletType(520f) {{
+                colors = new Color[]{
+                        Color.valueOf("ffd24a").a(0.4f),
+                        Color.valueOf("fff0b0"),
+                        Color.white
+                };
+                chargeEffect = Fx.lancerLaserCharge;
+                hitEffect = Fx.hitLancer;
+                hitSize = 8f;
+                lifetime = 30f;
+                drawSize = 700f;
+                length = 540f;
+                pierceCap = 12;
+                buildingDamageMultiplier = 0.5f;
+                armorMultiplier = 6f;
+                ammoMultiplier = 1f;
+            }};
+        }};
+
+        /* ============================================================
          *  单位生产：镜潮孵化与升级链
          * ============================================================ */
         shardAssembler = new UnitFactory("shard-assembler") {{
@@ -2048,21 +2223,27 @@ public class MrBlocks {
             public void buildConfiguration(Table table){
                 ButtonGroup<TextButton> group = new ButtonGroup<>();
                 group.setMinCheckCount(0);
+                group.setMaxCheckCount(1);
 
                 for(int i = 0; i < recipes.length; i++){
                     Recipe r = recipes[i];
                     int idx = i;
 
-                    TextButton b = new TextButton(r.output.item.localizedName);
-                    b.changed(() -> configure(b.isChecked() ? idx : -1));
+                    // 使用 togglet 样式，使“已选中”状态在重新打开界面后依然可见
+                    TextButton b = new TextButton(r.output.item.localizedName, Styles.togglet);
                     group.add(b);
+                    // 打开界面时恢复上次选中的配方（选中态常亮）
+                    b.setChecked(i == recipeIndex);
+                    // setChecked 之后再绑定监听，避免初始化时误触发 configure
+                    b.changed(() -> configure(b.isChecked() ? idx : -1));
                     table.add(b).size(190f, 46f).pad(4f).left().row();
                 }
             }
 
             @Override
             public Integer config(){
-                return recipeIndex;
+                // 未选择配方时返回 null：蓝图/存档不会写入无效配方，重新建造也保持“无选择”
+                return recipeIndex >= 0 ? recipeIndex : null;
             }
 
             @Override

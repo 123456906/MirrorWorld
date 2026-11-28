@@ -65,7 +65,9 @@ public class MirrorSystemPlanets {
             r.waveTeam = Team.crux;
             r.waves = true;
             r.fire = false;
-            r.ambientLight.set(Color.valueOf("FF856315"));
+            // 任务 9：镜界锁定为夜晚——开启光照系统并使用极暗环境光
+            r.lighting = true;
+            r.ambientLight.set(Color.valueOf("0d0d16"));
             r.weather.add(new Weather.WeatherEntry(Weathers.sandstorm));
             r.env = Env.terrestrial;
             r.placeRangeCheck = true;

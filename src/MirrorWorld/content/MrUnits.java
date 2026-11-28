@@ -1,6 +1,7 @@
 package MirrorWorld.content;
 
 import arc.graphics.Color;
+import arc.graphics.g2d.Draw;
 import arc.math.Mathf;
 import arc.util.Time;
 import mindustry.content.Fx;
@@ -19,6 +20,7 @@ import mindustry.gen.Sounds;
 import mindustry.gen.Unit;
 import mindustry.gen.UnitEntity;
 import mindustry.gen.UnitWaterMove;
+import mindustry.graphics.Layer;
 import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import mindustry.world.Block;
@@ -132,11 +134,10 @@ public class MrUnits {
         public float launchReload = 18f;
         public float launchSpeed = 3.6f;
 
-        float buildCounter;
-        float launchCounter;
-
-        // 按航母实体ID分别保存舰载单位，避免不同航母共用舰载机列表。
+        // 按航母实体ID分别保存舰载单位与计时，避免不同航母共享状态。
         private static final Map<Integer, ArrayList<Unit>> stored = new HashMap<>();
+        private static final Map<Integer, Float> buildCounters = new HashMap<>();
+        private static final Map<Integer, Float> launchCounters = new HashMap<>();
 
         public CarrierAbility(UnitType type){
             this.type = type;
@@ -153,54 +154,58 @@ public class MrUnits {
             return copy;
         }
 
-        @Override
-        public void update(Unit carrier){
-            ArrayList<Unit> hangar = stored.computeIfAbsent(carrier.id, id -> new ArrayList<>());
-
-            // 航母死亡后，清除尚未放出的舰载机，避免残留引用。
-            if(carrier.dead || carrier.health <= 0f){
-                stored.remove(carrier.id);
-                return;
+        /** 取单位身上的航母能力（用于 HUD 与绘制），没有则返回 null。 */
+        public static CarrierAbility of(Unit unit){
+            if(unit == null || unit.type == null) return null;
+            for(Ability a : unit.type.abilities){
+                if(a instanceof CarrierAbility) return (CarrierAbility)a;
             }
+            return null;
+        }
 
-            // 统计场上同队同类单位 + 航母内部待命单位。
-            int active = hangar.size();
-            for(Unit other : Groups.unit){
-                if(other.type == type && other.team == carrier.team) active++;
+        /** 当前已装载（已生产完成、待发射）的舰载机数量。 */
+        public static int loaded(Unit carrier){
+            if(carrier == null) return 0;
+            ArrayList<Unit> hangar = stored.get(carrier.id);
+            return hangar == null ? 0 : hangar.size();
+        }
+
+        /** 当前建造进度 0~1（满编时为 0）。 */
+        public static float buildProgress(Unit carrier){
+            CarrierAbility a = of(carrier);
+            if(a == null) return 0f;
+            Float c = buildCounters.get(carrier.id);
+            return c == null ? 0f : Mathf.clamp(c / a.reload);
+        }
+
+        /** 玩家按钮：发射该航母全部已生产完成的舰载机。 */
+        public static void launchAll(Unit carrier){
+            CarrierAbility a = of(carrier);
+            if(a != null) a.launchAllInternal(carrier);
+        }
+
+        /** 玩家按钮：发射一架。 */
+        public static void launchOne(Unit carrier){
+            CarrierAbility a = of(carrier);
+            if(a == null) return;
+            if(net.client()) return;
+            ArrayList<Unit> hangar = stored.get(carrier.id);
+            if(hangar == null || hangar.isEmpty()) return;
+            a.launchFromDeck(carrier, hangar);
+        }
+
+        private void launchAllInternal(Unit carrier){
+            // 只允许服务端/单人生效，避免多人模式下客户端本地刷单位
+            if(net.client()) return;
+            ArrayList<Unit> hangar = stored.get(carrier.id);
+            if(hangar == null) return;
+            while(!hangar.isEmpty()){
+                launchFromDeck(carrier, hangar);
             }
+        }
 
-            // 舰载机先在航母内部生产，不加入战场实体组。
-            buildCounter += Time.delta;
-            if(active < max && buildCounter >= reload){
-                buildCounter = 0f;
-                Unit aircraft = type.create(carrier.team);
-                aircraft.x = carrier.x;
-                aircraft.y = carrier.y;
-                aircraft.rotation = carrier.rotation;
-                hangar.add(aircraft);
-                // “打印单位”：像单位制钞厂一样逐个在甲板上成形（几何扫描，不用圆形）
-                MrFx.craftFlash.at(carrier.x, carrier.y);
-                MrFx.unitPrint.at(carrier.x, carrier.y, carrier.rotation, type);
-            }
-
+        private void launchFromDeck(Unit carrier, ArrayList<Unit> hangar){
             if(hangar.isEmpty()) return;
-
-            // 检测范围内是否存在敌方单位。
-            boolean enemyNearby = false;
-            for(Unit other : Groups.unit){
-                if(other.team != carrier.team && !other.dead &&
-                        Mathf.dst(carrier.x, carrier.y, other.x, other.y) <= detectRange){
-                    enemyNearby = true;
-                    break;
-                }
-            }
-            if(!enemyNearby) return;
-
-            // 有敌人时，逐架从甲板滑出，避免一次性全部堆在同一位置。
-            launchCounter += Time.delta;
-            if(launchCounter < launchReload) return;
-            launchCounter = 0f;
-
             Unit aircraft = hangar.remove(0);
             float angle = carrier.rotation;
             float rad = angle * Mathf.degRad;
@@ -217,6 +222,91 @@ public class MrUnits {
             MrFx.mirrorWarpIn.at(aircraft.x, aircraft.y, angle);
             MrFx.polyBurst.at(aircraft.x, aircraft.y);
             aircraft.add();
+        }
+
+        @Override
+        public void update(Unit carrier){
+            ArrayList<Unit> hangar = stored.computeIfAbsent(carrier.id, id -> new ArrayList<>());
+
+            // 航母死亡后，清除尚未放出的舰载机，避免残留引用。
+            if(carrier.dead || carrier.health <= 0f){
+                stored.remove(carrier.id);
+                buildCounters.remove(carrier.id);
+                launchCounters.remove(carrier.id);
+                return;
+            }
+
+            // 统计场上同队同类单位 + 航母内部待命单位。
+            int active = hangar.size();
+            for(Unit other : Groups.unit){
+                if(other.type == type && other.team == carrier.team) active++;
+            }
+
+            // 舰载机先在航母内部生产，不加入战场实体组。
+            float bc = buildCounters.getOrDefault(carrier.id, 0f);
+            if(active < max){
+                bc += Time.delta;
+                if(bc >= reload){
+                    bc = 0f;
+                    Unit aircraft = type.create(carrier.team);
+                    aircraft.x = carrier.x;
+                    aircraft.y = carrier.y;
+                    aircraft.rotation = carrier.rotation;
+                    hangar.add(aircraft);
+                    // “打印单位”：像单位制钞厂一样逐个在甲板上成形（几何扫描，不用圆形）
+                    MrFx.craftFlash.at(carrier.x, carrier.y);
+                    MrFx.unitPrint.at(carrier.x, carrier.y, carrier.rotation, type);
+                }
+            }else{
+                bc = 0f;
+            }
+            buildCounters.put(carrier.id, bc);
+
+            if(hangar.isEmpty()) return;
+
+            // 修复：不再要求附近存在敌人。无敌人时也会按间隔弹射升空，
+            // 让舰载机正常出击/巡逻，而不是永久待命。
+            float lc = launchCounters.getOrDefault(carrier.id, 0f) + Time.delta;
+            if(lc >= launchReload){
+                lc = 0f;
+                launchFromDeck(carrier, hangar);
+            }
+            launchCounters.put(carrier.id, lc);
+        }
+    }
+
+    /**
+     * 航母单位类型：在绘制本体后，叠加“建造/打印进度”与“已装载舰载机数量”的几何指示，
+     * 让玩家能直观看出舰载机是否生产完成。
+     */
+    public static class CarrierUnitType extends UnitType {
+        public CarrierUnitType(String name){
+            super(name);
+        }
+
+        @Override
+        public void drawBody(Unit unit){
+            super.drawBody(unit);
+
+            CarrierAbility ab = CarrierAbility.of(unit);
+            if(ab == null) return;
+
+            int loaded = CarrierAbility.loaded(unit);
+            int max = ab.max;
+
+            float z = Draw.z();
+            Draw.z(Layer.effect);
+
+            // 载机数量：环绕单位的小菱形（已装载为实心亮色）
+            MrFx.carrierPips(unit.x, unit.y, unit.hitSize / 2f + 10f, loaded, max, Color.valueOf("9fc4e8"));
+
+            // 建造/打印进度：未满编时在下方显示直线进度条
+            if(loaded < max){
+                float p = CarrierAbility.buildProgress(unit);
+                MrFx.bar(unit.x, unit.y - unit.hitSize / 2f - 10f, unit.hitSize, p, Color.valueOf("ffd24a").a(0.9f));
+            }
+
+            Draw.z(z);
         }
     }
 
@@ -1149,7 +1239,7 @@ public class MrUnits {
         }};
 
         // 空中航母：定期放秃鹫，近防炮+副激光
-        skylift = new UnitType("skylift") {{
+        skylift = new CarrierUnitType("skylift") {{
             constructor = UnitEntity::create;
             health = 8600f;
             speed = 1.2f;
@@ -1250,7 +1340,7 @@ public class MrUnits {
         }};
 
         // 普通航母：地面重甲平台，可连核心；核心被毁后充当核心，打印卫队、储物品、建建筑
-        ark = new UnitType("ark") {{
+        ark = new CarrierUnitType("ark") {{
             constructor = UnitWaterMove::create;
             health = 12000f;
             speed = 0.75f;

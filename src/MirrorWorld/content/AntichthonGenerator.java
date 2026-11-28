@@ -2,7 +2,9 @@ package MirrorWorld.content;
 
 import arc.graphics.Color;
 import arc.math.Mathf;
+import arc.math.Rand;
 import arc.math.geom.Vec3;
+import arc.struct.IntSeq;
 import arc.struct.IntSet;
 import arc.struct.ObjectSet;
 import arc.struct.Seq;
@@ -11,6 +13,7 @@ import arc.util.Nullable;
 import arc.util.Time;
 import arc.util.noise.Simplex;
 import mindustry.content.Blocks;
+import mindustry.game.Waves;
 import mindustry.game.Schematic;
 import mindustry.game.Schematic.Stile;
 import mindustry.game.Schematics;
@@ -256,6 +259,15 @@ public class AntichthonGenerator extends PlanetGenerator {
                 }
             }
 
+            // ===== 镜面金属地板：只在极地低地生成（任务 9） =====
+            if (!visualOnly && absLat > 0.55f && absLat < 0.72f && height < 0.34f
+                    && res.asFloor() != null && !res.asFloor().isLiquid) {
+                float mirrorNoise = Simplex.noise3d(SEED + 8200, 3, 0.5f, 1f / 5f, px, py + 4200f, pz);
+                if (mirrorNoise > 0.55f) {
+                    res = AntichthonBlocks.mirrorMetalFloor;
+                }
+            }
+
             float olivine = Simplex.noise3d(SEED + 5000, 4, 0.55f, 1f / 2f, px, py + 999f, pz);
             if (olivine > 0.55f && !visualOnly) {
                 return AntichthonBlocks.olivineSand;
@@ -414,6 +426,12 @@ public class AntichthonGenerator extends PlanetGenerator {
             }
         } catch (Exception ignored) {}
 
+        /* ===== 任务 10：边界封闭 + 空腔填充 ===== */
+        try {
+            encloseBoundary(tiles);
+            fillIsolatedCavities(tiles, spawnX, spawnY);
+        } catch (Exception ignored) {}
+
         /* ===== 装饰散布：蘑菇簇 / 石头 / 巨型蘑菇（新增） ===== */
         try {
             for (int x = 0; x < w; x++) {
@@ -441,9 +459,186 @@ public class AntichthonGenerator extends PlanetGenerator {
             }
         } catch (Exception ignored) {}
 
+        /* ===== 任务 10：敌方出生点 + 波次强度 ===== */
+        try {
+            int buildable = countBuildable(tiles);
+            float richness = oreRichness(tiles, buildable);
+            placeEnemySpawns(tiles, spawnX, spawnY, buildable);
+            setupWaves(buildable, richness, w, h);
+        } catch (Exception ignored) {}
+
         try {
             placeBlueprints(tiles, 5 + rand.nextInt(4), spawnX, spawnY);
         } catch (Exception ignored) {}
+    }
+
+    /* ================= 任务 10 辅助方法 ================= */
+
+    private boolean isPassable(Tile t){
+        return t != null && t.block() == Blocks.air && t.floor() != null;
+    }
+
+    /** 用墙体封住地图最外圈，保证扇区边界完整闭合。 */
+    private void encloseBoundary(Tiles tiles){
+        int w = tiles.width, h = tiles.height;
+        for(int x = 0; x < w; x++){
+            sealBoundary(tiles.getn(x, 0));
+            sealBoundary(tiles.getn(x, h - 1));
+        }
+        for(int y = 0; y < h; y++){
+            sealBoundary(tiles.getn(0, y));
+            sealBoundary(tiles.getn(w - 1, y));
+        }
+    }
+
+    private void sealBoundary(Tile t){
+        if(t == null || t.floor() == null || t.floor().isLiquid) return;
+        if(t.block() == Blocks.air){
+            Block wall = t.floor().wall;
+            t.setBlock(wall != null && wall != Blocks.air ? wall : Blocks.stoneWall);
+        }
+    }
+
+    /**
+     * 从出生点泛洪，标记与主腔体连通的可通行区域；
+     * 其余未连通的空地（非液体）用墙填死，避免核心被独立空腔“困住”。
+     */
+    private void fillIsolatedCavities(Tiles tiles, int spawnX, int spawnY){
+        int w = tiles.width, h = tiles.height;
+        IntSet visited = new IntSet();
+        IntSeq queue = new IntSeq();
+
+        int startIdx = spawnY * w + spawnX;
+        if(tiles.getn(spawnX, spawnY) == null) return;
+
+        visited.add(startIdx);
+        queue.add(startIdx);
+
+        int head = 0;
+        int[] dxs = {1, -1, 0, 0};
+        int[] dys = {0, 0, 1, -1};
+
+        while(head < queue.size){
+            int idx = queue.get(head++);
+            int x = idx % w;
+            int y = idx / w;
+            for(int i = 0; i < 4; i++){
+                int nx = x + dxs[i];
+                int ny = y + dys[i];
+                if(nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                int nidx = ny * w + nx;
+                if(visited.contains(nidx)) continue;
+                if(!isPassable(tiles.getn(nx, ny))) continue;
+                visited.add(nidx);
+                queue.add(nidx);
+            }
+        }
+
+        for(int y = 0; y < h; y++){
+            for(int x = 0; x < w; x++){
+                if(visited.contains(y * w + x)) continue;
+                Tile t = tiles.getn(x, y);
+                if(t == null || t.block() != Blocks.air || t.floor() == null) continue;
+                // 独立小湖不填死，保留景观与液体资源
+                if(t.floor().isLiquid) continue;
+                Block wall = t.floor().wall;
+                t.setBlock(wall != null && wall != Blocks.air ? wall : Blocks.stoneWall);
+            }
+        }
+    }
+
+    private int countBuildable(Tiles tiles){
+        int n = 0;
+        for(int y = 0; y < tiles.height; y++){
+            for(int x = 0; x < tiles.width; x++){
+                Tile t = tiles.getn(x, y);
+                if(t != null && t.block() == Blocks.air && t.floor() != null
+                        && t.floor().hasSurface() && !t.floor().isLiquid){
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    private float oreRichness(Tiles tiles, int buildable){
+        if(buildable <= 0) return 0f;
+        int oreTiles = 0;
+        for(int y = 0; y < tiles.height; y++){
+            for(int x = 0; x < tiles.width; x++){
+                Tile t = tiles.getn(x, y);
+                if(t == null) continue;
+                Block o = t.overlay();
+                if(o == AntichthonBlocks.oreMirrorShard || o == AntichthonBlocks.orePrismCrystal
+                        || o == AntichthonBlocks.oreLumenCrystal || o == AntichthonBlocks.oreVoid
+                        || o == AntichthonBlocks.oreAbyss || o == Blocks.oreCopper
+                        || o == Blocks.oreLead || o == Blocks.oreCoal
+                        || o == Blocks.oreTitanium || o == Blocks.oreThorium){
+                    oreTiles++;
+                }
+            }
+        }
+        return Mathf.clamp(oreTiles / (float)buildable / 0.12f);
+    }
+
+    /** 在远离出生点、且不在水里/墙里的空地上放置敌方出生点。 */
+    private void placeEnemySpawns(Tiles tiles, int spawnX, int spawnY, int buildable){
+        int w = tiles.width, h = tiles.height;
+        int count = 2 + Mathf.clamp((int)(buildable / 30000f), 0, 3);
+        int minDist = (int)(Math.min(w, h) * 0.3f);
+
+        int placed = 0;
+        int attempts = 0;
+        while(placed < count && attempts < 3000){
+            attempts++;
+
+            int x, y;
+            if(rand.nextBoolean()){
+                x = spawnX < w / 2 ? w / 2 + rand.nextInt(Math.max(1, w / 2 - 20)) : rand.nextInt(Math.max(1, w / 2 - 20));
+                y = 20 + rand.nextInt(Math.max(1, h - 40));
+            }else{
+                x = 20 + rand.nextInt(Math.max(1, w - 40));
+                y = spawnY < h / 2 ? h / 2 + rand.nextInt(Math.max(1, h / 2 - 20)) : rand.nextInt(Math.max(1, h / 2 - 20));
+            }
+
+            if(x < 10 || y < 10 || x >= w - 10 || y >= h - 10) continue;
+            if(Mathf.within(x, y, spawnX, spawnY, minDist)) continue;
+
+            Tile t = tiles.getn(x, y);
+            if(!isPassable(t) || t.floor().isLiquid) continue;
+
+            boolean clear = true;
+            for(int dx = -6; dx <= 6 && clear; dx++){
+                for(int dy = -6; dy <= 6; dy++){
+                    int nx = x + dx, ny = y + dy;
+                    if(nx < 0 || ny < 0 || nx >= w || ny >= h){ clear = false; break; }
+                    Tile o = tiles.getn(nx, ny);
+                    if(!isPassable(o) || o.floor().isLiquid){ clear = false; break; }
+                }
+            }
+            if(!clear) continue;
+
+            t.setOverlay(Blocks.spawn);
+            placed++;
+        }
+    }
+
+    /** 波次限制在 20~40，并按可建造面积与资源丰富度缩放规模/强度。 */
+    private void setupWaves(int buildable, float richness, int w, int h){
+        float areaScore = Mathf.clamp(buildable / (float)(w * h));
+        float richScore = Mathf.clamp(richness);
+        float combined = areaScore * 0.6f + richScore * 0.4f;
+
+        int winWave = 20 + Mathf.clamp((int)(20f * combined), 0, 20);
+        state.rules.waves = true;
+        state.rules.winWave = winWave;
+        state.rules.waveSpacing = Mathf.lerp(60f * 60f * 2.5f, 60f * 60f * 1.2f, combined);
+
+        float difficulty = Mathf.clamp(3f + combined * 9f, 3f, 12f);
+        state.rules.spawns = Waves.generate(difficulty, new Rand(sector.id),
+                state.rules.attackMode,
+                state.rules.attackMode && spawner.countGroundSpawns() == 0,
+                false);
     }
 
     private Block[] append(Block[] arr, Block b) {

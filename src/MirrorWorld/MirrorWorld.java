@@ -27,10 +27,12 @@ import mindustry.Vars;
 import mindustry.content.Planets;
 import mindustry.ctype.UnlockableContent;
 import mindustry.game.EventType.*;
+import mindustry.gen.Unit;
 import mindustry.mod.*;
 import mindustry.type.Planet;
 import mindustry.ui.Styles;
 import mindustry.world.Block;
+import mindustry.world.Tile;
 
 public class MirrorWorld extends Mod {
 
@@ -39,6 +41,16 @@ public class MirrorWorld extends Mod {
     private static final float TOGGLE_W = 220f;
     private static final float TOGGLE_H = 48f;
 
+    // 航母舰载机面板（任务 3）
+    private Table carrierHud;
+    private static final float CARRIER_W = 210f;
+    private static final float CARRIER_H = 104f;
+
+    // 镜面地板按钮（任务 9）
+    private Table mirrorHud;
+    private static final float MIRROR_W = 210f;
+    private static final float MIRROR_H = 46f;
+
     private static final String SETTING_SHOW_LAUNCHER = "mirrorworld-showlauncher";
 
     public MirrorWorld() {
@@ -46,6 +58,8 @@ public class MirrorWorld extends Mod {
 
         Events.on(ClientLoadEvent.class, e -> {
             createLinearFilterToggle();
+            createCarrierHud();
+            createMirrorHud();
             setupSettings();
             CoreLaunchers.install();
             if (Core.settings.getBool(SETTING_SHOW_LAUNCHER, true)) {
@@ -80,7 +94,7 @@ public class MirrorWorld extends Mod {
             float aspect = logo.height / (float) logo.width;
             root.add(new Image(logo)).size(400f, 400f * aspect).padTop(20f).padBottom(10f).row();
         } else {
-            root.add(new Label("MIRROR WORLD")).fontScale(2.5f).pad(20f).row();
+            root.add(new Label("PARALLAX")).fontScale(2.5f).pad(20f).row();
         }
 
         Table body = new Table();
@@ -241,6 +255,75 @@ public class MirrorWorld extends Mod {
         }
     }
 
+    // ================= 航母舰载机面板（任务 3） =================
+    private void createCarrierHud() {
+        carrierHud = new Table();
+        carrierHud.name = "carrierHud";
+        carrierHud.visible = false;
+        carrierHud.setSize(CARRIER_W, CARRIER_H);
+
+        carrierHud.button("发射一架舰载机", Styles.flatt, () -> {
+            Unit u = Vars.player == null ? null : Vars.player.unit();
+            if (u != null) MrUnits.CarrierAbility.launchOne(u);
+        }).size(CARRIER_W, 46f).padBottom(6f).row();
+
+        carrierHud.button("全部发射", Styles.flatt, () -> {
+            Unit u = Vars.player == null ? null : Vars.player.unit();
+            if (u != null) MrUnits.CarrierAbility.launchAll(u);
+        }).size(CARRIER_W, 46f).row();
+
+        Events.run(Trigger.update, () -> {
+            if (carrierHud == null || Core.scene == null || Core.scene.root == null) return;
+
+            Unit u = Vars.player == null ? null : Vars.player.unit();
+            boolean show = u != null && MrUnits.CarrierAbility.of(u) != null;
+            carrierHud.visible = show;
+
+            if (carrierHud.parent == null) {
+                Core.scene.root.addChild(carrierHud);
+            }
+            if (show && carrierHud.parent != null) {
+                carrierHud.toFront();
+                carrierHud.setPosition(24f, Core.scene.getHeight() / 2f - CARRIER_H / 2f);
+            }
+        });
+    }
+
+    // ================= 镜面地板按钮（任务 9） =================
+    private void createMirrorHud() {
+        mirrorHud = new Table();
+        mirrorHud.name = "mirrorHud";
+        mirrorHud.visible = false;
+        mirrorHud.setSize(MIRROR_W, MIRROR_H);
+
+        mirrorHud.button("Mirror", Styles.flatt, () -> {
+            // 从内置镜像生成器（AntichthonGenerator）生成的扇区中选择进入
+            if (Vars.ui != null && Vars.ui.planet != null) {
+                Vars.ui.planet.show();
+            }
+        }).size(MIRROR_W, MIRROR_H);
+
+        Events.run(Trigger.update, () -> {
+            if (mirrorHud == null || Core.scene == null || Core.scene.root == null) return;
+
+            Unit u = Vars.player == null ? null : Vars.player.unit();
+            boolean show = false;
+            if (u != null && Vars.world != null) {
+                Tile t = Vars.world.tileWorld(u.x, u.y);
+                show = t != null && t.floor() == AntichthonBlocks.mirrorMetalFloor;
+            }
+            mirrorHud.visible = show;
+
+            if (mirrorHud.parent == null) {
+                Core.scene.root.addChild(mirrorHud);
+            }
+            if (show && mirrorHud.parent != null) {
+                mirrorHud.toFront();
+                mirrorHud.setPosition(24f, Core.scene.getHeight() / 2f - CARRIER_H / 2f - MIRROR_H - 12f);
+            }
+        });
+    }
+
     // ================= 内容加载 =================
     @Override
     public void loadContent() {
@@ -301,6 +384,14 @@ public class MirrorWorld extends Mod {
                     c.shownPlanets = allPlanets;
                 }
             }
+            // 任务 8：反转原版星球解锁——原本直接解锁的关闭，原本锁定的打开，
+            // 以突出“镜界”主题。
+            Planets.serpulo.alwaysUnlocked = false;
+            Planets.erekir.alwaysUnlocked = false;
+            Planets.tantros.alwaysUnlocked = true;
+            Planets.tantros.accessible = true;
+            Planets.tantros.visible = true;
+
             Log.info("All vanilla content unlocked on all planets!");
         });
 

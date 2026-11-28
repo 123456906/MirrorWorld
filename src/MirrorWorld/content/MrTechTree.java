@@ -154,6 +154,12 @@ public class MrTechTree {
                 TechTree.node(haloBeam, with(prismLens, 400, echoChip, 300, resonantAlloy, 250), () -> {});
                 TechTree.node(veilSegment, with(veilFiber, 200, mirrorAlloy, 150), () -> {});
                 TechTree.node(prismRepair, with(prismCrystal, 200, phaseGlass, 100), () -> {});
+
+                /* 新增炮塔 */
+                TechTree.node(mirrorShotgun, with(prismCrystal, 300, facetPlate, 200), () -> {});
+                TechTree.node(prismMortar, with(prismCrystal, 400, mirrorAlloy, 200), () -> {});
+                TechTree.node(voidPulsar, with(voidOre, 900, resonantAlloy, 500), () -> {});
+                TechTree.node(auroraRail, with(prismLens, 600, echoChip, 500, abyssCore, 300), () -> {});
             });
 
             /* ================= 单位生产 ================= */

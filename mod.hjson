@@ -1,8 +1,8 @@
 #the mod name as displayed in-game
-displayName: "MirrorWorld"
+displayName: "Parallax"
 
 #the internal name of your mod
-name: "MirrorWorld"
+name: "mirror-world"
 
 #your name
 author: "无固定作者"

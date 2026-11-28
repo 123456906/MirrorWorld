@@ -1,13 +1,19 @@
 package MirrorWorld.content;
 
+import arc.Events;
 import arc.graphics.Color;
+import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.TextureRegion;
 import arc.math.geom.Vec3;
 import arc.struct.ObjectSet;
 import arc.util.Timer;
 import arc.util.noise.Simplex;
 import mindustry.content.StatusEffects;
+import mindustry.game.EventType.Trigger;
 import mindustry.gen.Groups;
+import mindustry.gen.Unit;
 import mindustry.graphics.CacheLayer;
+import mindustry.graphics.Layer;
 import mindustry.type.Liquid;
 import mindustry.world.Block;
 import mindustry.world.Tile;
@@ -81,6 +87,8 @@ public class AntichthonBlocks {
 
     public static Floor redSand, darkRedSand, rustyGravel, redRock, hematiteRock;
     public static Floor dryIce, deepDryIce, paleMoss, deepPaleMoss, olivineSand, lichen;
+    /** 镜面金属地板：只在极地低地生成，会反射其上的单位外观 */
+    public static Floor mirrorMetalFloor;
 
     /* ================= 绯红白杆菌 ================= */
     public static CrimsonFloor crimsonCarpet, whiteStalkCarpet;
@@ -105,6 +113,13 @@ public class AntichthonBlocks {
     public static class CrimsonFloor extends Floor {
         public float buildDamage = 10f;
         public CrimsonFloor(String name){
+            super(name);
+        }
+    }
+
+    /** 镜面地板：用于“踩上去才能使用的镜面按钮”判定与反射绘制。 */
+    public static class MirrorFloor extends Floor {
+        public MirrorFloor(String name){
             super(name);
         }
     }
@@ -199,6 +214,17 @@ public class AntichthonBlocks {
         }};
         lichen.wall = lichenWall;
 
+        /* ================= 镜面金属地板（任务 9） ================= */
+        mirrorMetalFloor = new MirrorFloor("mirror-metal-floor");
+        mirrorMetalFloor.mapColor.set(Color.valueOf("b8c8d8"));
+        mirrorMetalFloor.variants = 2;
+        mirrorMetalFloor.albedo = 0.4f;
+        mirrorMetalFloor.supportsOverlay = true;
+        mirrorMetalFloor.speedMultiplier = 1.05f;
+        StaticWall mirrorMetalWall = new StaticWall("mirror-metal-wall");
+        mirrorMetalWall.mapColor.set(Color.valueOf("8898a8"));
+        mirrorMetalFloor.wall = mirrorMetalWall;
+
         /* ================= 绯红白杆菌 ================= */
         crimsonCarpet = new CrimsonFloor("crimson-carpet") {{
             buildDamage = crimsonDamage;
@@ -256,6 +282,36 @@ public class AntichthonBlocks {
         giantMushroom = new TreeBlock("giant-crimson-mushroom");
 
         setupCrimsonDamage();
+
+        // 注册镜面反射绘制（世界坐标系，绘制在地板之上、单位之下）
+        Events.run(Trigger.draw, AntichthonBlocks::drawReflections);
+    }
+
+    /* ================= 镜面反射绘制（任务 9） ================= */
+
+    /** 遍历站在镜面地板上的单位，在其下方绘制一份低透明、纵向压缩的“倒影”。 */
+    public static void drawReflections(){
+        if(world == null) return;
+
+        float z = Draw.z();
+        Draw.z(Layer.block - 1f);
+
+        for(Unit u : Groups.unit){
+            if(u == null || !u.isValid()) continue;
+            Tile t = world.tileWorld(u.x, u.y);
+            if(t == null || !(t.floor() instanceof MirrorFloor)) continue;
+
+            TextureRegion icon = u.type.fullIcon;
+            if(icon == null || !icon.found()) continue;
+
+            Draw.color(u.team.color, 0.22f);
+            // 画在单位正下方，尺寸略压缩，近似镜面倒影
+            Draw.rect(icon, u.x, u.y - u.hitSize * 0.75f,
+                    icon.width * 0.5f, icon.height * 0.38f, u.rotation - 90f);
+        }
+
+        Draw.reset();
+        Draw.z(z);
     }
 
     /* ================= 第二种墙壁生成（与黑暗度并存） ================= */
