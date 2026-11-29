@@ -1517,7 +1517,7 @@ public class MrBlocks {
             inaccuracy = 1.5f;
             targetAir = false;
             targetGround = true;
-            shootSound = Sounds.shootBig;
+            shootSound = Sounds.shootReign;
             ammoUseEffect = Fx.casing1;
             coolant = consumeCoolant(0.25f);
 
@@ -1558,7 +1558,7 @@ public class MrBlocks {
             shootY = 8f;
             targetAir = true;
             targetGround = true;
-            shootSound = Sounds.shootBig;
+            shootSound = Sounds.shootReign;
             coolant = consumeCoolant(0.5f);
 
             ammo(
