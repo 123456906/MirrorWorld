@@ -147,6 +147,7 @@ public class AntichthonBlocks {
             statusDuration = 50f;
             albedo = 0.9f;
             supportsOverlay = true;
+            cacheLayer = CacheLayer.water;
             liquidDrop = liquidCO2;
             variants = 0;
             mapColor.set(Color.valueOf("6773D680"));
@@ -229,7 +230,7 @@ public class AntichthonBlocks {
         crimsonCarpet = new CrimsonFloor("crimson-carpet") {{
             buildDamage = crimsonDamage;
             mapColor.set(Color.valueOf("8e1f2e"));
-            variants = 3;
+            variants = 2;
             supportsOverlay = true;
             speedMultiplier = 0.88f;
             status = StatusEffects.corroded;
@@ -241,7 +242,7 @@ public class AntichthonBlocks {
         whiteStalkCarpet = new CrimsonFloor("white-stalk-carpet") {{
             buildDamage = crimsonDamage;
             mapColor.set(Color.valueOf("cfd6de"));
-            variants = 3;
+            variants = 2;
             supportsOverlay = true;
             speedMultiplier = 0.94f;
             albedo = 0.55f;
@@ -252,7 +253,7 @@ public class AntichthonBlocks {
         /* ================= 第二种墙壁生成用的墙 ================= */
         crimsonVeinWall = new StaticWall("crimson-vein-wall") {{
             mapColor.set(Color.valueOf("4a0c14"));
-            variants = 3;
+            variants = 2;
         }};
         crimsonWalls.add(crimsonVeinWall);
 
