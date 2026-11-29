@@ -428,12 +428,10 @@ public class MrFx {
      */
     public static void blurUnderlay(float x, float y, int sides, float radius, float rotation, Color color){
         if(radius <= 0.05f) return;
-        // 不透明底层（与主体同色）
-        Draw.color(color, 0.88f);
-        Fill.poly(x, y, sides, radius, rotation);
-        // 高斯模糊近似：多层外扩 + 指数衰减
+        // 只保留极淡的模糊外晕；去掉原本的 0.88 不透明实心色块，
+        // 避免攻击时出现一大坨突兀的黄色。
         for(int i = 1; i <= 4; i++){
-            Draw.color(color, 0.16f / i);
+            Draw.color(color, 0.055f / i);
             Fill.poly(x, y, sides, radius + i * 2.6f, rotation + i * 3f);
         }
         Draw.reset();

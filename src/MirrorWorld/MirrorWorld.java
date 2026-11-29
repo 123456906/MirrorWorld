@@ -13,6 +13,10 @@ import arc.graphics.Color;
 import arc.graphics.Texture;
 import arc.graphics.Texture.TextureFilter;
 import arc.graphics.g2d.TextureRegion;
+import arc.scene.Element;
+import arc.scene.actions.Actions;
+import arc.scene.event.ClickListener;
+import arc.scene.event.InputEvent;
 import arc.scene.ui.CheckBox;
 import arc.scene.ui.Dialog;
 import arc.scene.ui.Image;
@@ -28,6 +32,7 @@ import mindustry.content.Planets;
 import mindustry.ctype.UnlockableContent;
 import mindustry.game.EventType.*;
 import mindustry.gen.Unit;
+import mindustry.graphics.Pal;
 import mindustry.mod.*;
 import mindustry.type.Planet;
 import mindustry.ui.Styles;
@@ -84,18 +89,26 @@ public class MirrorWorld extends Mod {
         dialog.cont.clear();
         dialog.cont.margin(0f);
 
-        Table root = new Table();
-        root.setFillParent(true);
-        dialog.cont.add(root).grow();
+        // 圆角玻璃面板，居中显示
+        Table panel = new Table();
+        panel.setBackground(Styles.defaultDialog.background != null ? Styles.defaultDialog.background : Styles.black6);
+        panel.margin(18f);
 
+        // 顶部品牌区
         TextureRegion logo = Core.atlas.find("logo");
         if (!logo.found()) logo = Core.atlas.find("ui/logo");
         if (logo.found()) {
             float aspect = logo.height / (float) logo.width;
-            root.add(new Image(logo)).size(400f, 400f * aspect).padTop(20f).padBottom(10f).row();
+            panel.add(new Image(logo)).height(96f).width(96f / Math.max(0.01f, aspect)).padTop(4f).padBottom(6f).row();
         } else {
-            root.add(new Label("PARALLAX")).fontScale(2.5f).pad(20f).row();
+            Label title = new Label("PARALLAX", Styles.outlineLabel);
+            title.setColor(Pal.accent);
+            panel.add(title).padTop(6f).padBottom(4f).row();
         }
+
+        Label subtitle = new Label("MIRROR SECTOR // CONTENT TERMINAL");
+        subtitle.setColor(Color.lightGray);
+        panel.add(subtitle).padBottom(14f).row();
 
         Table body = new Table();
         body.top();
@@ -106,11 +119,19 @@ public class MirrorWorld extends Mod {
         leftScroll.setScrollingDisabled(true, false);
         leftScroll.setFadeScrollBars(false);
 
+        Table leftWrap = new Table();
+        leftWrap.setBackground(Styles.black6);
+        leftWrap.add(leftScroll).grow().pad(8f);
+
         Table rightDetail = new Table();
         rightDetail.top().left();
         ScrollPane rightScroll = new ScrollPane(rightDetail);
         rightScroll.setScrollingDisabled(true, false);
         rightScroll.setFadeScrollBars(false);
+
+        Table rightWrap = new Table();
+        rightWrap.setBackground(Styles.black3);
+        rightWrap.add(rightScroll).grow().pad(10f);
 
         Seq<Block> modBlocks = new Seq<>();
         Mods.LoadedMod thisMod = Vars.mods.getMod(MirrorWorld.class);
@@ -127,13 +148,15 @@ public class MirrorWorld extends Mod {
         // 使用标准 lambda 排序，不再依赖 Structs
         modBlocks.sort((a, b) -> a.localizedName.compareTo(b.localizedName));
 
+        Table[] selected = {null};
+
         if (modBlocks.isEmpty()) {
             rightDetail.add(new Label("暂无建筑")).pad(20f);
         } else {
             for (int i = 0; i < modBlocks.size; i++) {
                 Block b = modBlocks.get(i);
                 Table item = new Table();
-                item.setBackground(Styles.black6);
+                item.setBackground(i == 0 ? Styles.flatDown : Styles.black6);
                 item.margin(4f);
 
                 TextureRegion icon = b.uiIcon;
@@ -142,16 +165,36 @@ public class MirrorWorld extends Mod {
                 }
                 item.add(new Label(b.localizedName)).left().growX();
 
-                item.clicked(() -> updateDetail(rightDetail, b));
-                leftList.add(item).growX().padBottom(2f).row();
+                item.addListener(new ClickListener(){
+                    @Override
+                    public void enter(InputEvent event, float x, float y, int pointer, Element from){
+                        if (selected[0] != item) item.setBackground(Styles.flatOver);
+                    }
+
+                    @Override
+                    public void exit(InputEvent event, float x, float y, int pointer, Element to){
+                        if (selected[0] != item) item.setBackground(Styles.black6);
+                    }
+
+                    @Override
+                    public void clicked(InputEvent event, float x, float y){
+                        if (selected[0] != null) selected[0].setBackground(Styles.black6);
+                        selected[0] = item;
+                        item.setBackground(Styles.flatDown);
+                        updateDetail(rightDetail, b);
+                    }
+                });
+
+                if (i == 0) selected[0] = item;
+                leftList.add(item).growX().height(44f).padBottom(4f).row();
             }
 
             updateDetail(rightDetail, modBlocks.get(0));
         }
 
-        body.add(leftScroll).width(320f).growY().pad(10f);
-        body.add(rightScroll).growX().growY().pad(10f);
-        root.add(body).grow().row();
+        body.add(leftWrap).width(300f).growY().padRight(12f);
+        body.add(rightWrap).grow();
+        panel.add(body).grow().row();
 
         Table bottom = new Table();
         CheckBox showAgain = new CheckBox("不再显示");
@@ -160,18 +203,29 @@ public class MirrorWorld extends Mod {
             Core.settings.put(SETTING_SHOW_LAUNCHER, !showAgain.isChecked());
         });
         bottom.add(showAgain).padRight(20f);
-        bottom.button("进入游戏", dialog::hide).size(180f, 50f).pad(10f);
-        bottom.button("加入 QQ 群 / 反馈", () -> {
+        bottom.button("进入游戏", Styles.defaultt, dialog::hide).size(180f, 48f).pad(8f);
+        bottom.button("加入 QQ 群 / 反馈", Styles.defaultt, () -> {
             try {
                 Core.app.openURI("https://qm.qq.com/q/D9Z6lG8Urm");
             } catch (Exception e) {
                 Log.err("Failed to open URL: " + e);
             }
-        }).size(200f, 50f).pad(10f);
+        }).size(200f, 48f).pad(8f);
 
-        root.add(bottom).padBottom(20f).row();
+        panel.add(bottom).growX().padTop(12f);
 
+        // 按窗口自适应，避免小屏溢出
+        float panelW = 960f, panelH = 620f;
+        if (Core.scene != null) {
+            panelW = Math.min(960f, Math.max(480f, Core.scene.getWidth() - 80f));
+            panelH = Math.min(620f, Math.max(360f, Core.scene.getHeight() - 80f));
+        }
+        dialog.cont.add(panel).size(panelW, panelH);
+
+        // 入场过渡：整体淡入
+        dialog.color.a = 0f;
         dialog.show();
+        dialog.addAction(Actions.fadeIn(0.24f));
     }
 
     private void updateDetail(Table detail, Block b) {
@@ -180,9 +234,11 @@ public class MirrorWorld extends Mod {
         detail.margin(10f);
 
         if (b.uiIcon != null && b.uiIcon.found()) {
-            detail.add(new Image(b.uiIcon)).size(128f).pad(10f).row();
+            detail.add(new Image(b.uiIcon)).size(112f).padTop(6f).padBottom(8f).row();
         }
-        detail.add(new Label(b.localizedName)).fontScale(1.5f).pad(10f).row();
+        Label name = new Label(b.localizedName, Styles.outlineLabel);
+        name.setColor(Pal.accent);
+        detail.add(name).padBottom(10f).row();
 
         String desc = b.description;
         if (desc == null || desc.isEmpty()) {
@@ -191,7 +247,12 @@ public class MirrorWorld extends Mod {
         Label descLabel = new Label(desc);
         descLabel.setWrap(true);
         descLabel.setAlignment(Align.left);
-        detail.add(descLabel).width(600f).pad(10f).row();
+        descLabel.setColor(Color.lightGray);
+        detail.add(descLabel).width(560f).pad(8f).row();
+
+        // 切换建筑时轻微淡入，避免内容瞬间跳变
+        detail.color.a = 0f;
+        detail.addAction(Actions.fadeIn(0.16f));
     }
 
     // ================= 抗锯齿开关（主菜单右下角） =================
@@ -260,24 +321,32 @@ public class MirrorWorld extends Mod {
         carrierHud = new Table();
         carrierHud.name = "carrierHud";
         carrierHud.visible = false;
+        carrierHud.setBackground(Styles.black6);
         carrierHud.setSize(CARRIER_W, CARRIER_H);
 
-        carrierHud.button("发射一架舰载机", Styles.flatt, () -> {
+        carrierHud.button("发射一架舰载机", Styles.defaultt, () -> {
             Unit u = Vars.player == null ? null : Vars.player.unit();
             if (u != null) MrUnits.CarrierAbility.launchOne(u);
-        }).size(CARRIER_W, 46f).padBottom(6f).row();
+        }).size(CARRIER_W - 16f, 42f).padBottom(6f).row();
 
-        carrierHud.button("全部发射", Styles.flatt, () -> {
+        carrierHud.button("全部发射", Styles.defaultt, () -> {
             Unit u = Vars.player == null ? null : Vars.player.unit();
             if (u != null) MrUnits.CarrierAbility.launchAll(u);
-        }).size(CARRIER_W, 46f).row();
+        }).size(CARRIER_W - 16f, 42f).row();
 
         Events.run(Trigger.update, () -> {
             if (carrierHud == null || Core.scene == null || Core.scene.root == null) return;
 
             Unit u = Vars.player == null ? null : Vars.player.unit();
             boolean show = u != null && MrUnits.CarrierAbility.of(u) != null;
+            boolean was = carrierHud.visible;
             carrierHud.visible = show;
+
+            // 出现时淡入，避免面板硬切
+            if (show && !was) {
+                carrierHud.color.a = 0f;
+                carrierHud.addAction(Actions.fadeIn(0.18f));
+            }
 
             if (carrierHud.parent == null) {
                 Core.scene.root.addChild(carrierHud);
@@ -294,9 +363,10 @@ public class MirrorWorld extends Mod {
         mirrorHud = new Table();
         mirrorHud.name = "mirrorHud";
         mirrorHud.visible = false;
+        mirrorHud.setBackground(Styles.black6);
         mirrorHud.setSize(MIRROR_W, MIRROR_H);
 
-        mirrorHud.button("Mirror", Styles.flatt, () -> {
+        mirrorHud.button("Mirror", Styles.defaultt, () -> {
             // 从内置镜像生成器（AntichthonGenerator）生成的扇区中选择进入
             if (Vars.ui != null && Vars.ui.planet != null) {
                 Vars.ui.planet.show();
@@ -312,7 +382,13 @@ public class MirrorWorld extends Mod {
                 Tile t = Vars.world.tileWorld(u.x, u.y);
                 show = t != null && t.floor() == AntichthonBlocks.mirrorMetalFloor;
             }
+            boolean was = mirrorHud.visible;
             mirrorHud.visible = show;
+
+            if (show && !was) {
+                mirrorHud.color.a = 0f;
+                mirrorHud.addAction(Actions.fadeIn(0.18f));
+            }
 
             if (mirrorHud.parent == null) {
                 Core.scene.root.addChild(mirrorHud);

@@ -124,7 +124,8 @@ public class MrUnits {
 
     /**
      * 航母舰载机：
-     * 先在航母上生产并待命；附近出现敌方单位后，按间隔从甲板滑行放出。
+     * 先在航母上生产并待命；只有附近出现敌方单位时才按间隔自动弹射，
+     * 没有敌人时必须由玩家通过 HUD 手动放出。
      */
     public static class CarrierAbility extends Ability {
         public UnitType type;
@@ -262,14 +263,32 @@ public class MrUnits {
             }
             buildCounters.put(carrier.id, bc);
 
-            if(hangar.isEmpty()) return;
+            if(hangar.isEmpty()){
+                launchCounters.put(carrier.id, 0f);
+                return;
+            }
 
-            // 修复：不再要求附近存在敌人。无敌人时也会按间隔弹射升空，
-            // 让舰载机正常出击/巡逻，而不是永久待命。
-            float lc = launchCounters.getOrDefault(carrier.id, 0f) + Time.delta;
-            if(lc >= launchReload){
+            // 仅当探测范围内出现敌方单位时才自动弹射；否则保持待命，由 HUD 手动放出。
+            // 手动遍历，避免不同版本 Units.closestEnemy 参数个数不一致。
+            boolean enemyNear = false;
+            float detectSqr = detectRange * detectRange;
+            for(Unit other : Groups.unit){
+                if(other == carrier || other.team == carrier.team || other.dead) continue;
+                float dx = other.x - carrier.x, dy = other.y - carrier.y;
+                if(dx * dx + dy * dy <= detectSqr){
+                    enemyNear = true;
+                    break;
+                }
+            }
+            float lc = launchCounters.getOrDefault(carrier.id, 0f);
+            if(enemyNear){
+                lc += Time.delta;
+                if(lc >= launchReload){
+                    lc = 0f;
+                    launchFromDeck(carrier, hangar);
+                }
+            }else{
                 lc = 0f;
-                launchFromDeck(carrier, hangar);
             }
             launchCounters.put(carrier.id, lc);
         }
