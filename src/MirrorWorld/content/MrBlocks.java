@@ -1488,7 +1488,7 @@ public class MrBlocks {
                         ammoMultiplier = 4f;
                         splashDamage = 10f;
                         splashDamageRadius = 18f;
-                        hitEffect = despawnEffect = MrFx.triPulse;
+                        hitEffect = despawnEffect = Fx.none;
                     }},
                     lumenCrystal, new FlakBulletType(5.4f, 14) {{
                         width = 8f;
@@ -1499,7 +1499,7 @@ public class MrBlocks {
                         splashDamageRadius = 26f;
                         status = StatusEffects.burning;
                         statusDuration = 120f;
-                        hitEffect = despawnEffect = MrFx.triPulse;
+                        hitEffect = despawnEffect = Fx.none;
                     }}
             );
         }};
@@ -1517,7 +1517,7 @@ public class MrBlocks {
             inaccuracy = 1.5f;
             targetAir = false;
             targetGround = true;
-            shootSound = Sounds.shootReign;
+            shootSound = Sounds.shootBig;
             ammoUseEffect = Fx.casing1;
             coolant = consumeCoolant(0.25f);
 
@@ -1530,8 +1530,8 @@ public class MrBlocks {
                         splashDamageRadius = 58f;
                         backColor = Color.valueOf("6a6a7a");
                         frontColor = Color.valueOf("d8d8e8");
-                        hitEffect = despawnEffect = MrFx.diamondShock;
-                        shootEffect = MrFx.crossFlash;
+                        hitEffect = despawnEffect = Fx.none;
+                        shootEffect = Fx.none;
                     }},
                     voidOre, new ArtilleryBulletType(2.2f, 140f) {{
                         width = 14f;
@@ -1541,7 +1541,7 @@ public class MrBlocks {
                         splashDamageRadius = 72f;
                         backColor = Color.valueOf("4a2a5a");
                         frontColor = Color.valueOf("e0d0ff");
-                        hitEffect = despawnEffect = MrFx.voidRift;
+                        hitEffect = despawnEffect = Fx.none;
                     }}
             );
         }};
@@ -1558,7 +1558,7 @@ public class MrBlocks {
             shootY = 8f;
             targetAir = true;
             targetGround = true;
-            shootSound = Sounds.shootReign;
+            shootSound = Sounds.shootBig;
             coolant = consumeCoolant(0.5f);
 
             ammo(
@@ -1574,8 +1574,8 @@ public class MrBlocks {
                         trailWidth = 4f;
                         backColor = Color.valueOf("4a2a5a");
                         frontColor = Color.valueOf("e0d0ff");
-                        hitEffect = despawnEffect = MrFx.hexShockwave;
-                        shootEffect = MrFx.auroraBurst;
+                        hitEffect = despawnEffect = Fx.none;
+                        shootEffect = Fx.none;
                     }},
                     abyssCore, new BasicBulletType(3.4f, 380f) {{
                         width = 24f;
@@ -1589,8 +1589,8 @@ public class MrBlocks {
                         trailWidth = 5f;
                         backColor = Color.valueOf("3a1a4a");
                         frontColor = Color.valueOf("e8d8ff");
-                        hitEffect = despawnEffect = MrFx.voidRift;
-                        shootEffect = MrFx.auroraBurst;
+                        hitEffect = despawnEffect = Fx.none;
+                        shootEffect = Fx.none;
                     }}
             );
         }};

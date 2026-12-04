@@ -31,10 +31,13 @@ import mindustry.Vars;
 import mindustry.content.Planets;
 import mindustry.ctype.UnlockableContent;
 import mindustry.game.EventType.*;
+import mindustry.gen.Building;
 import mindustry.gen.Unit;
 import mindustry.graphics.Pal;
 import mindustry.mod.*;
 import mindustry.type.Planet;
+import mindustry.type.Sector;
+import mindustry.type.UnitType;
 import mindustry.ui.Styles;
 import mindustry.world.Block;
 import mindustry.world.Tile;
@@ -58,8 +61,14 @@ public class MirrorWorld extends Mod {
 
     private static final String SETTING_SHOW_LAUNCHER = "mirrorworld-showlauncher";
 
+    // 迁越目标区块加载完成后，在新区块核心旁重新生成迁越单位
+    private UnitType pendingWarpType;
+    private float pendingWarpHealth;
+
     public MirrorWorld() {
         Log.info("Loaded Mirror World mod constructor.");
+
+        Events.on(WorldLoadEvent.class, e -> spawnPendingWarp());
 
         Events.on(ClientLoadEvent.class, e -> {
             createLinearFilterToggle();
@@ -358,7 +367,83 @@ public class MirrorWorld extends Mod {
         });
     }
 
-    // ================= 镜面地板按钮（任务 9） =================
+    /** 列出所有已占领区块（可跨行星），供玩家选择迁越目标。 */
+    private void showWarpTargets(){
+        Dialog dialog = new Dialog("迁越");
+        dialog.cont.add("选择已占领的区块（可跨行星）").padBottom(8f).row();
+
+        Table list = new Table();
+        int count = 0;
+
+        for(Planet planet : Vars.content.planets()){
+            for(Sector sector : planet.sectors){
+                if(!sector.hasBase() || sector == Vars.state.getSector()) continue;
+
+                count++;
+                list.button(planet.localizedName + " - " + sector.name(), Styles.defaultt, () -> {
+                    dialog.hide();
+                    warpTo(sector);
+                }).size(460f, 46f).pad(4f).row();
+            }
+        }
+
+        if(count == 0){
+            list.add("暂无可迁越的已占领区块").pad(16f);
+        }
+
+        dialog.cont.add(new ScrollPane(list)).size(490f, 380f).row();
+        dialog.cont.button("取消", Styles.defaultt, dialog::hide).size(160f, 44f).padTop(8f);
+        dialog.show();
+    }
+
+    /** 把玩家当前附身的迁越单位送往目标区块。 */
+    private void warpTo(Sector target){
+        if(Vars.player == null || target == null || !target.hasBase()) return;
+        if(Vars.state.getSector() == target) return;
+
+        Unit unit = Vars.player.unit();
+        if(unit == null) return;
+
+        // 跨区块迁越涉及存档读写，多人模式下不处理
+        if(Vars.net.active()){
+            Vars.ui.showInfoToast("多人模式下无法迁越", 3f);
+            return;
+        }
+
+        pendingWarpType = unit.type;
+        pendingWarpHealth = unit.health;
+
+        // 单位离开当前区块，避免目标区块出现重复单位
+        unit.remove();
+
+        // playSector 会先保存当前区块，再加载目标区块
+        Vars.control.playSector(target);
+    }
+
+    /** 目标区块加载完成后，在核心旁重新生成迁越单位。 */
+    private void spawnPendingWarp(){
+        if(pendingWarpType == null) return;
+
+        UnitType type = pendingWarpType;
+        float health = pendingWarpHealth;
+        pendingWarpType = null;
+
+        Time.runTask(5f, () -> {
+            if(Vars.player == null || Vars.player.team() == null) return;
+
+            Building core = Vars.player.team().core();
+            if(core == null) return;
+
+            Unit unit = type.create(Vars.player.team());
+            unit.x = core.x;
+            unit.y = core.y;
+            unit.rotation = 90f;
+            unit.health = Math.min(unit.maxHealth, health);
+            unit.add();
+        });
+    }
+
+    // ================= 迁越按钮 =================
     private void createMirrorHud() {
         mirrorHud = new Table();
         mirrorHud.name = "mirrorHud";
@@ -366,10 +451,9 @@ public class MirrorWorld extends Mod {
         mirrorHud.setBackground(Styles.black6);
         mirrorHud.setSize(MIRROR_W, MIRROR_H);
 
-        mirrorHud.button("Mirror", Styles.defaultt, () -> {
-            // 从内置镜像生成器（AntichthonGenerator）生成的扇区中选择进入
-            if (Vars.ui != null && Vars.ui.planet != null) {
-                Vars.ui.planet.show();
+        mirrorHud.button("迁越", Styles.defaultt, () -> {
+            if (Vars.state.isCampaign()) {
+                showWarpTargets();
             }
         }).size(MIRROR_W, MIRROR_H);
 
@@ -377,11 +461,8 @@ public class MirrorWorld extends Mod {
             if (mirrorHud == null || Core.scene == null || Core.scene.root == null) return;
 
             Unit u = Vars.player == null ? null : Vars.player.unit();
-            boolean show = false;
-            if (u != null && Vars.world != null) {
-                Tile t = Vars.world.tileWorld(u.x, u.y);
-                show = t != null && t.floor() == AntichthonBlocks.mirrorMetalFloor;
-            }
+            // 必须由玩家手动附身具备迁越能力的单位，屏幕才显示迁越按钮
+            boolean show = Vars.state.isCampaign() && u != null && MrUnits.WarpAbility.has(u);
             boolean was = mirrorHud.visible;
             mirrorHud.visible = show;
 

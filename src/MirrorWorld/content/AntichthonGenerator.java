@@ -305,7 +305,10 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     @Override
     public float getSizeScl() {
-        return 2000f;
+        // 区块尺寸 = sector.rect.radius * getSizeScl()。
+        // 从 2000 降到 1200，线性尺寸缩小 40%（面积约 36%），
+        // 降低移动端生成/加载时的内存与耗时压力。
+        return 1200f;
     }
 
     @Override

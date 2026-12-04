@@ -9,7 +9,6 @@ import arc.graphics.gl.Shader;
 import arc.math.Mathf;
 import arc.math.geom.Mat3D;
 import arc.util.Log;
-import mindustry.graphics.Shaders;
 import mindustry.graphics.g3d.GenericMesh;
 import mindustry.graphics.g3d.PlanetParams;
 import mindustry.type.Planet;
@@ -20,6 +19,28 @@ import mindustry.type.Planet;
  * 分段明暗，营造“人工建造”的科技感。
  */
 public class RingMesh implements GenericMesh {
+    // 内联着色器，不依赖 shaders/ring.vert/frag 资源文件，
+    // 避免模组打包漏带资源时星环直接消失。
+    private static final String vertexShader =
+        "attribute vec4 a_position;\n" +
+        "attribute vec4 a_color;\n" +
+        "uniform mat4 u_proj;\n" +
+        "uniform mat4 u_trans;\n" +
+        "varying vec4 v_color;\n" +
+        "void main(){\n" +
+        "    v_color = a_color;\n" +
+        "    gl_Position = u_proj * u_trans * a_position;\n" +
+        "}\n";
+
+    private static final String fragmentShader =
+        "#ifdef GL_ES\n" +
+        "precision mediump float;\n" +
+        "#endif\n" +
+        "varying vec4 v_color;\n" +
+        "void main(){\n" +
+        "    gl_FragColor = v_color;\n" +
+        "}\n";
+
     /** 环带圆周分段数 */
     public static final int segments = 180;
     /** 明暗分段的“面板”数量 */
@@ -111,7 +132,7 @@ public class RingMesh implements GenericMesh {
         // 首次渲染发生在 GL 线程，此时创建/编译着色器才是安全的。
         if (shader == null && !shaderFailed) {
             try{
-                shader = new Shaders.LoadShader("ring", "ring");
+                shader = new Shader(vertexShader, fragmentShader);
             }catch(Throwable t){
                 shaderFailed = true;
                 Log.err("Ring shader failed, ring disabled: " + t);

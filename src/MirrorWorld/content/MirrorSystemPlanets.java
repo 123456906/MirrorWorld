@@ -34,12 +34,16 @@ public class MirrorSystemPlanets {
         antichthon.defaultEnv = Env.terrestrial;
 
         // 大气与光照
-        antichthon.atmosphereColor = Color.valueOf("d89070");
+        // 大气亮度降低 1/3（RGB × 2/3，保持不透明度不变）
+        antichthon.atmosphereColor = Color.valueOf("d89070").mul(2f / 3f).a(1f);
         antichthon.atmosphereRadIn = 0.02f;
         antichthon.atmosphereRadOut = 0.28f;
         antichthon.allowLaunchToNumbered = true;
         antichthon.startSector = 5;
         antichthon.defaultCore = Blocks.coreShard;
+
+        // 坦特罗斯：替换为更正式的生成器（仅使用原版方块）
+        Planets.tantros.generator = new TantrosGenerator();
 
         // 行星本体 + 人造星环（赤道环带，MultiMesh 一起渲染）
         antichthon.meshLoader = () -> new MultiMesh(
