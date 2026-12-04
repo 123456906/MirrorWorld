@@ -5,7 +5,7 @@ displayName: "Parallax"
 name: "mirror-world"
 
 #your name
-author: "滚木"
+author: "1"
 
 #the fully qualified main class of the mod
 main: "MirrorWorld.MirrorWorld"
