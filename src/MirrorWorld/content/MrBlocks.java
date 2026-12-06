@@ -1,12 +1,16 @@
 package MirrorWorld.content;
 
+import arc.Core;
+import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Lines;
+import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
 import arc.math.Mathf;
 import arc.scene.ui.Button;
 import arc.scene.ui.ButtonGroup;
+import arc.scene.ui.ScrollPane;
 import arc.scene.ui.TextButton;
 import arc.scene.ui.layout.Table;
 import arc.struct.ObjectMap;
@@ -14,6 +18,7 @@ import arc.struct.Seq;
 import arc.util.Time;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
+import mindustry.Vars;
 import mindustry.content.*;
 import mindustry.entities.Effect;
 import mindustry.entities.Units;
@@ -115,7 +120,7 @@ public class MrBlocks {
     public static Block echoContainer, mirrorVault, abyssVault;
 
     /* ================= 效果 ================= */
-    public static Block veilNode, haloProjector, auroraDome, mirrorShield, shardMine;
+    public static Block veilNode, haloProjector, auroraDome, mirrorShield, shardMine, hologramArray;
     public static Block terraformer;
 
     /* ================= 炮塔 ================= */
@@ -1048,6 +1053,17 @@ public class MrBlocks {
             cooldownBrokenBase = 0.3f;
             itemConsumer = consumeItem(veilFiber).boost();
             consumePower(5f);
+        }};
+
+        /* ============================================================
+         *  全息投影阵列：在固定槽位投影虚假炮塔/单位
+         * ============================================================ */
+        hologramArray = new HologramArray("hologram-array") {{
+            requirements(Category.effect, ItemStack.with(facetPlate, 120, mirrorAlloy, 80, lumenThread, 100, phaseGlass, 60, echoChip, 40));
+            size = 3;
+            health = 720;
+            projectorRange = 10f;
+            maxProjections = 8;
         }};
 
         shardMine = new ShockMine("shard-mine") {{
@@ -2325,6 +2341,348 @@ public class MrBlocks {
 
                 float p = useTime > 0f ? Mathf.clamp(timer / useTime) : 0f;
                 MrFx.bar(x, y - block.size * 4f - 8f, block.size * 8f, p, Color.valueOf("9fc4e8"));
+            }
+        }
+    }
+
+    /* ============================================================
+     *  全息投影阵列
+     *
+     *  - 在投影仪周围的 8 个固定槽位投影炮塔或单位
+     *  - 炮塔无限弹药、可叠在其它建筑上、无血量、不占格
+     *  - 单位只会围绕槽位小范围移动，纯视觉
+     *  - 投影数量越多，耗电越高
+     * ============================================================ */
+    public static class HologramArray extends Block{
+        public float projectorRange = 10f;
+        public int maxProjections = 8;
+
+        public HologramArray(String name){
+            super(name);
+            update = true;
+            solid = true;
+            configurable = true;
+            saveConfig = false;
+            lastConfig = new DrawDefault();
+
+            // 基础耗电 + 每个投影的额外耗电
+            consumePowerDynamic(0.2f, (HologramArrayBuild b) -> 0.2f + 0.25f * b.projections.size);
+
+            config(Integer.class, (HologramArrayBuild b, Integer i) -> {
+                if(i == null) return;
+                if(i < 0){
+                    b.projections.clear();
+                }else{
+                    b.addProjection(i);
+                }
+            });
+        }
+
+        @Override
+        public void load(){
+            super.load();
+            // 没有自带贴图时先用原版力场投影仪的贴图，避免缺图
+            if(region == null || !region.found()){
+                region = Core.atlas.find("force-projector");
+                fullIcon = region;
+            }
+        }
+
+        public static Seq<Block> projectableTurrets(){
+            Seq<Block> out = new Seq<>();
+            for(Block b : Vars.content.blocks()){
+                if(b instanceof ItemTurret){
+                    ItemTurret t = (ItemTurret)b;
+                    if(t.ammoTypes.size > 0 && t.range > 0f && t.reload > 0f) out.add(b);
+                }else if(b instanceof PowerTurret && ((PowerTurret)b).shootType != null && ((PowerTurret)b).range > 0f){
+                    out.add(b);
+                }
+            }
+            return out;
+        }
+
+        public static Seq<UnitType> projectableUnits(){
+            Seq<UnitType> out = new Seq<>();
+            for(UnitType u : Vars.content.units()){
+                if(u.fullIcon != null && u.health > 0f) out.add(u);
+            }
+            return out;
+        }
+
+        public static BulletType bulletFor(Turret turret){
+            if(turret instanceof ItemTurret){
+                for(BulletType b : ((ItemTurret)turret).ammoTypes.values()){
+                    return b;
+                }
+            }else if(turret instanceof PowerTurret){
+                return ((PowerTurret)turret).shootType;
+            }
+            return null;
+        }
+
+        public static class Projection{
+            public final int slot;
+            public final Object type;
+            public final boolean unit;
+            public final BulletType bullet;
+            public float x, y, rotation, reload, phase;
+            public Unit target;
+
+            public Projection(int slot, Object type, boolean unit){
+                this.slot = slot;
+                this.type = type;
+                this.unit = unit;
+                this.bullet = unit ? null : bulletFor((Turret)type);
+                this.phase = Mathf.random(0f, 6.283f);
+            }
+        }
+
+        public class HologramArrayBuild extends Building{
+            public final Seq<Projection> projections = new Seq<>();
+
+            public HologramArray array(){
+                return (HologramArray)block;
+            }
+
+            public float rangePixels(){
+                return array().projectorRange * tilesize;
+            }
+
+            public float slotX(int slot){
+                return x + Angles.trnsx(slot * 45f, rangePixels() * 0.6f);
+            }
+
+            public float slotY(int slot){
+                return y + Angles.trnsy(slot * 45f, rangePixels() * 0.6f);
+            }
+
+            public void addProjection(int index){
+                if(projections.size >= array().maxProjections) return;
+
+                Seq<Block> turrets = projectableTurrets();
+                Seq<UnitType> units = projectableUnits();
+
+                Object type;
+                boolean isUnit;
+
+                if(index < turrets.size){
+                    type = turrets.get(index);
+                    isUnit = false;
+                }else{
+                    int ui = index - turrets.size;
+                    if(ui < 0 || ui >= units.size) return;
+                    type = units.get(ui);
+                    isUnit = true;
+                }
+
+                int slot = -1;
+                for(int i = 0; i < array().maxProjections; i++){
+                    boolean used = false;
+                    for(Projection p : projections){
+                        if(p.slot == i){
+                            used = true;
+                            break;
+                        }
+                    }
+                    if(!used){
+                        slot = i;
+                        break;
+                    }
+                }
+
+                if(slot < 0) return;
+                projections.add(new Projection(slot, type, isUnit));
+            }
+
+            @Override
+            public void updateTile(){
+                boolean powered = power != null && power.status > 0.99f;
+
+                for(Projection p : projections){
+                    if(p.unit){
+                        p.phase += delta() * (powered ? 0.9f : 0.2f);
+                        float radius = 1.5f * tilesize;
+                        p.x = slotX(p.slot) + Mathf.cos(p.phase) * radius;
+                        p.y = slotY(p.slot) + Mathf.sin(p.phase) * radius;
+                        p.rotation = p.phase * Mathf.radDeg + 90f;
+                    }else{
+                        updateTurret(p, powered);
+                    }
+                }
+            }
+
+            private void updateTurret(Projection p, boolean powered){
+                if(p.bullet == null || !powered || !(p.type instanceof Turret)) return;
+
+                Turret turret = (Turret)p.type;
+
+                if(p.target != null && (!p.target.isValid() || p.target.dead || Mathf.dst(p.x, p.y, p.target.x, p.target.y) > turret.range)){
+                    p.target = null;
+                }
+
+                if(p.target == null){
+                    p.target = Units.closestEnemy(team, p.x, p.y, turret.range, u -> true);
+                }
+
+                if(p.target == null) return;
+
+                float targetAngle = Angles.angle(p.x, p.y, p.target.x, p.target.y);
+                p.rotation = Angles.moveToward(p.rotation, targetAngle, turret.rotateSpeed * delta());
+
+                if(p.reload > 0f) p.reload -= delta();
+
+                if(p.reload <= 0f && Angles.angleDist(p.rotation, targetAngle) < turret.shootCone){
+                    p.reload = Math.max(turret.reload, 4f);
+
+                    float len = turret.size * tilesize * 0.45f;
+                    float mx = p.x + Angles.trnsx(p.rotation, len);
+                    float my = p.y + Angles.trnsy(p.rotation, len);
+
+                    // 投影炮塔不需要弹药，直接生成子弹
+                    if(!net.client()){
+                        p.bullet.create(null, team, mx, my, p.rotation, p.bullet.damage, 1f, 1f, null);
+                    }
+
+                    if(turret.shootEffect != null){
+                        turret.shootEffect.at(mx, my, p.rotation, p.bullet.hitColor);
+                    }
+                }
+            }
+
+            @Override
+            public void draw(){
+                super.draw();
+
+                Draw.z(Layer.block + 1f);
+                boolean powered = power != null && power.status > 0.99f;
+
+                for(Projection p : projections){
+                    drawProjection(p, powered);
+                }
+
+                Draw.reset();
+                Draw.z(Layer.block);
+            }
+
+            private void drawProjection(Projection p, boolean powered){
+                TextureRegion region = p.unit ? ((UnitType)p.type).fullIcon : ((Block)p.type).region;
+                if(region == null) return;
+
+                float alpha = powered ? 0.55f : 0.22f;
+                float rot = p.unit ? p.rotation - 90f : 0f;
+
+                // 半透明本体
+                Draw.color(Color.white);
+                Draw.alpha(alpha);
+                Draw.rect(region, p.x, p.y, rot);
+
+                // 加色光晕，和原版力场一样有能量感
+                Draw.blend(Blending.additive);
+                Draw.color(team.color);
+                Draw.alpha((powered ? 0.18f : 0.06f) + 0.06f * Mathf.sin(Time.time * 0.06f + p.phase));
+                Draw.rect(region, p.x, p.y, rot);
+                Draw.blend();
+
+                // 炮塔的炮管指向
+                if(!p.unit){
+                    Block b = (Block)p.type;
+                    float len = b.size * tilesize * 0.55f;
+                    Draw.color(team.color);
+                    Draw.alpha(powered ? 0.85f : 0.25f);
+                    Lines.stroke(2.2f);
+                    Lines.line(p.x, p.y, p.x + Angles.trnsx(p.rotation, len), p.y + Angles.trnsy(p.rotation, len));
+                }
+
+                // 六边形脉冲，模拟力墙投影
+                float radius = (p.unit ? 11f : ((Block)p.type).size * tilesize * 0.5f + 4f) + Mathf.sin(Time.time * 0.05f + p.phase) * 2f;
+                Draw.color(team.color);
+                Draw.alpha(powered ? 0.5f : 0.15f);
+                Lines.stroke(1.1f);
+
+                for(int i = 0; i < 6; i++){
+                    float a1 = Time.time * 0.6f + i * 60f;
+                    float a2 = a1 + 60f;
+                    Lines.line(
+                        p.x + Angles.trnsx(a1, radius), p.y + Angles.trnsy(a1, radius),
+                        p.x + Angles.trnsx(a2, radius), p.y + Angles.trnsy(a2, radius)
+                    );
+                }
+
+                Draw.color();
+                Draw.alpha(1f);
+            }
+
+            @Override
+            public void drawSelect(){
+                super.drawSelect();
+                Draw.color(team.color);
+                Draw.alpha(0.45f);
+                Lines.stroke(1.2f);
+                Lines.circle(x, y, rangePixels());
+                Draw.color();
+                Draw.alpha(1f);
+            }
+
+            @Override
+            public void buildConfiguration(Table table){
+                table.defaults().pad(4f);
+                table.add("投影：" + projections.size + " / " + array().maxProjections).left().row();
+
+                TextButton clear = new TextButton("清除全部投影");
+                clear.clicked(() -> configure(-1));
+                table.add(clear).size(220f, 40f).left().row();
+
+                Table list = new Table();
+                list.defaults().left().pad(3f);
+                list.add("炮台（无限弹药）").color(Color.gray).left().row();
+
+                int index = 0;
+                for(Block b : projectableTurrets()){
+                    int i = index++;
+                    TextButton btn = new TextButton(b.localizedName, Styles.togglet);
+                    btn.clicked(() -> configure(i));
+                    list.add(btn).width(300f).height(40f).row();
+                }
+
+                list.add("单位（仅视觉）").color(Color.gray).left().padTop(8f).row();
+                int unitStart = index;
+                for(UnitType u : projectableUnits()){
+                    int i = unitStart++;
+                    TextButton btn = new TextButton(u.localizedName, Styles.togglet);
+                    btn.clicked(() -> configure(i));
+                    list.add(btn).width(300f).height(40f).row();
+                }
+
+                ScrollPane pane = new ScrollPane(list);
+                pane.setScrollingDisabled(true, false);
+                table.add(pane).size(330f, 320f).row();
+            }
+
+            @Override
+            public void write(Writes write){
+                super.write(write);
+                write.b(projections.size);
+                for(Projection p : projections){
+                    write.b(p.slot);
+                    write.b(p.unit ? 1 : 0);
+                    write.str(p.unit ? ((UnitType)p.type).name : ((Block)p.type).name);
+                }
+            }
+
+            @Override
+            public void read(Reads read, byte revision){
+                super.read(read, revision);
+                projections.clear();
+                int count = read.b();
+                for(int i = 0; i < count; i++){
+                    int slot = read.b();
+                    boolean unit = read.b() == 1;
+                    String name = read.str();
+                    Object type = unit ? Vars.content.unit(name) : Vars.content.block(name);
+                    if(type != null){
+                        projections.add(new Projection(slot, type, unit));
+                    }
+                }
             }
         }
     }
