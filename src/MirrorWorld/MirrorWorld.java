@@ -462,7 +462,16 @@ public class MirrorWorld extends Mod {
 
             Unit u = Vars.player == null ? null : Vars.player.unit();
             // 必须由玩家手动附身具备迁越能力的单位，屏幕才显示迁越按钮
-            boolean show = Vars.state.isCampaign() && u != null && MrUnits.WarpAbility.has(u);
+            boolean warpCapable = false;
+            if(u != null && u.type != null){
+                for(mindustry.entities.abilities.Ability a : u.type.abilities){
+                    if(a instanceof MrUnits.WarpAbility){
+                        warpCapable = true;
+                        break;
+                    }
+                }
+            }
+            boolean show = Vars.state.isCampaign() && warpCapable;
             boolean was = mirrorHud.visible;
             mirrorHud.visible = show;
 
