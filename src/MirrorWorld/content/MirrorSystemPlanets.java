@@ -24,7 +24,7 @@ public class MirrorSystemPlanets {
         MirrorWorld.content.AntichthonGenerator.loadBlueprints();
 
         // ========== 对地星 (Antichthon) ==========
-        antichthon = new Planet("antichthon", Planets.sun, 1f, 2);
+        antichthon = new Planet("antichthon", Planets.sun, 1f, 3);
         antichthon.generator = new MirrorWorld.content.AntichthonGenerator(); // 当前包直接调用即可
         antichthon.localizedName = "Antichthon";
         antichthon.visible = true;
@@ -39,7 +39,7 @@ public class MirrorSystemPlanets {
         antichthon.atmosphereRadIn = 0.02f;
         antichthon.atmosphereRadOut = 0.28f;
         antichthon.allowLaunchToNumbered = true;
-        antichthon.startSector = 5;
+        antichthon.startSector = 0;
         antichthon.defaultCore = Blocks.coreShard;
 
         // 坦特罗斯：替换为更正式的生成器（仅使用原版方块）

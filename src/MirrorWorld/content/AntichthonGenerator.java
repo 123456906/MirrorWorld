@@ -130,20 +130,29 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     @Override
     public void genTile(Vec3 pos, TileGen tile) {
-        Block floor = getBlock(pos, false);
-        if (floor == Blocks.darkPanel6) floor = Blocks.darkPanel3;
-        tile.floor = floor.asFloor();
-        tile.block = Blocks.air;
+        try{
+            Block floor = getBlock(pos, false);
+            if (floor == Blocks.darkPanel6) floor = Blocks.darkPanel3;
 
-        // ===== 墙壁生成 B / C：和黑暗度那套完全并存的第二种、第三种长墙方式 =====
-        // 放在 genTile 里而不是 postGenerate，是为了让后面的“找安全出生点”能绕开这些墙
-        Floor f = floor.asFloor();
-        if (f.liquidDrop == null) {
-            if (AntichthonBlocks.veinWall(pos, SEED + 4101, veinScale, veinThreshold)) {
-                tile.block = AntichthonBlocks.crimsonVeinWall;
-            } else if (AntichthonBlocks.blobWall(pos, SEED + 4207, blobScale, blobThreshold)) {
-                tile.block = AntichthonBlocks.crimsonBloomWall;
+            // getBlock 理论上只返回地板，但防御性处理，避免 asFloor() 为空导致整张图生成崩溃
+            Floor f = floor == null ? null : floor.asFloor();
+            if (f == null) f = Blocks.stone.asFloor();
+
+            tile.floor = f;
+            tile.block = Blocks.air;
+
+            // ===== 墙壁生成 B / C：和黑暗度那套完全并存的第二种、第三种长墙方式 =====
+            // 放在 genTile 里而不是 postGenerate，是为了让后面的“找安全出生点”能绕开这些墙
+            if (f.liquidDrop == null) {
+                if (AntichthonBlocks.veinWall(pos, SEED + 4101, veinScale, veinThreshold)) {
+                    tile.block = AntichthonBlocks.crimsonVeinWall;
+                } else if (AntichthonBlocks.blobWall(pos, SEED + 4207, blobScale, blobThreshold)) {
+                    tile.block = AntichthonBlocks.crimsonBloomWall;
+                }
             }
+        }catch(Throwable e){
+            tile.floor = Blocks.stone.asFloor();
+            tile.block = Blocks.air;
         }
     }
 
@@ -305,14 +314,13 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     @Override
     public float getSizeScl() {
-        // 区块尺寸 = sector.rect.radius * getSizeScl()。
-        // 从 2000 降到 1200，线性尺寸缩小 40%（面积约 36%），
-        // 降低移动端生成/加载时的内存与耗时压力。
-        return 1200f;
+        // 与赛普罗一致：区块尺寸 = sector.rect.radius * 3200。
+        return 3200f;
     }
 
     @Override
     public void postGenerate(Tiles tiles) {
+        try{
         int w = tiles.width;
         int h = tiles.height;
         int cx = w / 2;
@@ -473,6 +481,10 @@ public class AntichthonGenerator extends PlanetGenerator {
         try {
             placeBlueprints(tiles, 5 + rand.nextInt(4), spawnX, spawnY);
         } catch (Exception ignored) {}
+
+        }catch(Throwable e){
+            Log.err("AntichthonGenerator.postGenerate failed", e);
+        }
     }
 
     /* ================= 任务 10 辅助方法 ================= */
