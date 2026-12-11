@@ -3,6 +3,7 @@ package MirrorWorld;
 import MirrorWorld.content.AntichthonBlocks;
 import MirrorWorld.content.AntichthonGenerator;
 import MirrorWorld.content.CoreLaunchers;
+import MirrorWorld.content.CoreLauncher;
 import MirrorWorld.content.MrBlocks;
 import MirrorWorld.content.MrTechTree;
 import MirrorWorld.content.MrUnits;
@@ -540,6 +541,7 @@ public class MirrorWorld extends Mod {
 
         MrUnits.load();
         MrBlocks.load();
+        CoreLauncher.loadContent();
         MrStatus.load();
         MrMatrix.load();
         MrCustomTech.load();
