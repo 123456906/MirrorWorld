@@ -25,6 +25,9 @@ public class MrItems {
     /* ================= 原矿 ================= */
     public static Item mirrorShard, prismCrystal, lumenCrystal, voidOre, abyssOre;
 
+    /* ================= 废土金属 ================= */
+    public static Item rustOre, wasteSteel, dunePlate;
+
     /* ================= 加工材料 ================= */
     public static Item facetPlate, mirrorAlloy, lumenThread, prismLens, echoChip,
             phaseGlass, veilFiber, resonanceCell, resonantAlloy, abyssCore;
@@ -83,6 +86,29 @@ public class MrItems {
             radioactivity = 0.8f;
             explosiveness = 0.2f;
             healthScaling = 1.0f;
+        }};
+
+        /* ============================================================
+         *  废土金属
+         * ============================================================ */
+
+        // 锈矿：废土氧化铁矿石，粗糙易采，金属链的起点。
+        rustOre = new Item("rust-ore", Color.valueOf("c0783c")) {{
+            hardness = 2;
+            cost = 0.8f;
+            healthScaling = 0.3f;
+        }};
+
+        // 废土钢：粗铸再生钢材，坚固耐用，装甲与重型结构的主料。
+        wasteSteel = new Item("waste-steel", Color.valueOf("8a9098")) {{
+            cost = 1.0f;
+            healthScaling = 1.3f;
+        }};
+
+        // 沙丘装甲板：经防锈处理的重型板材，单位与大型炮塔的装甲。
+        dunePlate = new Item("dune-plate", Color.valueOf("b09060")) {{
+            cost = 1.6f;
+            healthScaling = 1.6f;
         }};
 
         /* ============================================================

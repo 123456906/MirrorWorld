@@ -4,7 +4,7 @@ import arc.graphics.Color;
 import arc.graphics.Gl;
 import arc.graphics.Mesh;
 import arc.graphics.VertexAttribute;
-import arc.graphics.gl.GL20;
+import arc.graphics.GL20;
 import arc.math.Mathf;
 import arc.math.geom.Mat3D;
 import arc.math.geom.Vec3;
@@ -129,5 +129,10 @@ public class RingMesh extends PlanetMesh{
         Gl.disable(Gl.cullFace);
         super.render(params, projection, transform);
         Gl.enable(Gl.cullFace);
+
+        // 关键：恢复原版 HexMesh 的着色器状态，避免 emissive=true 泄漏到
+        // 后续渲染的其它行星（否则别的星球会被错误地整体自发光）
+        Shaders.planet.planet = planet;
+        Shaders.planet.emissive = planet.generator != null && planet.generator.isEmissive();
     }
 }

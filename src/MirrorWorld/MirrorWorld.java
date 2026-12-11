@@ -7,6 +7,8 @@ import MirrorWorld.content.MrBlocks;
 import MirrorWorld.content.MrTechTree;
 import MirrorWorld.content.MrUnits;
 import MirrorWorld.content.MirrorSystemPlanets;
+import MirrorWorld.content.MrMatrix;
+import MirrorWorld.content.MrStatus;
 import MirrorWorld.content.PrecursorTeam;
 import arc.*;
 import arc.graphics.Color;
@@ -68,9 +70,20 @@ public class MirrorWorld extends Mod {
     public MirrorWorld() {
         Log.info("Loaded Mirror World mod constructor.");
 
+        // 反射接管原版加载画面（mod 构造器运行于加载管线中，正是替换时机）
+        swapLoadingScreen();
+
         Events.on(WorldLoadEvent.class, e -> spawnPendingWarp());
 
         Events.on(ClientLoadEvent.class, e -> {
+            MrUI.init();
+            MrMatrix.initGfx();
+            MrCustomTech.initGfx();
+            MrMenu.install();
+            MrMenu.installDeco();
+            MrTrans.init();
+            MrStory.install();
+            introHook = this::showLauncherDialog;
             createLinearFilterToggle();
             createCarrierHud();
             createMirrorHud();
@@ -80,6 +93,36 @@ public class MirrorWorld extends Mod {
                 Time.runTask(10f, this::showLauncherDialog);
             }
         });
+    }
+
+    /** 供菜单按钮打开镜界导览。 */
+    public static void openIntro() {
+        if (introHook != null) {
+            try {
+                introHook.run();
+            } catch (Throwable t) {
+                Log.err("Failed to open intro: " + t);
+            }
+        }
+    }
+
+    private static Runnable introHook;
+
+    /**
+     * 反射替换 ClientLauncher 的私有 loader 字段，让加载动画剩余部分
+     * 完全由 MrBoot 渲染。失败时静默回退原版加载画面。
+     */
+    private void swapLoadingScreen() {
+        try {
+            if (!(Vars.platform instanceof mindustry.ClientLauncher)) return;
+            java.lang.reflect.Field f = mindustry.ClientLauncher.class.getDeclaredField("loader");
+            f.setAccessible(true);
+            if (f.get(Vars.platform) instanceof MrBoot) return;
+            f.set(Vars.platform, new MrBoot());
+            Log.info("[MirrorWorld] custom loading screen installed");
+        } catch (Throwable t) {
+            Log.err("[MirrorWorld] loading screen swap failed: " + t);
+        }
     }
 
     private void setupSettings() {
@@ -93,14 +136,14 @@ public class MirrorWorld extends Mod {
     // ================= 启动界面 =================
     private void showLauncherDialog() {
         Dialog dialog = new Dialog("", Styles.defaultDialog);
-        dialog.setBackground(Styles.black8);
+        dialog.setBackground(MrUI.panelGlass != null ? MrUI.panelGlass : Styles.black8);
         dialog.setFillParent(true);
         dialog.cont.clear();
         dialog.cont.margin(0f);
 
         // 圆角玻璃面板，居中显示
         Table panel = new Table();
-        panel.setBackground(Styles.defaultDialog.background != null ? Styles.defaultDialog.background : Styles.black6);
+        panel.setBackground(MrUI.panelGlass != null ? MrUI.panelGlass : Styles.black6);
         panel.margin(18f);
 
         // 顶部品牌区
@@ -111,12 +154,12 @@ public class MirrorWorld extends Mod {
             panel.add(new Image(logo)).height(96f).width(96f / Math.max(0.01f, aspect)).padTop(4f).padBottom(6f).row();
         } else {
             Label title = new Label("PARALLAX", Styles.outlineLabel);
-            title.setColor(Pal.accent);
+            title.setColor(MrUI.mirrorAccent);
             panel.add(title).padTop(6f).padBottom(4f).row();
         }
 
         Label subtitle = new Label("MIRROR SECTOR // CONTENT TERMINAL");
-        subtitle.setColor(Color.lightGray);
+        subtitle.setColor(MrUI.mirrorAccent);
         panel.add(subtitle).padBottom(14f).row();
 
         Table body = new Table();
@@ -497,6 +540,11 @@ public class MirrorWorld extends Mod {
 
         MrUnits.load();
         MrBlocks.load();
+        MrStatus.load();
+        MrMatrix.load();
+        MrCustomTech.load();
+        MrMatrix.initGfx();
+        MrCustomTech.initGfx();
         AntichthonBlocks.load();
         AntichthonGenerator.loadBlueprints();
         PrecursorTeam.load();

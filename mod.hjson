@@ -1,5 +1,5 @@
 #the mod name as displayed in-game
-displayName: "Parallax"
+displayName: "MirrorWorld"
 
 #the internal name of your mod
 name: "mirror-world"
@@ -14,7 +14,7 @@ main: "MirrorWorld.MirrorWorld"
 description: "MADE IN CHINA"
 
 #the mod version
-version: 2.3.5
+version: 3.0.0
 
 #the minimum game build required to run this mod
 minGameVersion: 158

@@ -151,7 +151,7 @@ public class CoreLauncher extends Block {
     @Override
     public void drawPlace(int x, int y, int rotation, boolean valid){
         if(player != null && hasOne(player.team())){
-            drawPlaceText(Core.bundle.get("mirrorworld.launcher.exists"), x, y, false);
+            drawPlaceText(Core.bundle.get("mirror-world.launcher.exists"), x, y, false);
         }
     }
 
@@ -235,11 +235,11 @@ public class CoreLauncher extends Block {
             CoreLauncher l = CoreLauncher.this;
             table.table(t -> {
                 t.defaults().left().padBottom(4f);
-                t.add(Core.bundle.format("mirrorworld.launcher.level", l.launcherLevel)).row();
-                t.add(Core.bundle.format("mirrorworld.launcher.range",
-                        l.sectorRange <= 0 ? Core.bundle.get("mirrorworld.launcher.all") : String.valueOf(l.sectorRange))).row();
-                t.add(Core.bundle.format("mirrorworld.launcher.cores", l.maxCoreSize)).row();
-                t.button(Core.bundle.get("mirrorworld.launcher.openmap"), Icon.map, () -> {
+                t.add(Core.bundle.format("mirror-world.launcher.level", l.launcherLevel)).row();
+                t.add(Core.bundle.format("mirror-world.launcher.range",
+                        l.sectorRange <= 0 ? Core.bundle.get("mirror-world.launcher.all") : String.valueOf(l.sectorRange))).row();
+                t.add(Core.bundle.format("mirror-world.launcher.cores", l.maxCoreSize)).row();
+                t.button(Core.bundle.get("mirror-world.launcher.openmap"), Icon.map, () -> {
                     deselect();
                     ui.planet.show();
                 }).size(200f, 44f).padTop(6f).row();

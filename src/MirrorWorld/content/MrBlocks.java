@@ -1,2689 +1,2175 @@
 package MirrorWorld.content;
 
 import arc.Core;
-import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
-import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
 import arc.math.Mathf;
+import arc.math.geom.Vec2;
 import arc.scene.ui.Button;
-import arc.scene.ui.ButtonGroup;
+import arc.scene.ui.Dialog;
+import arc.scene.ui.Image;
+import arc.scene.ui.Label;
 import arc.scene.ui.ScrollPane;
-import arc.scene.ui.TextButton;
 import arc.scene.ui.layout.Table;
+import arc.struct.IntFloatMap;
+import arc.struct.IntIntMap;
 import arc.struct.ObjectMap;
 import arc.struct.Seq;
+import arc.util.Log;
 import arc.util.Time;
-import arc.util.io.Reads;
-import arc.util.io.Writes;
-import mindustry.Vars;
-import mindustry.content.*;
+import mindustry.content.UnitTypes;
+import mindustry.entities.Damage;
 import mindustry.entities.Effect;
 import mindustry.entities.Units;
-import mindustry.entities.bullet.*;
-import mindustry.entities.effect.MultiEffect;
-import mindustry.entities.part.RegionPart;
-import mindustry.gen.*;
+import mindustry.entities.bullet.ArtilleryBulletType;
+import mindustry.entities.bullet.BasicBulletType;
+import mindustry.entities.bullet.ContinuousLaserBulletType;
+import mindustry.entities.bullet.FlakBulletType;
+import mindustry.entities.bullet.LaserBulletType;
+import mindustry.entities.bullet.LightningBulletType;
+import mindustry.entities.bullet.RailBulletType;
+import mindustry.entities.bullet.SapBulletType;
+import mindustry.entities.pattern.ShootAlternate;
+import mindustry.entities.pattern.ShootSpread;
+import mindustry.entities.units.AIController;
+import mindustry.game.Team;
+import mindustry.gen.Building;
+import mindustry.gen.Icon;
+import mindustry.gen.Sounds;
+import mindustry.gen.Unit;
 import mindustry.graphics.Drawf;
 import mindustry.graphics.Layer;
 import mindustry.type.Category;
-import mindustry.type.Item;
 import mindustry.type.ItemStack;
 import mindustry.type.LiquidStack;
 import mindustry.type.UnitType;
-import mindustry.ui.Styles;
+import mindustry.type.Weapon;
 import mindustry.world.Block;
 import mindustry.world.Tile;
+import mindustry.world.blocks.defense.Door;
+import mindustry.world.blocks.defense.ForceProjector;
+import mindustry.world.blocks.defense.MendProjector;
+import mindustry.world.blocks.defense.OverdriveProjector;
+import mindustry.world.blocks.defense.ShieldWall;
+import mindustry.world.blocks.defense.Wall;
+import mindustry.world.blocks.defense.turrets.ItemTurret;
+import mindustry.world.blocks.defense.turrets.PowerTurret;
+import mindustry.world.blocks.defense.turrets.Turret;import mindustry.world.blocks.distribution.Conveyor;
+import mindustry.world.blocks.distribution.Junction;
+import mindustry.world.blocks.distribution.Router;
+import mindustry.world.blocks.distribution.Sorter;
+import mindustry.world.blocks.distribution.StackConveyor;
+import mindustry.world.blocks.environment.Floor;
+import mindustry.world.blocks.liquid.Conduit;
+import mindustry.world.blocks.liquid.LiquidBridge;
+import mindustry.world.blocks.power.Battery;
+import mindustry.world.blocks.power.ConsumeGenerator;
+import mindustry.world.blocks.power.PowerNode;
+import mindustry.world.blocks.power.SolarGenerator;
+import mindustry.world.blocks.production.Drill;
+import mindustry.world.blocks.production.GenericCrafter;
+import mindustry.world.blocks.production.SolidPump;
+import mindustry.world.blocks.storage.CoreBlock;
+import mindustry.world.blocks.storage.StorageBlock;
+import mindustry.world.blocks.units.Reconstructor;
+import mindustry.world.blocks.units.RepairTurret;
+import mindustry.world.blocks.units.UnitFactory;
 import mindustry.world.meta.BuildVisibility;
-import mindustry.world.blocks.defense.*;
-import mindustry.world.blocks.defense.turrets.*;
-import mindustry.world.blocks.distribution.*;
-import mindustry.world.blocks.liquid.*;
-import mindustry.world.blocks.power.*;
-import mindustry.world.blocks.production.*;
-import mindustry.world.blocks.storage.*;
-import mindustry.world.blocks.units.*;
-import mindustry.world.consumers.ConsumeItemFlammable;
-import mindustry.world.draw.*;
-import mindustry.world.meta.Stat;
-import mindustry.world.meta.StatValue;
+
+import static mindustry.type.ItemStack.with;
 
 import static MirrorWorld.content.MrItems.*;
-import static MirrorWorld.content.MrUnits.falcon;
-import static mindustry.Vars.*;
+import static mindustry.Vars.content;
+import static mindustry.Vars.tilesize;
+import static mindustry.Vars.world;
 
 /**
- * 反地球（MirrorWorld）建筑表。
+ * 镜潮（Mirror Tide）建筑总表。
  *
- * 题材：镜潮（Mirror Tide）——一套以镜面、棱晶、回声为核心的晶体生物机械造物。
- * 命名全部采用原版的小写 kebab-case 规则，按原版分类组织：
+ * 全部建筑使用 kebab-case 命名，与 bundle 的 block.mirror-world-* 键一一对应。
+ * 内容分为：核心 / 全息投影 / 防御 / 钻头 / 物流 / 液体 / 电力 / 制造 /
+ * 存储 / 效果 / 炮塔 / 单位工厂。
  *
- *   存储/核心   core-echo（早期特殊核心） / core-mirror（后期特殊核心）
- *   防御       shard / facet / mirror / prism / veil 系列墙与门
- *   生产       echo / prism / lumen / abyss / mirror 系列钻头
- *   物流       mirage / prism 传送带、facet 路由器与分拣器、echo / mirror 桥
- *   液体       tide / prism 导管、echo / abyss 泵
- *   电力       lumen 节点、shard / prism 电池、glow / aurora 太阳能、ember 热能、void 反应堆
- *   制造       shard / facet / prism / crystal / mirror / alloy / veil 系列工厂与分离机
- *   效果       veil 维修、halo / aurora 超频、mirror 护盾、shard 地雷
- *   炮塔       glint / shard / facet / mirage / echo / prism / abyss / halo / veil 系列
- *   单位       shard-assembler / sky-forge 工厂，facet / prism / abyss 升级器，abyss-foundry 终局工厂
- *
- * 特殊核心（HiveCore）：
- *   1. 本体带一门可旋转的自动炮塔，会自动索敌开火；
- *   2. 只能维持 1 个“核心卫队”单位，单位死亡后从头计时重新生产；
- *   3. 核心方块写在 MrBlocks，卫队单位定义在 MrUnits，二者完全分离；
- *      guardianName 用内容名延迟解析，因此不受两个类的 load() 顺序影响。
- *
- * 注意：本文件只使用原版已验证的方块类与字段；没有提供贴图，缺少贴图时游戏会显示占位图。
+ * 本表只定义内容与数值；运行期判定（发射器守卫等）在各自的类里。
+ * 加载带幂等保护；Android 安全（load 阶段不触碰 GL）。
  */
 public class MrBlocks {
 
-    /* ================= 原有内容 ================= */
-    public static Block coreEvoke;
-    public static Block arkCore;
-    public static Block assimilator;
-    public static Block summonTurret;
+    /* ============================================================
+     *  字段
+     * ============================================================ */
 
-    /* ================= 特殊核心 ================= */
-    public static Block coreEcho, coreMirror;
+    /* ===== 核心 ===== */
+    public static CoreBlock coreEcho, coreEvoke, coreMirror;
 
-    /* ================= 防御 ================= */
-    public static Block shardWall, shardWallLarge, facetWall, facetWallLarge, mirrorWall,
-            prismWall, prismWallLarge, veilWall, veilWallLarge;
-    public static Block shardDoor, facetDoor;
+    /* ===== 特殊 ===== */
+    /** 全息投影阵列：手动在 9x9 网格投影假炮塔与单位 */
+    public static HologramArray hologramArray;
+    /** 航母 ark 的可部署核心舱（隐藏，不进建造菜单） */
+    public static CoreBlock arkCore;
 
-    /* ================= 生产（钻头） ================= */
-    public static Block echoDrill, prismDrill, lumenDrill, abyssBore, mirrorBore;
+    /* ===== 地形同化 ===== */
+    public static TerrainAssimilator terraformer, assimilator;
+    /** 防御地雷 */
+    public static ShardMine shardMine;
+    /** 召唤炮塔：积累能量后召唤 falcon 护卫 */
+    public static SummonTurret summonTurret;
 
-    /* ================= 物流 ================= */
-    public static Block mirageConveyor, prismConveyor, shardJunction, facetRouter, facetSorter,
-            echoBridge, mirrorBridge;
-    public static Block tideConduit, prismConduit, tideBridge, echoPump, abyssPump;
+    /* ===== 墙 / 门 ===== */
+    public static Wall shardWall, shardWallLarge, facetWall, facetWallLarge, prismWall, prismWallLarge;
+    public static ShieldWall mirrorWall, veilWall, veilWallLarge;
+    public static Door shardDoor, facetDoor;
 
-    /* ================= 电力 ================= */
-    public static Block lumenNode, lumenTower, shardBattery, prismBattery,
-            glowPanel, auroraPanel, emberVent, emberGenerator, voidReactor;
+    /* ===== 钻头 ===== */
+    public static Drill echoDrill, prismDrill, lumenDrill, mirrorBore, abyssBore;
 
-    /* ================= 制造 ================= */
-    public static Block shardKiln, facetPress, prismSmelter, crystalCrucible, mirrorFoundry,
-            alloyForge, veilWeaver, facetMixer, pyraMixer, cryoMixer, facetSeparator;
-    public static Block echoFabricator;
+    /* ===== 物流 ===== */
+    public static Conveyor mirageConveyor, prismConveyor;
+    public static StackConveyor shardStack;
+    public static Junction shardJunction;
+    public static Router facetRouter;
+    public static Sorter facetSorter;
 
-    /* ================= 流体生产工厂 ================= */
-    public static Block mirrorStill, lumenLeach, voidRefinery, mirrorMelter,
-            phaseDissolver, echoReactor;
+    /* ===== 液体 ===== */
+    public static Conduit tideConduit, prismConduit;
+    public static LiquidBridge echoBridge, mirrorBridge, tideBridge;
+    public static SolidPump echoPump, abyssPump;
 
-    /* ================= 存储 ================= */
-    public static Block echoContainer, mirrorVault, abyssVault;
+    /* ===== 电力 ===== */
+    public static PowerNode lumenNode, lumenTower;
+    public static Battery shardBattery, prismBattery;
+    public static SolarGenerator glowPanel, auroraPanel;
+    public static ConsumeGenerator emberVent, emberGenerator, echoReactor, voidReactor;
 
-    /* ================= 效果 ================= */
-    public static Block veilNode, haloProjector, auroraDome, mirrorShield, shardMine, hologramArray;
-    public static Block terraformer;
+    /* ===== 制造 ===== */
+    public static GenericCrafter shardKiln, facetPress, prismSmelter, crystalCrucible, mirrorFoundry,
+            alloyForge, veilWeaver, facetMixer, cryoMixer, pyraMixer, facetSeparator,
+            voidRefinery, mirrorMelter, phaseDissolver, mirrorStill;
+    /* ===== 废土金属链 ===== */
+    public static GenericCrafter rustSmelter, duneForge;
+    /** 多配方工厂：点选配方，选中后永久高亮，蓝图存档会保留配方 */
+    public static EchoFabricator echoFabricator;
 
-    /* ================= 炮塔 ================= */
-    public static Block glintTurret, shardScatter, facetLancer, mirageArc, echoRipple,
-            prismCyclone, abyssLance, haloBeam, veilSegment, prismRepair;
-    /* 新增炮塔（不受尺寸限制） */
-    public static Block prismMortar, mirrorShotgun, voidPulsar, auroraRail;
+    /* ===== 存储 ===== */
+    public static StorageBlock echoContainer, mirrorVault, abyssVault;
 
-    /* ================= 单位生产 ================= */
-    public static Block shardAssembler, skyForge, facetUpgrader, prismUpgrader,
-            abyssReconstructor, abyssFoundry;
+    /* ===== 效果 ===== */
+    public static OverdriveProjector veilNode;
+    public static MendProjector haloProjector;
+    public static ForceProjector auroraDome;
+    public static ShieldWall mirrorShield;
 
-    /* 核心炮塔使用的弹药 */
-    public static BulletType echoCoreBullet, mirrorCoreBullet;
+    /* ===== 制造（终局） ===== */
+    public static GenericCrafter abyssFoundry;
+
+    /* ===== 炮塔 ===== */
+    public static ItemTurret glintTurret, shardScatter, echoRipple, prismCyclone, mirrorShotgun, prismMortar;
+    public static PowerTurret facetLancer, mirageArc, abyssLance, voidPulsar, auroraRail, lumenLeach;
+    public static HoloCompatibleTurret haloBeam;
+    public static RepairTurret veilSegment, prismRepair;
+
+    /* ===== 单位工厂 ===== */
+    public static UnitFactory shardAssembler, skyForge;
+    public static Reconstructor facetUpgrader, prismUpgrader, abyssReconstructor;
+
+    /* ===== 全息投影白名单（load 时填充） ===== */
+    public static Seq<Block> holoTurrets = new Seq<>();
+    public static Seq<UnitType> holoUnits = new Seq<>();
+    /** 每个可投影炮塔实际使用的弹药（用于全息炮塔开火） */
+    public static ObjectMap<Block, mindustry.entities.bullet.BulletType> holoBullets = new ObjectMap<>();
+
+    /* ===== 调色板 ===== */
+    static final Color iceBlue = Color.valueOf("9fd8ff");
+    static final Color cyan = Color.valueOf("8fd8e8");
+    static final Color violet = Color.valueOf("b39dff");
+    static final Color paleGold = Color.valueOf("ffd24a");
+    static final Color mirrorWhite = Color.valueOf("e8f4ff");
+    static final Color voidPurple = Color.valueOf("6a3a9a");
 
     private static boolean loaded;
 
     public static void load() {
-        if(loaded) return;
+        if (loaded) return;
         loaded = true;
 
-        // 建造需求与配方直接引用 MrItems 的字段，确保物品/流体先创建（MrItems.load() 幂等）
         MrItems.load();
 
         /* ============================================================
-         *  核心弹药
+         *  核心
          * ============================================================ */
-        echoCoreBullet = new BasicBulletType(6f, 36f) {{
-            width = 7f;
-            height = 11f;
-            lifetime = 46f;
-            ammoMultiplier = 1f;
-            backColor = Color.valueOf("4fbfe8");
-            frontColor = Color.valueOf("d8f6ff");
-            trailColor = Color.valueOf("8fe4ff");
-            trailEffect = Fx.colorTrail;
-            trailLength = 8;
-            trailWidth = 1.8f;
-            hitEffect = Fx.hitBulletColor;
-            despawnEffect = Fx.hitBulletColor;
-            shootEffect = Fx.shootSmallColor;
-            smokeEffect = Fx.shootBigSmoke2;
-            collidesAir = true;
-            collidesGround = true;
-            splashDamage = 10f;
-            splashDamageRadius = 16f;
-        }};
 
-        mirrorCoreBullet = new BasicBulletType(7f, 70f) {{
-            width = 10f;
-            height = 15f;
-            lifetime = 55f;
-            ammoMultiplier = 1f;
-            backColor = Color.valueOf("8a5ad8");
-            frontColor = Color.valueOf("f0e0ff");
-            trailColor = Color.valueOf("c9a8ff");
-            trailEffect = Fx.colorTrail;
-            trailLength = 12;
-            trailWidth = 2.4f;
-            hitEffect = Fx.hitBulletBig;
-            despawnEffect = Fx.hitBulletBig;
-            shootEffect = Fx.shootBig;
-            smokeEffect = Fx.shootBigSmoke2;
-            collidesAir = true;
-            collidesGround = true;
-            splashDamage = 25f;
-            splashDamageRadius = 28f;
-        }};
-
-        /* ============================================================
-         *  特殊核心：炮塔 + 单单位生产
-         * ============================================================ */
-        coreEcho = new HiveCore("core-echo") {{
+        coreEcho = new CoreBlock("core-echo") {{
             size = 4;
-            squareSprite = false;
             health = 4200;
-            armor = 6f;
-            itemCapacity = 8000;
-            unitType = UnitTypes.alpha;
-            unitCapModifier = 16;
-            isFirstTier = true;
-            // 根核心保持解锁，保证战役/沙盒开局有核心可用；其余方块交给科技树
-            alwaysUnlocked = true;
-
-            guardianName = "sabre";
-            guardianType = MrUnits.sabre;
-            guardBuildTime = 60f * 18f;
-            turretRange = 190f;
-            turretReload = 40f;
-            turretLength = 24f;
-            rotateSpeed = 4f;
-            bulletType = echoCoreBullet;
-            turretColor = Color.valueOf("8fe4ff");
-
-            requirements(Category.effect, ItemStack.with(
-                    mirrorShard, 6000,
-                    facetPlate, 4000,
-                    prismCrystal, 2500,
-                    mirrorAlloy, 1200
-            ));
-        }};
-
-        coreMirror = new HiveCore("core-mirror") {{
-            size = 6;
-            squareSprite = false;
-            health = 24000;
-            armor = 12f;
-            itemCapacity = 16000;
-            unitType = UnitTypes.gamma;
-            unitCapModifier = 24;
-
-            guardianName = "aegis";
-            guardianType = MrUnits.aegis;
-            guardBuildTime = 60f * 40f;
-            turretRange = 280f;
-            turretReload = 22f;
-            turretLength = 36f;
-            rotateSpeed = 3f;
-            bulletType = mirrorCoreBullet;
-            turretColor = Color.valueOf("c9a8ff");
-
-            requirements(Category.effect, ItemStack.with(
-                    mirrorShard, 20000,
-                    facetPlate, 15000,
-                    prismCrystal, 10000,
-                    lumenCrystal, 6000,
-                    phaseGlass, 3000,
-                    resonantAlloy, 2000
-            ));
-        }};
-
-        /* ============================================================
-         *  原有：voke 核心 / 同化器 / 召唤炮
-         * ============================================================ */
-        coreEvoke = new CoreBlock("core-evoke") {{
-            size = 4;
-            squareSprite = false;
-            health = 3600;
             itemCapacity = 4000;
-            unitType = UnitTypes.evoke;
-            requirements(Category.effect, ItemStack.with(
-                    mirrorShard, 5000,
-                    facetPlate, 3000,
-                    mirrorAlloy, 1500
-            ));
-            requirements = ItemStack.with(
-                    mirrorShard, 100,
-                    facetPlate, 50,
-                    prismCrystal, 25,
-                    prismLens, 20
-            );
-        }};
-
-        /* 可部署核心舱：航母核心代理在无核心时部署，提供真实物品存储与建造范围。不在建造菜单中显示。 */
-        arkCore = new CoreBlock("ark-core") {{
-            size = 3;
-            squareSprite = false;
-            health = 3000;
-            itemCapacity = 800;
+            requirements(Category.effect, with(mirrorShard, 2000, facetPlate, 800));
             unitType = UnitTypes.alpha;
-            floating = true;
-            placeableLiquid = true;
-            alwaysUnlocked = false;
-            buildVisibility = BuildVisibility.hidden;
+            update = true;
+            squareSprite = false;
         }};
 
-        assimilator = new Assimilator("assimilator") {{
-            size = 3;
-            health = 400;
-            range = 60f;
-            description = "把血量在0到1000内的敌方单位在10到20秒内转化为我方单位并减少1/3的血量";
-            requirements(Category.effect, ItemStack.with(
-                    mirrorShard, 3000,
-                    facetPlate, 2000,
-                    prismCrystal, 2000
-            ));
-        }};
-
-        SummonBulletType copperBullet = new SummonBulletType(6f, 50) {{
-            ammoMultiplier = 3;
-        }};
-        SummonBulletType graphiteBullet = new SummonBulletType(7f, 70) {{
-            ammoMultiplier = 5;
-            reloadMultiplier = 0.7f;
-            rangeChange = 20f;
-        }};
-        SummonBulletType siliconBullet = new SummonBulletType(6.5f, 55) {{
-            ammoMultiplier = 6;
-            homingPower = 0.25f;
-            reloadMultiplier = 1.4f;
-        }};
-
-        summonTurret = new SummonTurret("summon-turret") {{
-            size = 4;
-            health = 1000;
-            range = 180f;
-            reload = 15f;
-            shootCone = 20f;
-            targetAir = true;
-            targetGround = true;
-            ammoUseEffect = Fx.shootBig;
-            shootSound = Sounds.shoot;
-            recoil = 1f;
-            shootY = 4f;
-            rotateSpeed = 12f;
-            inaccuracy = 3f;
-            coolant = consumeCoolant(0.1f);
-            coolantMultiplier = 2f;
-
-            ammo(
-                    mirrorShard, copperBullet,
-                    facetPlate, graphiteBullet,
-                    prismCrystal, siliconBullet
-            );
-
-            requirements(Category.turret, ItemStack.with(
-                    mirrorShard, 500,
-                    facetPlate, 350,
-                    prismCrystal, 250,
-                    mirrorAlloy, 150,
-                    prismLens, 100
-            ));
-            consumePower(50f);
-
-            drawer = new DrawTurret() {{
-                parts = new Seq<>(new RegionPart[] {
-                        new RegionPart() {{
-                            mirror = false;
-                            x = 0;
-                            y = 0;
-                            suffix = "-1";
-                            layer = 51;
-                            moveX = -0.5f;
-                            moveY = -0.5f;
-                        }},
-                        new RegionPart() {{
-                            mirror = false;
-                            x = 0;
-                            y = 0;
-                            suffix = "-2";
-                            layer = 51;
-                            moveX = 0.5f;
-                            moveY = -0.5f;
-                        }}
-                });
-            }};
-        }};
-
-        /* ============================================================
-         *  防御：镜潮墙体
-         * ============================================================ */
-        shardWall = new Wall("shard-wall") {{
-            requirements(Category.defense, ItemStack.with(mirrorShard, 6, facetPlate, 2));
-            health = 320;
-        }};
-
-        shardWallLarge = new Wall("shard-wall-large") {{
-            requirements(Category.defense, ItemStack.mult(shardWall.requirements, 4));
-            health = 1280;
-            size = 2;
-        }};
-
-        facetWall = new Wall("facet-wall") {{
-            requirements(Category.defense, ItemStack.with(facetPlate, 6, prismCrystal, 3));
-            health = 520;
-            chanceDeflect = 5f;
-        }};
-
-        facetWallLarge = new Wall("facet-wall-large") {{
-            requirements(Category.defense, ItemStack.mult(facetWall.requirements, 4));
-            health = 2080;
-            size = 2;
-            chanceDeflect = 5f;
-        }};
-
-        mirrorWall = new Wall("mirror-wall") {{
-            requirements(Category.defense, ItemStack.with(mirrorAlloy, 8, facetPlate, 6, prismLens, 4));
-            health = 760;
-            insulated = true;
-            absorbLasers = true;
-        }};
-
-        prismWall = new Wall("prism-wall") {{
-            requirements(Category.defense, ItemStack.with(prismCrystal, 8, phaseGlass, 6, prismLens, 4));
-            health = 1400;
-            insulated = true;
-            absorbLasers = true;
-            lightningChance = 0.04f;
-        }};
-
-        prismWallLarge = new Wall("prism-wall-large") {{
-            requirements(Category.defense, ItemStack.mult(prismWall.requirements, 4));
-            health = 5600;
-            size = 2;
-            insulated = true;
-            absorbLasers = true;
-            lightningChance = 0.04f;
-        }};
-
-        veilWall = new Wall("veil-wall") {{
-            requirements(Category.defense, ItemStack.with(veilFiber, 8, resonantAlloy, 4, phaseGlass, 6));
-            health = 2600;
-            chanceDeflect = 15f;
-            flashHit = true;
-            insulated = true;
-            absorbLasers = true;
-        }};
-
-        veilWallLarge = new Wall("veil-wall-large") {{
-            requirements(Category.defense, ItemStack.mult(veilWall.requirements, 4));
-            health = 10400;
-            size = 2;
-            chanceDeflect = 15f;
-            flashHit = true;
-            insulated = true;
-            absorbLasers = true;
-        }};
-
-        shardDoor = new Door("shard-door") {{
-            requirements(Category.defense, ItemStack.with(mirrorShard, 6, prismCrystal, 4));
-            health = 400;
-        }};
-
-        facetDoor = new Door("facet-door") {{
-            requirements(Category.defense, ItemStack.mult(shardDoor.requirements, 4));
-            health = 1600;
-            size = 2;
-            openfx = Fx.dooropenlarge;
-            closefx = Fx.doorcloselarge;
-        }};
-
-        /* ============================================================
-         *  生产：回声 / 棱晶 / 流明 / 深渊钻头
-         * ============================================================ */
-        echoDrill = new Drill("echo-drill") {{
-            requirements(Category.production, ItemStack.with(mirrorShard, 16, facetPlate, 10));
-            tier = 2;
-            drillTime = 540f;
-            size = 2;
-            itemCapacity = 10;
-            consumeLiquid(Liquids.water, 0.05f).boost();
-        }};
-
-        prismDrill = new Drill("prism-drill") {{
-            requirements(Category.production, ItemStack.with(mirrorShard, 24, facetPlate, 14, prismCrystal, 10));
-            tier = 3;
-            drillTime = 360f;
-            size = 2;
-            itemCapacity = 12;
-            consumeLiquid(Liquids.water, 0.07f).boost();
-        }};
-
-        lumenDrill = new Drill("lumen-drill") {{
-            requirements(Category.production, ItemStack.with(mirrorShard, 40, prismCrystal, 35, lumenThread, 35, lumenCrystal, 25));
-            tier = 4;
-            drillTime = 250f;
-            size = 3;
-            hasPower = true;
-            updateEffect = Fx.pulverizeMedium;
-            drillEffect = Fx.mineBig;
-            rotateSpeed = 5f;
-            consumePower(1.5f);
-            consumeLiquid(cryoPrism, 0.08f).boost();
-        }};
-
-        abyssBore = new BurstDrill("abyss-bore") {{
-            requirements(Category.production, ItemStack.with(prismCrystal, 90, lumenCrystal, 70, voidOre, 45));
-            tier = 5;
-            drillTime = 60f * 10f;
-            size = 4;
-            hasPower = true;
-            itemCapacity = 40;
-            shake = 3f;
-            arrows = 3;
-            arrowSpacing = 5f;
-            arrowOffset = 1f;
-            glowColor.a = 0.55f;
-            drillEffect = new MultiEffect(Fx.mineImpact, Fx.drillSteam, Fx.mineBig);
-            liquidBoostIntensity = 1.7f;
-            consumePower(4f);
-            consumeLiquid(cryoPrism, 0.12f).boost();
-        }};
-
-        mirrorBore = new BurstDrill("mirror-bore") {{
-            requirements(Category.production, ItemStack.with(prismCrystal, 180, lumenCrystal, 140, voidOre, 100, phaseGlass, 40));
-            tier = 6;
-            drillTime = 60f * 8f;
+        coreEvoke = new CoreBlock("core-evoke") {{
             size = 5;
-            hasPower = true;
-            itemCapacity = 60;
-            shake = 4f;
-            arrows = 4;
-            arrowSpacing = 6f;
-            arrowOffset = 2f;
-            glowColor.a = 0.65f;
-            drillEffect = new MultiEffect(Fx.mineImpact, Fx.drillSteam, Fx.mineHuge);
-            liquidBoostIntensity = 1.9f;
-            consumePower(7f);
-            consumeLiquid(cryoPrism, 0.16f).boost();
+            health = 6800;
+            itemCapacity = 8000;
+            requirements(Category.effect, with(facetPlate, 1400, prismCrystal, 900, mirrorAlloy, 400));
+            unitType = UnitTypes.beta;
+            squareSprite = false;
+        }};
+
+        coreMirror = new CoreBlock("core-mirror") {{
+            size = 6;
+            health = 9600;
+            itemCapacity = 13000;
+            requirements(Category.effect, with(prismCrystal, 2200, mirrorAlloy, 1200, resonanceCell, 300));
+            unitType = UnitTypes.gamma;
+            squareSprite = false;
         }};
 
         /* ============================================================
-         *  物流：传送带与路由
+         *  全息投影阵列：手动选点投影假炮塔与单位
          * ============================================================ */
-        mirageConveyor = new Conveyor("mirage-conveyor") {{
-            requirements(Category.distribution, ItemStack.with(mirrorShard, 1, facetPlate, 1));
-            health = 60;
-            speed = 0.055f;
-            displayedSpeed = 7f;
-        }};
 
-        prismConveyor = new Conveyor("prism-conveyor") {{
-            requirements(Category.distribution, ItemStack.with(prismCrystal, 1, phaseGlass, 1, lumenThread, 1));
-            health = 95;
-            speed = 0.09f;
-            displayedSpeed = 12f;
-        }};
-
-        shardJunction = new Junction("shard-junction") {{
-            requirements(Category.distribution, ItemStack.with(mirrorShard, 4, facetPlate, 2));
-            speed = 32f;
-            capacity = 8;
-            health = 45;
-        }};
-
-        facetRouter = new Router("facet-router") {{
-            requirements(Category.distribution, ItemStack.with(mirrorShard, 4, facetPlate, 2));
-            health = 90;
-        }};
-
-        facetSorter = new Sorter("facet-sorter") {{
-            requirements(Category.distribution, ItemStack.with(facetPlate, 3, mirrorShard, 3, prismCrystal, 1));
-            health = 90;
-        }};
-
-        echoBridge = new BufferedItemBridge("echo-bridge") {{
-            requirements(Category.distribution, ItemStack.with(facetPlate, 6, mirrorShard, 6, prismLens, 2));
-            range = 6;
-            speed = 80f;
-            bufferCapacity = 16;
-            arrowSpacing = 6f;
-            fadeIn = moveArrows = false;
-        }};
-
-        mirrorBridge = new ItemBridge("mirror-bridge") {{
-            requirements(Category.distribution, ItemStack.with(phaseGlass, 4, lumenThread, 8, mirrorAlloy, 6));
-            range = 14;
-            transportTime = 2f;
-            arrowPeriod = 0.9f;
-            arrowTimeScl = 2.75f;
-            pulse = true;
-            hasPower = true;
-            consumePower(0.25f);
+        hologramArray = new HologramArray("hologram-array") {{
+            size = 3;
+            health = 1400;
+            requirements(Category.effect, with(prismLens, 250, echoChip, 200, phaseGlass, 150));
+            consumePowerDynamic(b -> ((HologramArrayBuild) b).powerUse());
         }};
 
         /* ============================================================
-         *  液体：潮汐导管与泵
+         *  地形同化
          * ============================================================ */
-        tideConduit = new Conduit("tide-conduit") {{
-            requirements(Category.liquid, ItemStack.with(phaseGlass, 1, facetPlate, 1));
-            liquidCapacity = 30f;
-            health = 50;
-        }};
 
-        prismConduit = new Conduit("prism-conduit") {{
-            requirements(Category.liquid, ItemStack.with(mirrorAlloy, 2, phaseGlass, 2));
-            liquidCapacity = 60f;
-            liquidPressure = 1.05f;
-            health = 110;
-        }};
-
-        tideBridge = new LiquidBridge("tide-bridge") {{
-            requirements(Category.liquid, ItemStack.with(prismLens, 5, phaseGlass, 8));
-            range = 6;
-            liquidCapacity = 120f;
-            floating = true;
-            fadeIn = moveArrows = false;
-            arrowSpacing = 6f;
-        }};
-
-        echoPump = new Pump("echo-pump") {{
-            requirements(Category.liquid, ItemStack.with(mirrorShard, 18, phaseGlass, 12));
-            pumpAmount = 8f / 60f;
-            liquidCapacity = 30f;
-        }};
-
-        abyssPump = new Pump("abyss-pump") {{
-            requirements(Category.liquid, ItemStack.with(mirrorShard, 80, phaseGlass, 90, lumenThread, 40, mirrorAlloy, 60, voidOre, 35));
-            pumpAmount = 0.24f;
-            liquidCapacity = 240f;
-            size = 3;
-            hasPower = true;
-            consumePower(1.5f);
-        }};
-
-        /* ============================================================
-         *  电力：流明网络
-         * ============================================================ */
-        lumenNode = new PowerNode("lumen-node") {{
-            requirements(Category.power, ItemStack.with(mirrorShard, 3, facetPlate, 6));
-            maxNodes = 12;
-            laserRange = 8f;
-            underBullets = true;
-        }};
-
-        lumenTower = new PowerNode("lumen-tower") {{
-            requirements(Category.power, ItemStack.with(mirrorAlloy, 8, facetPlate, 12, lumenThread, 6));
+        terraformer = new TerrainAssimilator("terraformer") {{
             size = 2;
-            maxNodes = 18;
-            laserRange = 22f;
-        }};
-
-        shardBattery = new Battery("shard-battery") {{
-            requirements(Category.power, ItemStack.with(mirrorShard, 8, facetPlate, 20));
-            consumePowerBuffered(6000f);
-            baseExplosiveness = 2f;
-        }};
-
-        prismBattery = new Battery("prism-battery") {{
-            requirements(Category.power, ItemStack.with(mirrorAlloy, 30, facetPlate, 60, lumenThread, 40, resonanceCell, 10));
-            size = 3;
-            consumePowerBuffered(60000f);
-            baseExplosiveness = 6f;
-        }};
-
-        glowPanel = new SolarGenerator("glow-panel") {{
-            requirements(Category.power, ItemStack.with(mirrorShard, 20, lumenThread, 12, phaseGlass, 10));
-            powerProduction = 0.7f;
-        }};
-
-        auroraPanel = new SolarGenerator("aurora-panel") {{
-            requirements(Category.power, ItemStack.with(mirrorAlloy, 60, lumenThread, 45, phaseGlass, 50, resonanceCell, 10));
-            size = 3;
-            powerProduction = 3.4f;
-        }};
-
-        emberVent = new ThermalGenerator("ember-vent") {{
-            requirements(Category.power, ItemStack.with(mirrorShard, 50, prismLens, 40, facetPlate, 50, lumenThread, 40, phaseGlass, 45));
-            powerProduction = 2.4f;
-            generateEffect = Fx.redgeneratespark;
-            effectChance = 0.011f;
-            size = 2;
-            floating = true;
-            ambientSound = Sounds.loopHum;
-            ambientSoundVolume = 0.06f;
-        }};
-
-        emberGenerator = new ConsumeGenerator("ember-generator") {{
-            requirements(Category.power, ItemStack.with(mirrorShard, 30, facetPlate, 20, prismLens, 10));
-            powerProduction = 1.8f;
-            itemDuration = 100f;
-            explosionShake = 1f;
-            generateEffect = Fx.generatespark;
-            ambientSound = Sounds.loopSmelter;
-            ambientSoundVolume = 0.03f;
-            consume(new ConsumeItemFlammable());
-            drawer = new DrawMulti(new DrawDefault(), new DrawWarmupRegion());
-        }};
-
-        voidReactor = new ImpactReactor("void-reactor") {{
-            requirements(Category.power, ItemStack.with(facetPlate, 500, lumenThread, 300, prismLens, 400, voidOre, 120, resonantAlloy, 250, phaseGlass, 250));
-            size = 4;
-            health = 950;
-            powerProduction = 95f;
-            itemDuration = 170f;
-            liquidCapacity = 100f;
-            ambientSound = Sounds.loopPulse;
-            ambientSoundVolume = 0.08f;
-            consumePower(22f);
-            consumeItem(resonanceCell);
-            consumeLiquid(cryoPrism, 0.22f);
-        }};
-
-        /* ============================================================
-         *  制造：镜潮工厂
-         * ============================================================ */
-        shardKiln = new GenericCrafter("shard-kiln") {{
-            requirements(Category.crafting, ItemStack.with(Items.copper, 60, Items.lead, 25));
-            craftEffect = Fx.pulverizeMedium;
-            outputItem = new ItemStack(mirrorShard, 2);
-            craftTime = 60f;
-            size = 2;
-            hasItems = true;
-            consumeItems(ItemStack.with(Items.sand, 2, Items.copper, 1));
-        }};
-
-        facetPress = new GenericCrafter("facet-press") {{
-            requirements(Category.crafting, ItemStack.with(mirrorShard, 100, Items.lead, 100, Items.copper, 50));
-            craftEffect = Fx.pulverizeMedium;
-            outputItem = new ItemStack(facetPlate, 2);
-            craftTime = 50f;
-            itemCapacity = 20;
-            size = 3;
-            hasItems = true;
-            hasPower = true;
-            consumePower(1.6f);
-            consumeItem(mirrorShard, 3);
-        }};
-
-        prismSmelter = new GenericCrafter("prism-smelter") {{
-            requirements(Category.crafting, ItemStack.with(mirrorShard, 35, facetPlate, 30));
-            craftEffect = Fx.smeltsmoke;
-            outputItem = new ItemStack(prismCrystal, 2);
-            craftTime = 40f;
-            size = 2;
-            hasItems = true;
-            hasPower = true;
-            drawer = new DrawMulti(new DrawDefault(), new DrawFlame(Color.valueOf("ffef99")));
-            ambientSound = Sounds.loopSmelter;
-            ambientSoundVolume = 0.07f;
-            consumeItems(ItemStack.with(mirrorShard, 3, Items.lead, 1));
+            health = 380;
+            convertRadius = 7;
+            onlyCrimson = true;
+            targetFloor = null; // 红沙
+            requirements(Category.effect, with(facetPlate, 200, prismCrystal, 150));
             consumePower(0.6f);
         }};
 
-        crystalCrucible = new GenericCrafter("crystal-crucible") {{
-            requirements(Category.crafting, ItemStack.with(prismCrystal, 120, facetPlate, 80, Items.titanium, 60));
-            craftEffect = Fx.smeltsmoke;
-            outputItems = ItemStack.with(lumenCrystal, 2, resonanceCell, 1);
-            craftTime = 80f;
+        assimilator = new TerrainAssimilator("assimilator") {{
             size = 3;
-            itemCapacity = 30;
-            hasItems = true;
-            hasPower = true;
-            drawer = new DrawMulti(new DrawDefault(), new DrawFlame(Color.valueOf("ffef99")));
-            ambientSound = Sounds.loopSmelter;
-            ambientSoundVolume = 0.07f;
-            consumeItems(ItemStack.with(prismCrystal, 2, Items.sand, 3));
-            consumePower(3f);
+            health = 620;
+            convertRadius = 9;
+            onlyCrimson = false;
+            targetFloor = AntichthonBlocks.mirrorMetalFloor;
+            requirements(Category.effect, with(facetPlate, 800, prismCrystal, 600, echoChip, 200));
+            consumePower(1.4f);
         }};
 
-        mirrorFoundry = new GenericCrafter("mirror-foundry") {{
-            requirements(Category.crafting, ItemStack.with(lumenCrystal, 60, prismCrystal, 40, facetPlate, 30));
-            craftEffect = Fx.smeltsmoke;
-            outputItem = new ItemStack(phaseGlass, 2);
-            craftTime = 70f;
-            size = 2;
-            hasItems = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(lumenCrystal, 1, facetPlate, 2));
-            consumePower(1.2f);
-        }};
-
-        alloyForge = new GenericCrafter("alloy-forge") {{
-            requirements(Category.crafting, ItemStack.with(facetPlate, 150, prismCrystal, 120, lumenCrystal, 80, phaseGlass, 60));
-            craftEffect = Fx.smeltsmoke;
-            outputItems = ItemStack.with(mirrorAlloy, 2, resonantAlloy, 1);
-            craftTime = 120f;
-            size = 3;
-            itemCapacity = 30;
-            hasItems = true;
-            hasPower = true;
-            hasLiquids = true;
-            liquidCapacity = 60f;
-            consumeItems(ItemStack.with(facetPlate, 4, prismCrystal, 2, phaseGlass, 1));
-            consumeLiquid(cryoPrism, 0.1f);
-            consumePower(4f);
-        }};
-
-        veilWeaver = new GenericCrafter("veil-weaver") {{
-            requirements(Category.crafting, ItemStack.with(mirrorAlloy, 120, lumenCrystal, 100, phaseGlass, 80, prismLens, 60));
-            craftEffect = Fx.smeltsmoke;
-            outputItem = new ItemStack(veilFiber, 1);
-            craftTime = 150f;
-            size = 3;
-            itemCapacity = 30;
-            hasItems = true;
-            hasPower = true;
-            hasLiquids = true;
-            liquidCapacity = 60f;
-            consumeItems(ItemStack.with(lumenCrystal, 3, mirrorAlloy, 1));
-            consumeLiquid(cryoPrism, 0.12f);
-            consumePower(5f);
-        }};
-
-        facetMixer = new GenericCrafter("facet-mixer") {{
-            requirements(Category.crafting, ItemStack.with(prismCrystal, 60, lumenCrystal, 40, facetPlate, 30));
-            craftEffect = Fx.smeltsmoke;
-            outputItems = ItemStack.with(prismLens, 1, echoChip, 1);
-            craftTime = 60f;
-            size = 2;
-            hasItems = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(prismCrystal, 2, mirrorAlloy, 1));
-            consumePower(1.5f);
-        }};
-
-        pyraMixer = new GenericCrafter("pyra-mixer") {{
-            requirements(Category.crafting, ItemStack.with(prismCrystal, 50, facetPlate, 30));
-            craftEffect = Fx.smeltsmoke;
-            outputItem = new ItemStack(lumenThread, 1);
-            craftTime = 50f;
-            size = 2;
-            hasItems = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(lumenCrystal, 1, prismLens, 1, Items.coal, 1));
-            consumePower(0.8f);
-        }};
-
-        cryoMixer = new GenericCrafter("cryo-mixer") {{
-            requirements(Category.crafting, ItemStack.with(lumenCrystal, 80, prismCrystal, 60, phaseGlass, 40));
-            craftEffect = Fx.smeltsmoke;
-            outputLiquid = new LiquidStack(cryoPrism, 0.3f);
-            craftTime = 60f;
-            size = 2;
-            liquidCapacity = 60f;
-            hasLiquids = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(lumenCrystal, 1));
-            consumeLiquid(Liquids.water, 0.3f);
-            consumePower(1f);
+        shardMine = new ShardMine("shard-mine") {{
+            size = 1;
+            health = 60;
+            requirements(Category.effect, with(mirrorShard, 100, prismCrystal, 80));
         }};
 
         /* ============================================================
-         *  流体生产工厂：把矿石/晶体加工成地形湖里能抽到的镜潮流体
+         *  防御：墙 / 门
          * ============================================================ */
-        mirrorStill = new GenericCrafter("mirror-still") {{
-            requirements(Category.crafting, ItemStack.with(facetPlate, 60, mirrorShard, 40, Items.lead, 40));
-            craftEffect = Fx.smeltsmoke;
-            outputLiquid = new LiquidStack(mirrorFluid, 0.25f);
-            craftTime = 50f;
+
+        shardWall = new Wall("shard-wall") {{
+            health = 130;
+            requirements(Category.defense, with(mirrorShard, 12));
+        }};
+        shardWallLarge = new Wall("shard-wall-large") {{
             size = 2;
-            itemCapacity = 20;
-            liquidCapacity = 60f;
-            hasItems = true;
-            hasLiquids = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(mirrorShard, 2));
-            consumeLiquid(Liquids.water, 0.3f);
+            health = 130 * 4;
+            requirements(Category.defense, with(mirrorShard, 48));
+        }};
+        shardDoor = new Door("shard-door") {{
+            health = 130;
+            requirements(Category.defense, with(mirrorShard, 12));
+        }};
+
+        facetWall = new Wall("facet-wall") {{
+            health = 190;
+            requirements(Category.defense, with(facetPlate, 12));
+        }};
+        facetWallLarge = new Wall("facet-wall-large") {{
+            size = 2;
+            health = 190 * 4;
+            requirements(Category.defense, with(facetPlate, 48));
+        }};
+        facetDoor = new Door("facet-door") {{
+            health = 190;
+            requirements(Category.defense, with(facetPlate, 12));
+        }};
+
+        mirrorWall = new ShieldWall("mirror-wall") {{
+            health = 230;
+            shieldHealth = 700;
+            requirements(Category.defense, with(mirrorAlloy, 12, wasteSteel, 8));
+        }};
+
+        prismWall = new Wall("prism-wall") {{
+            health = 270;
+            requirements(Category.defense, with(prismCrystal, 12));
+        }};
+        prismWallLarge = new Wall("prism-wall-large") {{
+            size = 2;
+            health = 270 * 4;
+            requirements(Category.defense, with(prismCrystal, 48, dunePlate, 20));
+        }};
+
+        veilWall = new ShieldWall("veil-wall") {{
+            health = 210;
+            shieldHealth = 950;
+            requirements(Category.defense, with(veilFiber, 10));
+        }};
+        veilWallLarge = new ShieldWall("veil-wall-large") {{
+            size = 2;
+            health = 210 * 4;
+            shieldHealth = 950 * 4;
+            requirements(Category.defense, with(veilFiber, 40));
+        }};
+
+        /* ============================================================
+         *  钻头
+         * ============================================================ */
+
+        echoDrill = new Drill("echo-drill") {{
+            size = 2;
+            tier = 2;
+            drillTime = 280f;
+            health = 120;
+            requirements(Category.production, with(mirrorShard, 60, facetPlate, 40));
+            consumePower(0.35f);
+        }};
+
+        prismDrill = new Drill("prism-drill") {{
+            size = 2;
+            tier = 2;
+            drillTime = 220f;
+            health = 150;
+            requirements(Category.production, with(mirrorShard, 90, prismCrystal, 60));
+            consumePower(0.6f);
+        }};
+
+        lumenDrill = new Drill("lumen-drill") {{
+            size = 3;
+            tier = 3;
+            drillTime = 200f;
+            health = 200;
+            requirements(Category.production, with(prismCrystal, 120, facetPlate, 80, lumenCrystal, 60));
+            consumePower(0.9f);
+        }};
+
+        mirrorBore = new Drill("mirror-bore") {{
+            size = 3;
+            tier = 4;
+            drillTime = 240f;
+            health = 260;
+            requirements(Category.production, with(mirrorAlloy, 120, lumenCrystal, 80, echoChip, 40));
+            consumePower(1.4f);
+        }};
+
+        abyssBore = new Drill("abyss-bore") {{
+            size = 4;
+            tier = 5;
+            drillTime = 300f;
+            health = 340;
+            requirements(Category.production, with(voidOre, 160, resonantAlloy, 100, prismLens, 60));
+            consumePower(2.2f);
+        }};
+
+        /* ============================================================
+         *  物流
+         * ============================================================ */
+
+        mirageConveyor = new Conveyor("mirage-conveyor") {{
+            health = 60;
+            speed = 0.08f;
+            requirements(Category.distribution, with(mirrorShard, 1));
+        }};
+
+        prismConveyor = new Conveyor("prism-conveyor") {{
+            health = 90;
+            speed = 0.15f;
+            requirements(Category.distribution, with(prismCrystal, 1, facetPlate, 1));
+        }};
+
+        shardStack = new StackConveyor("shard-stack") {{
+            health = 90;
+            speed = 0.06f;
+            requirements(Category.distribution, with(mirrorShard, 4, facetPlate, 2));
+        }};
+
+        shardJunction = new Junction("shard-junction") {{
+            health = 70;
+            requirements(Category.distribution, with(mirrorShard, 4));
+        }};
+
+        facetRouter = new Router("facet-router") {{
+            health = 90;
+            requirements(Category.distribution, with(facetPlate, 6));
+        }};
+
+        facetSorter = new Sorter("facet-sorter") {{
+            health = 110;
+            requirements(Category.distribution, with(echoChip, 8, facetPlate, 4));
+        }};
+
+        /* ============================================================
+         *  液体
+         * ============================================================ */
+
+        tideConduit = new Conduit("tide-conduit") {{
+            health = 70;
+            requirements(Category.liquid, with(facetPlate, 1));
+        }};
+
+        prismConduit = new Conduit("prism-conduit") {{
+            health = 110;
+            requirements(Category.liquid, with(prismCrystal, 1, facetPlate, 1));
+        }};
+
+        echoBridge = new LiquidBridge("echo-bridge") {{
+            health = 90;
+            range = 5;
+            requirements(Category.liquid, with(echoChip, 12, facetPlate, 8));
+        }};
+
+        mirrorBridge = new LiquidBridge("mirror-bridge") {{
+            health = 120;
+            range = 9;
+            requirements(Category.liquid, with(mirrorAlloy, 14, echoChip, 8));
+        }};
+
+        tideBridge = new LiquidBridge("tide-bridge") {{
+            health = 140;
+            range = 12;
+            requirements(Category.liquid, with(mirrorAlloy, 20, prismLens, 8));
+        }};
+
+        echoPump = new SolidPump("echo-pump") {{
+            size = 2;
+            health = 140;
+            result = mirrorFluid;
+            pumpAmount = 0.16f;
+            requirements(Category.liquid, with(facetPlate, 60, echoChip, 30));
+            consumePower(0.5f);
+        }};
+
+        abyssPump = new SolidPump("abyss-pump") {{
+            size = 3;
+            health = 200;
+            result = voidEssence;
+            pumpAmount = 0.11f;
+            requirements(Category.liquid, with(voidOre, 140, resonantAlloy, 70, prismLens, 40));
             consumePower(1.2f);
         }};
 
-        lumenLeach = new GenericCrafter("lumen-leach") {{
-            requirements(Category.crafting, ItemStack.with(prismCrystal, 80, facetPlate, 60, Items.lead, 40));
-            craftEffect = Fx.smeltsmoke;
-            outputLiquid = new LiquidStack(lumenSolution, 0.25f);
-            craftTime = 70f;
+        /* ============================================================
+         *  电力
+         * ============================================================ */
+
+        lumenNode = new PowerNode("lumen-node") {{
+            health = 90;
+            laserRange = 6;
+            maxNodes = 10;
+            requirements(Category.power, with(mirrorShard, 8, facetPlate, 6));
+            consumePower(0f);
+        }};
+
+        lumenTower = new PowerNode("lumen-tower") {{
+            size = 2;
+            health = 150;
+            laserRange = 12;
+            maxNodes = 14;
+            requirements(Category.power, with(lumenCrystal, 16, facetPlate, 12));
+            consumePower(0f);
+        }};
+
+        shardBattery = new Battery("shard-battery") {{
+            size = 1;
+            health = 100;
+            consumePowerBuffered(3000f);
+            baseExplosiveness = 0.6f;
+            requirements(Category.power, with(mirrorShard, 12, facetPlate, 8));
+        }};
+
+        prismBattery = new Battery("prism-battery") {{
+            size = 2;
+            health = 180;
+            consumePowerBuffered(12000f);
+            baseExplosiveness = 1.2f;
+            requirements(Category.power, with(prismCrystal, 24, facetPlate, 16));
+        }};
+
+        glowPanel = new SolarGenerator("glow-panel") {{
+            size = 2;
+            health = 90;
+            powerProduction = 0.03f;
+            requirements(Category.power, with(lumenCrystal, 16, facetPlate, 10));
+        }};
+
+        auroraPanel = new SolarGenerator("aurora-panel") {{
             size = 3;
-            itemCapacity = 20;
-            liquidCapacity = 60f;
-            hasItems = true;
+            health = 140;
+            powerProduction = 0.08f;
+            requirements(Category.power, with(prismLens, 16, lumenCrystal, 24, facetPlate, 20));
+        }};
+
+        emberVent = new ConsumeGenerator("ember-vent") {{
+            size = 2;
+            health = 160;
+            powerProduction = 0.9f;
+            itemDuration = 100f;
+            generateEffect = MrFx.hexBurst;
+            requirements(Category.power, with(facetPlate, 140, mirrorShard, 80));
+            consumeItem(mirrorShard);
+        }};
+
+        emberGenerator = new ConsumeGenerator("ember-generator") {{
+            size = 3;
+            health = 220;
+            powerProduction = 1.9f;
+            itemDuration = 140f;
+            generateEffect = MrFx.hexBurst;
+            requirements(Category.power, with(mirrorAlloy, 180, prismCrystal, 120, facetPlate, 100, wasteSteel, 60));
+            consumeItem(prismCrystal);
+        }};
+
+        echoReactor = new ConsumeGenerator("echo-reactor") {{
+            size = 3;
+            health = 280;
+            powerProduction = 9f;
+            generateEffect = MrFx.echoPulse;
+            requirements(Category.power, with(resonanceCell, 120, resonantAlloy, 90, phaseGlass, 60));
+            consumeLiquid(echoPlasma, 0.25f);
+        }};
+
+        voidReactor = new ConsumeGenerator("void-reactor") {{
+            size = 4;
+            health = 420;
+            powerProduction = 15f;
+            generateEffect = MrFx.voidRift;
+            requirements(Category.power, with(voidOre, 260, resonantAlloy, 180, resonanceCell, 90, abyssCore, 30));
+            consumeLiquid(voidEssence, 0.3f);
+        }};
+
+        /* ============================================================
+         *  制造
+         * ============================================================ */
+
+        shardKiln = new GenericCrafter("shard-kiln") {{
+            size = 2;
+            health = 130;
+            outputItem = new ItemStack(facetPlate, 1);
+            craftTime = 60f;
+            craftEffect = MrFx.starFlash;
+            updateEffect = MrFx.triPulse;
+            hasLiquids = false;
+            requirements(Category.crafting, with(mirrorShard, 60, facetPlate, 30));
+            consumeItem(mirrorShard, 2);
+            consumePower(0.5f);
+        }};
+
+        facetPress = new GenericCrafter("facet-press") {{
+            size = 2;
+            health = 140;
+            outputItem = new ItemStack(lumenThread, 1);
+            craftTime = 80f;
+            craftEffect = MrFx.starFlash;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(mirrorShard, 90, facetPlate, 50));
+            consumeItem(facetPlate, 1);
+            consumeItem(prismCrystal, 1);
+            consumePower(0.8f);
+        }};
+
+        prismSmelter = new GenericCrafter("prism-smelter") {{
+            size = 2;
+            health = 150;
+            outputItem = new ItemStack(prismLens, 1);
+            craftTime = 90f;
+            craftEffect = MrFx.prismSweep;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(prismCrystal, 80, mirrorShard, 60));
+            consumeItem(prismCrystal, 2);
+            consumePower(1f);
+        }};
+
+        /* ===== 废土金属链：锈矿 -> 废土钢 -> 沙丘装甲板 ===== */
+        rustSmelter = new GenericCrafter("rust-smelter") {{
+            size = 2;
+            health = 150;
+            outputItem = new ItemStack(wasteSteel, 1);
+            craftTime = 90f;
+            craftEffect = MrFx.metalImpact;
+            updateEffect = MrFx.rustSparks;
+            requirements(Category.crafting, with(rustOre, 70, mirrorShard, 50, facetPlate, 40));
+            consumeItem(rustOre, 2);
+            consumeItem(mirrorShard, 1);
+            consumePower(0.9f);
+        }};
+
+        duneForge = new GenericCrafter("dune-forge") {{
+            size = 3;
+            health = 210;
+            outputItem = new ItemStack(dunePlate, 1);
+            craftTime = 130f;
+            craftEffect = MrFx.metalImpact;
+            updateEffect = MrFx.rustSparks;
+            requirements(Category.crafting, with(wasteSteel, 90, facetPlate, 60, mirrorAlloy, 40));
+            consumeItem(wasteSteel, 2);
+            consumeItem(rustOre, 1);
+            consumePower(1.4f);
+        }};
+
+        crystalCrucible = new GenericCrafter("crystal-crucible") {{
+            size = 3;
+            health = 190;
+            outputItem = new ItemStack(phaseGlass, 1);
+            craftTime = 110f;
+            craftEffect = MrFx.mirrorShards;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(lumenCrystal, 90, facetPlate, 70, mirrorShard, 60));
+            consumeItem(lumenCrystal, 2);
+            consumePower(1.4f);
+        }};
+
+        mirrorFoundry = new GenericCrafter("mirror-foundry") {{
+            size = 3;
+            health = 200;
+            outputItem = new ItemStack(mirrorAlloy, 1);
+            craftTime = 120f;
+            craftEffect = MrFx.mirrorShards;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(facetPlate, 100, lumenCrystal, 60, mirrorShard, 90));
+            consumeItem(facetPlate, 2);
+            consumeItem(mirrorShard, 2);
+            consumePower(1.6f);
+        }};
+
+        pyraMixer = new GenericCrafter("pyra-mixer") {{
+            size = 3;
+            health = 180;
+            outputLiquid = new LiquidStack(echoPlasma, 0.06f);
+            craftTime = 90f;
+            craftEffect = MrFx.auroraBurst;
+            updateEffect = MrFx.triPulse;
             hasLiquids = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(lumenCrystal, 1, Items.sand, 1));
-            consumeLiquid(Liquids.water, 0.35f);
+            liquidCapacity = 16f;
+            requirements(Category.crafting, with(prismLens, 80, voidOre, 60, facetPlate, 60));
+            consumeItem(prismCrystal, 2);
+            consumeItem(voidOre, 1);
+            consumePower(1f);
+        }};
+
+        cryoMixer = new GenericCrafter("cryo-mixer") {{
+            size = 2;
+            health = 150;
+            outputLiquid = new LiquidStack(cryoPrism, 0.08f);
+            craftTime = 60f;
+            craftEffect = MrFx.hexBurst;
+            updateEffect = MrFx.triPulse;
+            hasLiquids = true;
+            liquidCapacity = 12f;
+            requirements(Category.crafting, with(lumenCrystal, 70, facetPlate, 50, mirrorShard, 40));
+            consumeItem(mirrorShard, 2);
+            consumePower(0.8f);
+        }};
+
+        facetMixer = new GenericCrafter("facet-mixer") {{
+            size = 3;
+            health = 180;
+            outputLiquid = new LiquidStack(mirrorFluid, 0.12f);
+            craftTime = 70f;
+            craftEffect = MrFx.mirrorShards;
+            updateEffect = MrFx.triPulse;
+            hasLiquids = true;
+            liquidCapacity = 14f;
+            requirements(Category.crafting, with(prismCrystal, 90, lumenCrystal, 70, facetPlate, 60));
+            consumeItem(mirrorShard, 2);
+            consumePower(0.9f);
+        }};
+
+        facetSeparator = new GenericCrafter("facet-separator") {{
+            size = 3;
+            health = 190;
+            outputItem = new ItemStack(voidOre, 2);
+            craftTime = 100f;
+            craftEffect = MrFx.mirrorShards;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(echoChip, 80, mirrorAlloy, 60, facetPlate, 60));
+            consumeItem(abyssOre, 1);
+            consumePower(1.5f);
+        }};
+
+        alloyForge = new GenericCrafter("alloy-forge") {{
+            size = 3;
+            health = 230;
+            outputItem = new ItemStack(resonantAlloy, 1);
+            craftTime = 150f;
+            craftEffect = MrFx.hexShockwave;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(facetPlate, 140, prismCrystal, 110, lumenCrystal, 80, phaseGlass, 40));
+            consumeItem(mirrorAlloy, 2);
+            consumeItem(lumenCrystal, 1);
+            consumePower(2f);
+        }};
+
+        veilWeaver = new GenericCrafter("veil-weaver") {{
+            size = 3;
+            health = 220;
+            outputItem = new ItemStack(veilFiber, 1);
+            craftTime = 160f;
+            craftEffect = MrFx.mirrorShards;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(mirrorAlloy, 110, lumenCrystal, 90, phaseGlass, 60, prismLens, 40));
+            consumeItem(phaseGlass, 1);
+            consumeItem(lumenThread, 2);
             consumePower(2f);
         }};
 
         voidRefinery = new GenericCrafter("void-refinery") {{
-            requirements(Category.crafting, ItemStack.with(mirrorAlloy, 80, phaseGlass, 60, prismLens, 40));
-            craftEffect = Fx.smeltsmoke;
-            outputLiquid = new LiquidStack(voidEssence, 0.2f);
-            craftTime = 80f;
             size = 3;
-            itemCapacity = 20;
-            liquidCapacity = 60f;
-            hasItems = true;
-            hasLiquids = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(voidOre, 2));
-            consumeLiquid(cryoPrism, 0.1f);
-            consumePower(4f);
+            health = 210;
+            outputItem = new ItemStack(abyssOre, 1);
+            craftTime = 130f;
+            craftEffect = MrFx.voidRift;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(voidOre, 90, mirrorAlloy, 70, echoChip, 40));
+            consumeItem(voidOre, 2);
+            consumePower(1.8f);
         }};
 
         mirrorMelter = new GenericCrafter("mirror-melter") {{
-            requirements(Category.crafting, ItemStack.with(facetPlate, 80, prismCrystal, 50, Items.titanium, 80));
-            craftEffect = Fx.smeltsmoke;
-            outputLiquid = new LiquidStack(moltenMirror, 0.2f);
-            craftTime = 60f;
-            size = 2;
-            itemCapacity = 20;
-            liquidCapacity = 60f;
-            hasItems = true;
+            size = 3;
+            health = 200;
+            outputLiquid = new LiquidStack(moltenMirror, 0.1f);
+            craftTime = 90f;
+            craftEffect = MrFx.hexBurst;
+            updateEffect = MrFx.triPulse;
             hasLiquids = true;
-            hasPower = true;
-            ambientSound = Sounds.loopSmelter;
-            ambientSoundVolume = 0.07f;
-            consumeItems(ItemStack.with(mirrorShard, 3));
-            consumePower(2.5f);
+            liquidCapacity = 14f;
+            requirements(Category.crafting, with(mirrorAlloy, 80, facetPlate, 60, lumenCrystal, 40));
+            consumeItem(mirrorAlloy, 1);
+            consumePower(1.2f);
         }};
 
         phaseDissolver = new GenericCrafter("phase-dissolver") {{
-            requirements(Category.crafting, ItemStack.with(phaseGlass, 100, mirrorAlloy, 60, echoChip, 20));
-            craftEffect = Fx.smeltsmoke;
-            outputLiquid = new LiquidStack(phaseSolvent, 0.3f);
-            craftTime = 60f;
-            size = 3;
-            itemCapacity = 20;
-            liquidCapacity = 60f;
-            hasItems = true;
-            hasLiquids = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(phaseGlass, 1));
-            consumeLiquid(Liquids.water, 0.4f);
-            consumePower(2f);
-        }};
-
-        echoReactor = new GenericCrafter("echo-reactor") {{
-            requirements(Category.crafting, ItemStack.with(resonantAlloy, 120, resonanceCell, 40, echoChip, 50));
-            craftEffect = Fx.smeltsmoke;
-            outputLiquid = new LiquidStack(echoPlasma, 0.15f);
-            craftTime = 100f;
-            size = 4;
-            itemCapacity = 20;
-            liquidCapacity = 80f;
-            hasItems = true;
-            hasLiquids = true;
-            hasPower = true;
-            consumeItems(ItemStack.with(echoChip, 1));
-            consumeLiquid(voidEssence, 0.2f);
-            consumePower(8f);
-        }};
-
-        facetSeparator = new Separator("facet-separator") {{
-            requirements(Category.crafting, ItemStack.with(facetPlate, 40, prismCrystal, 35, lumenCrystal, 25));
-            results = ItemStack.with(
-                    mirrorShard, 6,
-                    prismCrystal, 4,
-                    lumenCrystal, 2,
-                    voidOre, 2,
-                    abyssOre, 1,
-                    abyssCore, 1
-            );
-            hasPower = true;
-            craftTime = 35f;
             size = 2;
-            consumePower(1.2f);
-            consumeLiquid(Liquids.slag, 4f / 60f);
-            drawer = new DrawMulti(new DrawRegion("-bottom"), new DrawLiquidTile(), new DrawRegion("-spinner", 3, true), new DrawDefault());
+            health = 160;
+            outputLiquid = new LiquidStack(phaseSolvent, 0.1f);
+            craftTime = 80f;
+            craftEffect = MrFx.echoPulse;
+            updateEffect = MrFx.triPulse;
+            hasLiquids = true;
+            liquidCapacity = 12f;
+            requirements(Category.crafting, with(phaseGlass, 60, echoChip, 40, mirrorShard, 50));
+            consumeItem(prismCrystal, 1);
+            consumePower(0.9f);
         }};
 
-        /* ============================================================
-         *  多配方工厂：点击方块在配方间切换，介绍页列出全部配方与制作时间
-         * ============================================================ */
-        echoFabricator = new Fabricator("echo-fabricator") {{
-            requirements(Category.crafting, ItemStack.with(facetPlate, 120, prismCrystal, 80, echoChip, 40));
-            size = 3;
-            scaledHealth = 150;
-            itemCapacity = 40;
+        mirrorStill = new GenericCrafter("mirror-still") {{
+            size = 2;
+            health = 160;
+            outputLiquid = new LiquidStack(lumenSolution, 0.1f);
+            craftTime = 80f;
+            craftEffect = MrFx.mirrorShards;
+            updateEffect = MrFx.triPulse;
+            hasLiquids = true;
+            liquidCapacity = 14f;
+            requirements(Category.crafting, with(facetPlate, 70, echoChip, 30, mirrorShard, 50));
+            consumeLiquid(mirrorFluid, 0.12f);
+            consumePower(0.7f);
+        }};
 
-            recipes = new Recipe[]{
-                    new Recipe(
-                            ItemStack.with(facetPlate, 2, prismCrystal, 1),
-                            new ItemStack(prismLens, 1),
-                            60f
-                    ),
-                    new Recipe(
-                            ItemStack.with(prismLens, 1, lumenThread, 2),
-                            new ItemStack(echoChip, 1),
-                            90f
-                    ),
-                    new Recipe(
-                            ItemStack.with(mirrorAlloy, 2, phaseGlass, 1),
-                            new ItemStack(veilFiber, 1),
-                            120f
-                    )
-            };
+        echoFabricator = new EchoFabricator("echo-fabricator") {{
+            size = 3;
+            health = 240;
+            itemCapacity = 40;
+            requirements(Category.crafting, with(echoChip, 120, mirrorAlloy, 90, phaseGlass, 50));
+            consumePowerDynamic(b -> ((EchoFabricatorBuild) b).currentPowerUse());
+            recipes.add(recipe("echo-chip", ItemStack.with(facetPlate, 2, lumenThread, 2), new ItemStack(echoChip, 1), 100f, iceBlue));
+            recipes.add(recipe("waste-steel", ItemStack.with(rustOre, 3, mirrorShard, 1), new ItemStack(wasteSteel, 2), 120f, Color.valueOf("c0783c")));
+            recipes.add(recipe("resonance-cell", ItemStack.with(echoChip, 2, prismLens, 1), new ItemStack(resonanceCell, 1), 140f, violet));
+            recipes.add(recipe("abyss-core", ItemStack.with(resonantAlloy, 1, veilFiber, 2, echoChip, 1), new ItemStack(abyssCore, 1), 200f, voidPurple));
+        }};
+
+        abyssFoundry = new GenericCrafter("abyss-foundry") {{
+            size = 4;
+            health = 320;
+            outputItem = new ItemStack(abyssCore, 2);
+            craftTime = 220f;
+            craftEffect = MrFx.voidRift;
+            updateEffect = MrFx.triPulse;
+            requirements(Category.crafting, with(voidOre, 260, veilFiber, 180, abyssCore, 40, resonantAlloy, 120));
+            consumeItem(resonantAlloy, 2);
+            consumeItem(veilFiber, 2);
+            consumeItem(voidOre, 2);
+            consumePower(3f);
         }};
 
         /* ============================================================
          *  存储
          * ============================================================ */
+
         echoContainer = new StorageBlock("echo-container") {{
-            requirements(Category.effect, ItemStack.with(facetPlate, 120, prismCrystal, 60));
             size = 2;
-            itemCapacity = 400;
-            scaledHealth = 60;
+            health = 160;
+            itemCapacity = 500;
+            coreMerge = false;
+            requirements(Category.effect, with(mirrorShard, 80, facetPlate, 50));
         }};
 
         mirrorVault = new StorageBlock("mirror-vault") {{
-            requirements(Category.effect, ItemStack.with(mirrorAlloy, 300, lumenCrystal, 150, prismLens, 200));
             size = 3;
+            health = 260;
             itemCapacity = 1500;
-            scaledHealth = 60;
+            coreMerge = false;
+            requirements(Category.effect, with(mirrorAlloy, 130, facetPlate, 90));
         }};
 
         abyssVault = new StorageBlock("abyss-vault") {{
-            requirements(Category.effect, ItemStack.with(voidOre, 600, phaseGlass, 200, resonantAlloy, 150, prismLens, 500, echoChip, 200, abyssCore, 120));
             size = 4;
-            itemCapacity = 5000;
-            scaledHealth = 60;
+            health = 420;
+            itemCapacity = 3000;
+            coreMerge = false;
+            requirements(Category.effect, with(abyssCore, 60, resonantAlloy, 110, mirrorAlloy, 120));
         }};
 
         /* ============================================================
-         *  效果：维修 / 超频 / 护盾 / 地雷
+         *  效果
          * ============================================================ */
-        veilNode = new MendProjector("veil-node") {{
-            requirements(Category.effect, ItemStack.with(facetPlate, 40, mirrorShard, 30, lumenThread, 20));
-            consumePower(0.4f);
-            size = 1;
-            reload = 180f;
-            range = 55f;
-            healPercent = 6f;
-            phaseBoost = 5f;
-            phaseRangeBoost = 25f;
-            health = 100;
-            consumeItem(prismCrystal).boost();
-        }};
 
-        haloProjector = new OverdriveProjector("halo-projector") {{
-            requirements(Category.effect, ItemStack.with(facetPlate, 120, mirrorAlloy, 80, lumenThread, 80, phaseGlass, 35));
-            consumePower(2.5f);
+        veilNode = new OverdriveProjector("veil-node") {{
             size = 2;
+            health = 180;
             range = 100f;
-            speedBoost = 1.8f;
-            useTime = 260f;
-            consumeItem(veilFiber).boost();
-            ambientSoundVolume = 0.08f;
+            speedBoost = 1.3f;
+            requirements(Category.effect, with(veilFiber, 60, prismLens, 40, facetPlate, 60));
+            consumePower(1.5f);
         }};
 
-        auroraDome = new OverdriveProjector("aurora-dome") {{
-            requirements(Category.effect, ItemStack.with(facetPlate, 250, mirrorAlloy, 160, lumenThread, 160, phaseGlass, 100, resonantAlloy, 150, echoChip, 100));
-            consumePower(9f);
-            size = 3;
-            range = 220f;
-            speedBoost = 2.6f;
-            useTime = 320f;
-            hasBoost = false;
-            consumeItems(ItemStack.with(veilFiber, 1, lumenThread, 1));
-            ambientSoundVolume = 0.12f;
-        }};
-
-        mirrorShield = new ForceProjector("mirror-shield") {{
-            requirements(Category.effect, ItemStack.with(facetPlate, 150, mirrorAlloy, 100, lumenThread, 150, phaseGlass, 80));
-            size = 3;
-            phaseRadiusBoost = 90f;
-            radius = 110f;
-            shieldHealth = 1200f;
-            cooldownNormal = 1.5f;
-            cooldownLiquid = 1.2f;
-            cooldownBrokenBase = 0.3f;
-            itemConsumer = consumeItem(veilFiber).boost();
-            consumePower(5f);
-        }};
-
-        /* ============================================================
-         *  全息投影阵列：在固定槽位投影虚假炮塔/单位
-         * ============================================================ */
-        hologramArray = new HologramArray("hologram-array") {{
-            requirements(Category.effect, ItemStack.with(facetPlate, 120, mirrorAlloy, 80, lumenThread, 100, phaseGlass, 60, echoChip, 40));
-            size = 3;
-            health = 720;
-            projectorRange = 10f;
-            maxProjections = 8;
-        }};
-
-        shardMine = new ShockMine("shard-mine") {{
-            requirements(Category.effect, ItemStack.with(mirrorShard, 30, prismCrystal, 15, prismLens, 10));
-            hasShadow = false;
-            health = 60;
-            damage = 30f;
-            tileDamage = 8f;
-            length = 12;
-            tendrils = 5;
-        }};
-
-        /* ============================================================
-         *  地形改造器：消耗物品，把范围内会扣血的菌丝地板/墙体换成安全方块
-         * ============================================================ */
-        terraformer = new Terraformer("terraformer") {{
-            requirements(Category.effect, ItemStack.with(facetPlate, 80, prismCrystal, 40, lumenCrystal, 20));
+        haloProjector = new MendProjector("halo-projector") {{
             size = 2;
-            scaledHealth = 120;
-            itemCapacity = 10;
-
-            useItem = facetPlate;
-            itemsPerUse = 1;
-            useTime = 120f;
-            range = 3;
-            replaceFloor = AntichthonBlocks.redSand;
-
-            targetFloors.add(
-                    AntichthonBlocks.crimsonCarpet,
-                    AntichthonBlocks.whiteStalkCarpet
-            );
-            targetWalls.add(
-                    AntichthonBlocks.crimsonCarpetWall,
-                    AntichthonBlocks.whiteStalkCarpetWall,
-                    AntichthonBlocks.crimsonVeinWall,
-                    AntichthonBlocks.crimsonBloomWall
-            );
+            health = 180;
+            reload = 180f;
+            range = 90f;
+            healPercent = 8f;
+            requirements(Category.effect, with(prismLens, 60, lumenCrystal, 40, facetPlate, 40));
+            consumePower(1f);
         }};
 
-        /* ============================================================
-         *  炮塔：微光 / 棱晶 / 回响 / 深渊 / 光晕
-         * ============================================================ */
-        glintTurret = new ItemTurret("glint-turret") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 50, facetPlate, 35, prismCrystal, 25));
-            size = 2;
+        auroraDome = new ForceProjector("aurora-dome") {{
+            size = 3;
             health = 260;
-            range = 170f;
-            reload = 20f;
-            shootCone = 15f;
-            rotateSpeed = 10f;
-            recoil = 1.5f;
-            shootY = 3f;
-            inaccuracy = 2f;
-            ammoUseEffect = Fx.casing1;
-            shootSound = Sounds.shootDuo;
-            coolant = consumeCoolant(0.1f);
-            coolantMultiplier = 5f;
+            radius = 120f;
+            shieldHealth = 1500f;
+            requirements(Category.effect, with(phaseGlass, 100, echoChip, 60, veilFiber, 40));
+            consumePower(4f);
+        }};
 
-            ammo(
-                    mirrorShard, new BasicBulletType(4f, 14) {{
-                        width = 6f;
-                        height = 9f;
-                        lifetime = 55f;
-                        ammoMultiplier = 2f;
-                        backColor = Color.valueOf("4fbfe8");
-                        frontColor = Color.valueOf("d8f6ff");
-                        hitEffect = despawnEffect = Fx.hitBulletColor;
-                    }},
-                    prismCrystal, new BasicBulletType(5f, 26) {{
-                        width = 8f;
-                        height = 11f;
-                        lifetime = 55f;
-                        ammoMultiplier = 4f;
-                        reloadMultiplier = 0.8f;
-                        rangeChange = 16f;
-                        backColor = Color.valueOf("6a6a7a");
-                        frontColor = Color.valueOf("d8d8e8");
-                        hitEffect = despawnEffect = Fx.hitBulletColor;
-                    }},
-                    lumenThread, new BasicBulletType(4.5f, 18) {{
-                        width = 6f;
-                        height = 9f;
-                        lifetime = 58f;
-                        ammoMultiplier = 5f;
-                        reloadMultiplier = 1.4f;
-                        homingPower = 0.2f;
-                        homingRange = 40f;
-                        trailLength = 6;
-                        trailWidth = 1.4f;
-                        backColor = Color.valueOf("8a5ad8");
-                        frontColor = Color.valueOf("f0e0ff");
-                        hitEffect = despawnEffect = Fx.hitBulletColor;
-                    }}
-            );
+        mirrorShield = new ShieldWall("mirror-shield") {{
+            size = 2;
+            health = 260 * 4;
+            shieldHealth = 1200f * 4;
+            requirements(Category.defense, with(mirrorAlloy, 40, veilFiber, 30));
+        }};
+
+        /* ============================================================
+         *  炮塔
+         * ============================================================ */
+
+        glintTurret = new ItemTurret("glint-turret") {{
+            size = 2;
+            health = 280;
+            range = 140f;
+            reload = 12f;
+            inaccuracy = 2f;
+            shootSound = Sounds.shoot;
+            requirements(Category.turret, with(mirrorShard, 80, facetPlate, 40));
+            ammo(mirrorShard, new BasicBulletType(4.2f, 16f) {{
+                width = 5f;
+                height = 8f;
+                lifetime = 34f;
+                backColor = iceBlue.cpy().mul(0.7f);
+                frontColor = mirrorWhite;
+                hitEffect = MrFx.mirrorShards;
+                shootEffect = MrFx.triPulse;
+                smokeEffect = MrFx.polyTrail;
+                ammoMultiplier = 2;
+            }});
+            consumePower(0.25f);
         }};
 
         shardScatter = new ItemTurret("shard-scatter") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 100, facetPlate, 55, prismCrystal, 30));
             size = 2;
-            scaledHealth = 240;
-            range = 185f;
-            reload = 18f;
-            shootCone = 25f;
-            rotateSpeed = 9f;
-            recoil = 1.5f;
-            shootSound = Sounds.shootScatter;
-            targetAir = true;
-            targetGround = true;
-
-            ammo(
-                    mirrorShard, new FlakBulletType(4f, 4) {{
-                        width = 7f;
-                        height = 9f;
-                        lifetime = 60f;
-                        ammoMultiplier = 5f;
-                        reloadMultiplier = 0.6f;
-                        splashDamage = 8f;
-                        splashDamageRadius = 18f;
-                        shootEffect = Fx.shootSmall;
-                        hitEffect = despawnEffect = Fx.flakExplosion;
-                    }},
-                    phaseGlass, new FlakBulletType(4.5f, 7) {{
-                        width = 7f;
-                        height = 9f;
-                        lifetime = 60f;
-                        ammoMultiplier = 5f;
-                        splashDamage = 12f;
-                        splashDamageRadius = 22f;
-                        shootEffect = Fx.shootSmall;
-                        hitEffect = despawnEffect = Fx.flakExplosion;
-                    }},
-                    lumenCrystal, new FlakBulletType(4.2f, 9) {{
-                        width = 8f;
-                        height = 10f;
-                        lifetime = 60f;
-                        ammoMultiplier = 4f;
-                        splashDamage = 16f;
-                        splashDamageRadius = 26f;
-                        status = StatusEffects.burning;
-                        statusDuration = 120f;
-                        shootEffect = Fx.shootSmall;
-                        hitEffect = despawnEffect = Fx.flakExplosion;
-                    }}
-            );
+            health = 320;
+            range = 130f;
+            reload = 26f;
+            shoot = new ShootAlternate(3.2f);
+            shootSound = Sounds.shoot;
+            requirements(Category.turret, with(prismCrystal, 70, facetPlate, 50));
+            ammo(prismCrystal, new FlakBulletType(3.6f, 13f) {{
+                width = 6f;
+                height = 8f;
+                lifetime = 38f;
+                splashDamage = 16f;
+                splashDamageRadius = 18f;
+                backColor = violet.cpy().mul(0.8f);
+                frontColor = mirrorWhite;
+                hitEffect = MrFx.mirrorShards;
+                shootEffect = MrFx.triPulse;
+                ammoMultiplier = 2;
+            }});
+            consumePower(0.35f);
         }};
 
         facetLancer = new PowerTurret("facet-lancer") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 80, facetPlate, 90, prismCrystal, 80, mirrorAlloy, 40));
             size = 2;
-            scaledHealth = 280;
-            range = 175f;
-            reload = 80f;
-            shootCone = 15f;
-            rotateSpeed = 6f;
-            recoil = 2f;
-            shake = 2f;
-            shootEffect = Fx.lancerLaserShoot;
-            smokeEffect = Fx.none;
-            heatColor = Color.valueOf("a8e8ff");
-            chargeSound = Sounds.chargeLancer;
-            shootSound = Sounds.shootLancer;
-            moveWhileCharging = false;
-            accurateDelay = false;
-            consumePower(6f);
-            coolant = consumeCoolant(0.2f);
-            shoot.firstShotDelay = 40f;
-
-            shootType = new LaserBulletType(130f) {{
-                colors = new Color[]{
-                        Color.valueOf("8fe4ff").a(0.4f),
-                        Color.valueOf("8fe4ff"),
-                        Color.white
-                };
-                chargeEffect = Fx.lancerLaserCharge;
-                buildingDamageMultiplier = 0.25f;
-                armorMultiplier = 4f;
-                hitEffect = Fx.hitLancer;
-                hitSize = 4f;
-                lifetime = 16f;
-                drawSize = 400f;
-                collidesAir = false;
-                length = 190f;
-                ammoMultiplier = 1f;
-                pierceCap = 4;
+            health = 320;
+            shootType = new LaserBulletType() {{
+                damage = 52f;
+                length = 170f;
+                lifetime = 24f;
+                width = 8f;
+                chargeEffect = MrFx.prismSweep;
+                lightColor = iceBlue;
+                sideAngle = 15f;
+                sideWidth = 1.2f;
+                sideLength = 22f;
+                colors = new Color[]{iceBlue.cpy().mul(0.4f), iceBlue, mirrorWhite};
+                hitEffect = MrFx.crossFlash;
+                shootEffect = MrFx.prismSweep;
+                smokeEffect = MrFx.prismSweep;
             }};
+            recoil = 2f;
+            reload = 44f;
+            shootSound = Sounds.shootLaser;
+            shoot.firstShotDelay = 14f;
+            requirements(Category.turret, with(prismCrystal, 90, mirrorAlloy, 40, lumenThread, 30));
+            consumePower(1.2f);
         }};
 
         mirageArc = new PowerTurret("mirage-arc") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 70, facetPlate, 70, prismCrystal, 50));
             size = 2;
-            scaledHealth = 230;
-            range = 120f;
-            reload = 32f;
-            shootCone = 40f;
-            rotateSpeed = 8f;
-            targetAir = false;
-            shootSound = Sounds.shootArc;
-            consumePower(3f);
-
+            health = 300;
             shootType = new LightningBulletType() {{
-                damage = 15f;
-                lightningLength = 24;
-                collidesAir = false;
-                ammoMultiplier = 1f;
-                buildingDamageMultiplier = 0.4f;
-                pierceCap = 5;
-                lightningType = new BulletType(0.0001f, 0f) {{
-                    lifetime = Fx.lightning.lifetime;
-                    hitEffect = Fx.hitLancer;
-                    despawnEffect = Fx.none;
-                    status = StatusEffects.shocked;
-                    hittable = false;
-                    lightColor = Color.white;
-                    collidesAir = false;
-                    buildingDamageMultiplier = 0.4f;
-                    shieldDamageMultiplier = 0.2f;
-                }};
+                damage = 30f;
+                lightningLength = 9;
+                lightningLengthRand = 4;
+                lightningColor = cyan;
+                hitEffect = MrFx.crossFlash;
+                shootEffect = MrFx.crossFlash;
             }};
+            reload = 42f;
+            shootSound = Sounds.shootArc;
+            requirements(Category.turret, with(mirrorAlloy, 80, echoChip, 40, prismCrystal, 50));
+            consumePower(1f);
         }};
 
         echoRipple = new ItemTurret("echo-ripple") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 180, prismCrystal, 150, mirrorAlloy, 80));
             size = 3;
-            scaledHealth = 350;
-            range = 310f;
-            reload = 90f;
-            shootCone = 10f;
-            rotateSpeed = 4f;
-            targetAir = false;
-            shootSound = Sounds.shootRipple;
-
-            ammo(
-                    prismCrystal, new ArtilleryBulletType(3f, 45) {{
-                        hitEffect = new MultiEffect(Fx.flakExplosion, Fx.shockwave);
-                        knockback = 0.8f;
-                        lifetime = 90f;
-                        width = 12f;
-                        height = 14f;
-                        collidesTiles = false;
-                        splashDamageRadius = 26f;
-                        splashDamage = 75f;
-                        backColor = Color.valueOf("6a6a7a");
-                        frontColor = Color.valueOf("d8d8e8");
-                        despawnEffect = Fx.hitBulletColor;
-                    }},
-                    lumenCrystal, new ArtilleryBulletType(3f, 45) {{
-                        hitEffect = new MultiEffect(Fx.flakExplosion, Fx.shockwave);
-                        knockback = 0.8f;
-                        lifetime = 90f;
-                        width = 12f;
-                        height = 14f;
-                        collidesTiles = false;
-                        splashDamageRadius = 28f;
-                        splashDamage = 70f;
-                        reloadMultiplier = 1.2f;
-                        ammoMultiplier = 3f;
-                        homingPower = 0.08f;
-                        homingRange = 50f;
-                        trailLength = 9;
-                        trailWidth = 3f;
-                        backColor = Color.valueOf("8a5ad8");
-                        frontColor = Color.valueOf("f0e0ff");
-                        despawnEffect = Fx.hitBulletColor;
-                    }}
-            );
+            health = 360;
+            range = 300f;
+            reload = 95f;
+            inaccuracy = 5f;
+            shootSound = Sounds.shootArtillerySmall;
+            requirements(Category.turret, with(echoChip, 60, prismLens, 40, mirrorAlloy, 60));
+            ammo(echoChip, new ArtilleryBulletType(2.4f, 40f) {{
+                width = 10f;
+                height = 14f;
+                lifetime = 130f;
+                splashDamage = 52f;
+                splashDamageRadius = 28f;
+                backColor = violet.cpy().mul(0.7f);
+                frontColor = mirrorWhite;
+                trailEffect = MrFx.polyTrail;
+                trailLength = 10;
+                trailWidth = 2.4f;
+                hitEffect = MrFx.diamondShock;
+                despawnEffect = MrFx.diamondShock;
+                shootEffect = MrFx.hexBurst;
+                smokeEffect = MrFx.hexBurst;
+                ammoMultiplier = 3;
+            }});
+            consumePower(0.4f);
         }};
 
         prismCyclone = new ItemTurret("prism-cyclone") {{
-            requirements(Category.turret, ItemStack.with(mirrorAlloy, 200, prismCrystal, 150, phaseGlass, 80));
             size = 3;
-            scaledHealth = 300;
-            range = 220f;
-            reload = 10f;
-            shootCone = 30f;
-            rotateSpeed = 8f;
-            inaccuracy = 8f;
-            shootSound = Sounds.shootCyclone;
-            targetAir = true;
-            targetGround = true;
-            coolant = consumeCoolant(0.1f);
-
-            ammo(
-                    phaseGlass, new FlakBulletType(5f, 8) {{
-                        width = 8f;
-                        height = 10f;
-                        lifetime = 60f;
-                        ammoMultiplier = 5f;
-                        splashDamage = 14f;
-                        splashDamageRadius = 24f;
-                        hitEffect = despawnEffect = Fx.flakExplosion;
-                    }},
-                    lumenCrystal, new FlakBulletType(4.8f, 12) {{
-                        width = 9f;
-                        height = 11f;
-                        lifetime = 60f;
-                        ammoMultiplier = 4f;
-                        splashDamage = 20f;
-                        splashDamageRadius = 30f;
-                        status = StatusEffects.burning;
-                        statusDuration = 150f;
-                        hitEffect = despawnEffect = Fx.flakExplosion;
-                    }}
-            );
+            health = 380;
+            range = 165f;
+            reload = 9f;
+            shoot = new ShootAlternate(1.4f);
+            shootSound = Sounds.shoot;
+            requirements(Category.turret, with(prismLens, 70, phaseGlass, 40, mirrorAlloy, 50));
+            ammo(prismCrystal, new FlakBulletType(4.4f, 14f) {{
+                width = 6f;
+                height = 9f;
+                lifetime = 40f;
+                splashDamage = 12f;
+                splashDamageRadius = 14f;
+                backColor = iceBlue.cpy().mul(0.7f);
+                frontColor = mirrorWhite;
+                hitEffect = MrFx.mirrorShards;
+                shootEffect = MrFx.triPulse;
+                ammoMultiplier = 3;
+            }});
+            consumePower(0.6f);
         }};
 
-        abyssLance = new ItemTurret("abyss-lance") {{
-            requirements(Category.turret, ItemStack.with(voidOre, 350, prismCrystal, 300, phaseGlass, 200, resonantAlloy, 100));
-            size = 4;
-            scaledHealth = 420;
-            range = 430f;
-            reload = 130f;
-            shootCone = 8f;
-            rotateSpeed = 3f;
-            targetAir = false;
-            shake = 3f;
-            shootSound = Sounds.shootArtillerySmall;
-
-            ammo(
-                    voidOre, new ArtilleryBulletType(3.4f, 140) {{
-                        hitEffect = new MultiEffect(Fx.blastExplosion, Fx.bigShockwave);
-                        despawnEffect = Fx.bigShockwave;
-                        knockback = 1.2f;
-                        lifetime = 120f;
-                        width = 16f;
-                        height = 20f;
-                        collidesTiles = false;
-                        splashDamageRadius = 45f;
-                        splashDamage = 220f;
-                        trailLength = 14;
-                        trailWidth = 4f;
-                        backColor = Color.valueOf("4a2a6a");
-                        frontColor = Color.valueOf("c9a8ff");
-                    }},
-                    resonantAlloy, new ArtilleryBulletType(3.6f, 160) {{
-                        hitEffect = new MultiEffect(Fx.blastExplosion, Fx.bigShockwave);
-                        despawnEffect = Fx.bigShockwave;
-                        knockback = 1.2f;
-                        lifetime = 125f;
-                        width = 16f;
-                        height = 20f;
-                        collidesTiles = false;
-                        splashDamageRadius = 52f;
-                        splashDamage = 260f;
-                        reloadMultiplier = 0.85f;
-                        ammoMultiplier = 3f;
-                        trailLength = 16;
-                        trailWidth = 4.5f;
-                        backColor = Color.valueOf("6a4a1a");
-                        frontColor = Color.valueOf("ffe8a8");
-                    }}
-            );
-        }};
-
-        haloBeam = new LaserTurret("halo-beam") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 900, facetPlate, 350, prismCrystal, 300, resonantAlloy, 250, prismLens, 300, echoChip, 250));
-            size = 4;
-            scaledHealth = 220;
-            range = 250f;
-            reload = 100f;
-            shootCone = 40f;
-            rotateSpeed = 1.6f;
-            recoil = 4f;
-            shake = 2f;
-            shootEffect = Fx.shootBigSmoke2;
-            shootSound = Sounds.shootMeltdown;
-            loopSound = Sounds.beamMeltdown;
-            loopSoundVolume = 2f;
-            firingMoveFract = 0.5f;
-            shootDuration = 240f;
-            liquidCapacity = 80f;
-            coolant = consumeCoolant(0.4f);
-            consumePower(18f);
-
-            shootType = new ContinuousLaserBulletType(230f) {{
-                length = 260f;
-                hitEffect = Fx.hitLaserBlast;
-                hitColor = Color.valueOf("ffb3e6");
-                status = StatusEffects.melting;
-                drawSize = 460f;
-                timescaleDamage = true;
-                incendChance = 0.4f;
-                incendSpread = 5f;
-                incendAmount = 1;
-                ammoMultiplier = 1f;
+        abyssLance = new PowerTurret("abyss-lance") {{
+            size = 3;
+            health = 460;
+            shootType = new LaserBulletType() {{
+                damage = 150f;
+                length = 300f;
+                width = 13f;
+                lifetime = 28f;
+                chargeEffect = MrFx.voidRift;
+                lightColor = voidPurple;
+                pierce = true;
+                pierceCap = 3;
+                sideAngle = 20f;
+                sideWidth = 2f;
+                sideLength = 34f;
+                colors = new Color[]{voidPurple.cpy().mul(0.4f), voidPurple, mirrorWhite};
+                hitEffect = MrFx.voidRift;
+                shootEffect = MrFx.voidRift;
+                smokeEffect = MrFx.voidRift;
             }};
+            reload = 70f;
+            recoil = 4f;
+            shootSound = Sounds.shootLaser;
+            shoot.firstShotDelay = 26f;
+            requirements(Category.turret, with(voidOre, 140, resonantAlloy, 80, phaseGlass, 60, wasteSteel, 40));
+            consumePower(2.4f);
         }};
 
-        veilSegment = new PointDefenseTurret("veil-segment") {{
-            requirements(Category.turret, ItemStack.with(prismCrystal, 160, voidOre, 90, veilFiber, 50, mirrorAlloy, 50));
-            scaledHealth = 250;
-            range = 210f;
-            hasPower = true;
-            consumePower(8f);
+        haloBeam = new HoloCompatibleTurret("halo-beam") {{
+            size = 4;
+            health = 520;
+            shootType = new ContinuousLaserBulletType() {{
+                damage = 28f;
+                length = 230f;
+                width = 1.4f;
+                colors = new Color[]{paleGold.cpy().mul(0.3f), paleGold, mirrorWhite};
+                hitEffect = MrFx.starFlash;
+            }};
+            reload = 10f;
+            shake = 0.6f;
+            requirements(Category.turret, with(prismLens, 120, echoChip, 80, resonantAlloy, 60));
+            consumePower(4.5f);
+        }};
+
+        veilSegment = new RepairTurret("veil-segment") {{
             size = 2;
-            shootLength = 5f;
-            bulletDamage = 35f;
-            reload = 6f;
+            health = 200;
+            repairRadius = 72f;
+            repairSpeed = 1.1f;
+            powerUse = 1f;
+            laserColor = iceBlue;
+            requirements(Category.effect, with(veilFiber, 40, mirrorAlloy, 40));
         }};
 
         prismRepair = new RepairTurret("prism-repair") {{
-            requirements(Category.units, ItemStack.with(prismCrystal, 120, voidOre, 100, phaseGlass, 70));
-            size = 2;
-            length = 6f;
-            repairSpeed = 2.8f;
-            repairRadius = 140f;
-            powerUse = 4f;
-            beamWidth = 1.1f;
-            pulseRadius = 6f;
-            coolantUse = 0.14f;
-            coolantMultiplier = 1.5f;
-            acceptCoolant = true;
-            ambientSoundVolume = 1.1f;
+            size = 1;
+            health = 130;
+            repairRadius = 45f;
+            repairSpeed = 0.55f;
+            powerUse = 0.5f;
+            laserColor = cyan;
+            requirements(Category.effect, with(prismCrystal, 40, phaseGlass, 20));
         }};
 
-        /* ============================================================
-         *  新增炮塔（任务 6）：不限尺寸，从 3x3 到 7x7
-         * ============================================================ */
-        mirrorShotgun = new ItemTurret("mirror-shotgun") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 150, facetPlate, 90, prismCrystal, 60));
-            size = 3;
-            health = 620;
-            range = 200f;
-            reload = 45f;
-            shootCone = 35f;
-            rotateSpeed = 7f;
-            recoil = 3f;
-            shootY = 4f;
-            shootSound = Sounds.shootScatter;
-            targetAir = true;
-            targetGround = true;
-            coolant = consumeCoolant(0.15f);
+        lumenLeach = new PowerTurret("lumen-leach") {{
+            size = 2;
+            health = 300;
+            shootType = new SapBulletType() {{
+                damage = 26f;
+                lifetime = 38f;
+                length = 180f;
+                knockback = -1.1f;
+                width = 0.5f;
+                hitColor = cyan;
+                color = cyan;
+                lightColor = cyan;
+                lightRadius = 16f;
+                hitEffect = MrFx.crossFlash;
+                shootEffect = MrFx.crossFlash;
+            }};
+            reload = 34f;
+            shootSound = Sounds.shootSap;
+            requirements(Category.turret, with(lumenCrystal, 90, prismLens, 50, mirrorAlloy, 40));
+            consumePower(1.1f);
+        }};
 
-            ammo(
-                    mirrorShard, new FlakBulletType(5f, 9) {{
-                        width = 7f;
-                        height = 9f;
-                        lifetime = 45f;
-                        ammoMultiplier = 4f;
-                        splashDamage = 10f;
-                        splashDamageRadius = 18f;
-                        hitEffect = despawnEffect = Fx.none;
-                    }},
-                    lumenCrystal, new FlakBulletType(5.4f, 14) {{
-                        width = 8f;
-                        height = 10f;
-                        lifetime = 45f;
-                        ammoMultiplier = 4f;
-                        splashDamage = 18f;
-                        splashDamageRadius = 26f;
-                        status = StatusEffects.burning;
-                        statusDuration = 120f;
-                        hitEffect = despawnEffect = Fx.none;
-                    }}
-            );
+        mirrorShotgun = new ItemTurret("mirror-shotgun") {{
+            size = 2;
+            health = 300;
+            range = 110f;
+            reload = 42f;
+            shoot = new ShootSpread(4, 9f);
+            shootSound = Sounds.shoot;
+            requirements(Category.turret, with(prismCrystal, 80, facetPlate, 60));
+            ammo(mirrorShard, new BasicBulletType(6.5f, 10f) {{
+                width = 5f;
+                height = 7f;
+                lifetime = 20f;
+                backColor = mirrorWhite.cpy().mul(0.6f);
+                frontColor = mirrorWhite;
+                hitEffect = MrFx.mirrorShards;
+                shootEffect = MrFx.squareWave;
+                ammoMultiplier = 5;
+            }});
+            consumePower(0.3f);
         }};
 
         prismMortar = new ItemTurret("prism-mortar") {{
-            requirements(Category.turret, ItemStack.with(mirrorShard, 260, facetPlate, 180, prismCrystal, 220, mirrorAlloy, 120));
-            size = 4;
-            health = 1400;
-            range = 480f;
-            reload = 150f;
-            shootCone = 12f;
-            rotateSpeed = 1.8f;
-            recoil = 5f;
-            shootY = 6f;
-            inaccuracy = 1.5f;
-            targetAir = false;
-            targetGround = true;
+            size = 3;
+            health = 400;
+            range = 380f;
+            minRange = 40f;
+            reload = 115f;
+            inaccuracy = 4f;
             shootSound = Sounds.shootArtillerySmall;
-            ammoUseEffect = Fx.casing1;
-            coolant = consumeCoolant(0.25f);
-
-            ammo(
-                    prismCrystal, new ArtilleryBulletType(2.4f, 90f) {{
-                        width = 12f;
-                        height = 14f;
-                        lifetime = 200f;
-                        splashDamage = 60f;
-                        splashDamageRadius = 58f;
-                        backColor = Color.valueOf("6a6a7a");
-                        frontColor = Color.valueOf("d8d8e8");
-                        hitEffect = despawnEffect = Fx.none;
-                        shootEffect = Fx.none;
-                    }},
-                    voidOre, new ArtilleryBulletType(2.2f, 140f) {{
-                        width = 14f;
-                        height = 16f;
-                        lifetime = 210f;
-                        splashDamage = 95f;
-                        splashDamageRadius = 72f;
-                        backColor = Color.valueOf("4a2a5a");
-                        frontColor = Color.valueOf("e0d0ff");
-                        hitEffect = despawnEffect = Fx.none;
-                    }}
-            );
+            requirements(Category.turret, with(prismCrystal, 120, mirrorAlloy, 80, echoChip, 40));
+            ammo(prismCrystal, new ArtilleryBulletType(2.2f, 65f) {{
+                width = 11f;
+                height = 15f;
+                lifetime = 160f;
+                splashDamage = 46f;
+                splashDamageRadius = 34f;
+                backColor = iceBlue.cpy().mul(0.6f);
+                frontColor = mirrorWhite;
+                trailEffect = MrFx.polyTrail;
+                trailLength = 12;
+                trailWidth = 2.6f;
+                hitEffect = MrFx.diamondShock;
+                despawnEffect = MrFx.diamondShock;
+                shootEffect = MrFx.hexBurst;
+                smokeEffect = MrFx.hexBurst;
+                ammoMultiplier = 4;
+            }});
+            consumePower(0.5f);
         }};
 
-        voidPulsar = new ItemTurret("void-pulsar") {{
-            requirements(Category.turret, ItemStack.with(voidOre, 900, prismCrystal, 500, mirrorAlloy, 450, phaseGlass, 300, echoChip, 250));
-            size = 6;
-            health = 4200;
-            range = 360f;
-            reload = 260f;
-            shootCone = 20f;
-            rotateSpeed = 1.1f;
-            recoil = 8f;
-            shootY = 8f;
-            targetAir = true;
-            targetGround = true;
-            shootSound = Sounds.shootSpectre;
-            coolant = consumeCoolant(0.5f);
-
-            ammo(
-                    voidOre, new BasicBulletType(3.2f, 260f) {{
-                        width = 20f;
-                        height = 26f;
-                        lifetime = 140f;
-                        pierce = true;
-                        pierceCap = 6;
-                        splashDamage = 80f;
-                        splashDamageRadius = 90f;
-                        trailLength = 20;
-                        trailWidth = 4f;
-                        backColor = Color.valueOf("4a2a5a");
-                        frontColor = Color.valueOf("e0d0ff");
-                        hitEffect = despawnEffect = Fx.none;
-                        shootEffect = Fx.none;
-                    }},
-                    abyssCore, new BasicBulletType(3.4f, 380f) {{
-                        width = 24f;
-                        height = 30f;
-                        lifetime = 150f;
-                        pierce = true;
-                        pierceCap = 10;
-                        splashDamage = 130f;
-                        splashDamageRadius = 110f;
-                        trailLength = 24;
-                        trailWidth = 5f;
-                        backColor = Color.valueOf("3a1a4a");
-                        frontColor = Color.valueOf("e8d8ff");
-                        hitEffect = despawnEffect = Fx.none;
-                        shootEffect = Fx.none;
-                    }}
-            );
+        voidPulsar = new PowerTurret("void-pulsar") {{
+            size = 3;
+            health = 440;
+            shootType = new LaserBulletType() {{
+                damage = 85f;
+                splashDamage = 42f;
+                splashDamageRadius = 30f;
+                length = 240f;
+                width = 15f;
+                lifetime = 24f;
+                chargeEffect = MrFx.voidRift;
+                lightColor = voidPurple;
+                sideAngle = 25f;
+                sideWidth = 2.5f;
+                sideLength = 40f;
+                colors = new Color[]{voidPurple.cpy().mul(0.35f), violet, mirrorWhite};
+                hitEffect = MrFx.hexShockwave;
+                shootEffect = MrFx.voidRift;
+                smokeEffect = MrFx.voidRift;
+            }};
+            reload = 58f;
+            recoil = 5f;
+            shootSound = Sounds.shootLaser;
+            shoot.firstShotDelay = 24f;
+            requirements(Category.turret, with(voidOre, 190, resonantAlloy, 110, echoChip, 60, wasteSteel, 60));
+            consumePower(2.6f);
         }};
 
         auroraRail = new PowerTurret("aurora-rail") {{
-            requirements(Category.turret, ItemStack.with(prismLens, 600, echoChip, 500, abyssCore, 300, resonantAlloy, 700, veilFiber, 400));
-            size = 7;
-            health = 5200;
-            range = 520f;
-            reload = 260f;
-            shootCone = 8f;
-            rotateSpeed = 0.9f;
-            recoil = 10f;
-            shake = 4f;
-            shootEffect = Fx.lancerLaserShoot;
-            heatColor = Color.valueOf("ffd24a");
-            chargeSound = Sounds.chargeLancer;
-            shootSound = Sounds.shootLancer;
-            moveWhileCharging = false;
-            accurateDelay = false;
-            consumePower(45f);
-            coolant = consumeCoolant(0.8f);
-            shoot.firstShotDelay = 90f;
-
-            shootType = new LaserBulletType(520f) {{
-                colors = new Color[]{
-                        Color.valueOf("ffd24a").a(0.4f),
-                        Color.valueOf("fff0b0"),
-                        Color.white
-                };
-                chargeEffect = Fx.lancerLaserCharge;
-                hitEffect = Fx.hitLancer;
-                hitSize = 8f;
-                lifetime = 30f;
-                drawSize = 700f;
-                length = 540f;
-                pierceCap = 12;
-                buildingDamageMultiplier = 0.5f;
-                armorMultiplier = 6f;
-                ammoMultiplier = 1f;
+            size = 4;
+            health = 560;
+            shootType = new RailBulletType() {{
+                damage = 240f;
+                length = 340f;
+                pierce = true;
+                hitEffect = MrFx.auroraBurst;
+                pierceEffect = MrFx.mirrorShards;
+                endEffect = MrFx.auroraBurst;
+                pointEffect = MrFx.mirrorShards;
+                trailEffect = MrFx.polyTrail;
+                shake = 1.2f;
+                lightColor = violet;
+                hitShake = 1.6f;
             }};
+            reload = 90f;
+            recoil = 6f;
+            shootSound = Sounds.shootLaser;
+            shoot.firstShotDelay = 34f;
+            requirements(Category.turret, with(prismLens, 140, echoChip, 100, abyssCore, 40));
+            consumePower(3.4f);
+        }};
+
+        summonTurret = new SummonTurret("summon-turret") {{
+            size = 3;
+            health = 380;
+            requirements(Category.turret, with(mirrorShard, 160, facetPlate, 90, prismCrystal, 70));
+            shootType = new BasicBulletType(4.6f, 20f) {{
+                width = 6f;
+                height = 9f;
+                lifetime = 30f;
+                backColor = paleGold.cpy().mul(0.7f);
+                frontColor = mirrorWhite;
+                hitEffect = MrFx.mirrorShards;
+                shootEffect = MrFx.triPulse;
+            }};
+            reload = 26f;
+            range = 150f;
+            shootSound = Sounds.shoot;
+            consumePower(1.4f);
+            summonType = MrUnits.falcon;
+            summonReload = 60f * 11f;
+            maxSummoned = 2;
+            summonEffect = MrFx.summonRift;
         }};
 
         /* ============================================================
-         *  单位生产：镜潮孵化与升级链
+         *  单位工厂
          * ============================================================ */
+
         shardAssembler = new UnitFactory("shard-assembler") {{
-            requirements(Category.units, ItemStack.with(mirrorShard, 80, facetPlate, 140, prismCrystal, 100));
             size = 3;
-            consumePower(1.2f);
-            plans = Seq.with(
-                    new UnitPlan(MrUnits.mite, 60f * 12f, ItemStack.with(facetPlate, 10)),
-                    new UnitPlan(MrUnits.crawler, 60f * 9f, ItemStack.with(mirrorShard, 8, prismCrystal, 8)),
-                    new UnitPlan(MrUnits.dagger, 60f * 16f, ItemStack.with(prismCrystal, 12, facetPlate, 10))
-            );
+            health = 340;
+            requirements(Category.units, with(mirrorShard, 90, facetPlate, 110, echoChip, 30));
+            consumePower(1.4f);
+
+            plans.add(new UnitPlan(MrUnits.mite, 60f * 4f, with(facetPlate, 30)));
+            plans.add(new UnitPlan(MrUnits.rusthound, 60f * 4f, with(rustOre, 40, facetPlate, 30)));
+            plans.add(new UnitPlan(MrUnits.crawler, 60f * 5f, with(mirrorShard, 40, prismCrystal, 30)));
+            plans.add(new UnitPlan(MrUnits.dagger, 60f * 6f, with(prismCrystal, 50, facetPlate, 30)));
+            plans.add(new UnitPlan(MrUnits.duneWalker, 60f * 8f, with(wasteSteel, 80, dunePlate, 40, facetPlate, 60)));
+            plans.add(new UnitPlan(MrUnits.mender, 60f * 7f, with(prismCrystal, 60, facetPlate, 40)));
+            plans.add(new UnitPlan(MrUnits.nomad, 60f * 6f, with(prismCrystal, 80, mirrorAlloy, 40, dunePlate, 10)));
+            plans.add(new UnitPlan(MrUnits.envoy, 60f * 7f, with(prismCrystal, 70, echoChip, 30)));
+            plans.add(new UnitPlan(MrUnits.cargo, 60f * 8f, with(facetPlate, 80, echoChip, 40, dunePlate, 20)));
+            plans.add(new UnitPlan(MrUnits.nova, 60f * 10f, with(mirrorShard, 140, facetPlate, 80)));
+            plans.add(new UnitPlan(MrUnits.falcon, 60f * 10f, with(prismCrystal, 110, mirrorAlloy, 60)));
         }};
 
         skyForge = new UnitFactory("sky-forge") {{
-            requirements(Category.units, ItemStack.with(mirrorShard, 100, facetPlate, 120, prismCrystal, 110, mirrorAlloy, 40));
             size = 3;
-            consumePower(1.6f);
-            plans = Seq.with(
-                    new UnitPlan(MrUnits.vulture, 60f * 18f, ItemStack.with(prismCrystal, 15)),
-                    new UnitPlan(MrUnits.wyvern, 60f * 35f, ItemStack.with(prismCrystal, 25, mirrorAlloy, 20)),
-                    new UnitPlan(MrUnits.specter, 60f * 50f, ItemStack.with(prismCrystal, 40, mirrorAlloy, 35))
-            );
+            health = 360;
+            requirements(Category.units, with(prismCrystal, 140, mirrorAlloy, 90, echoChip, 50));
+            consumePower(2f);
+
+            plans.add(new UnitPlan(MrUnits.vulture, 60f * 6f, with(prismCrystal, 70)));
+            plans.add(new UnitPlan(MrUnits.cinderfly, 60f * 5f, with(rustOre, 50, prismCrystal, 60)));
+            plans.add(new UnitPlan(MrUnits.wyvern, 60f * 10f, with(prismCrystal, 120, mirrorAlloy, 70)));
+            plans.add(new UnitPlan(MrUnits.ark, 60f * 24f, with(mirrorAlloy, 260, prismCrystal, 200, echoChip, 80, dunePlate, 60)));
         }};
 
         facetUpgrader = new Reconstructor("facet-upgrader") {{
-            requirements(Category.units, ItemStack.with(mirrorShard, 250, facetPlate, 180, prismCrystal, 120));
             size = 3;
-            hasPower = true;
-            hasItems = true;
-            consumePower(3f);
-            consumeItems(ItemStack.with(prismCrystal, 30, prismLens, 20));
-            constructTime = 60f * 12f;
+            health = 380;
+            constructTime = 60f * 8f;
+            requirements(Category.units, with(prismCrystal, 160, prismLens, 80, mirrorAlloy, 60));
+            consumePower(1.4f);
 
-            upgrades.addAll(
-                    new UnitType[]{MrUnits.mite, MrUnits.nomad},
-                    new UnitType[]{MrUnits.crawler, MrUnits.sabre},
-                    new UnitType[]{MrUnits.dagger, MrUnits.mace}
-            );
+            addUpgrade(MrUnits.mite, MrUnits.sabre);
+            addUpgrade(MrUnits.dagger, MrUnits.mace);
+            addUpgrade(MrUnits.mender, MrUnits.aegis);
         }};
 
         prismUpgrader = new Reconstructor("prism-upgrader") {{
-            requirements(Category.units, ItemStack.with(facetPlate, 700, prismCrystal, 500, mirrorAlloy, 400, lumenCrystal, 300));
-            size = 5;
-            hasPower = true;
-            hasItems = true;
-            consumePower(7f);
-            consumeItems(ItemStack.with(prismCrystal, 120, mirrorAlloy, 80, phaseGlass, 40));
-            constructTime = 60f * 30f;
-            createSound = Sounds.unitCreateBig;
+            size = 4;
+            health = 460;
+            constructTime = 60f * 11f;
+            requirements(Category.units, with(mirrorAlloy, 220, lumenCrystal, 140, prismLens, 80));
+            consumePower(2f);
 
-            upgrades.addAll(
-                    new UnitType[]{MrUnits.sabre, MrUnits.buster},
-                    new UnitType[]{MrUnits.mace, MrUnits.aegis},
-                    new UnitType[]{MrUnits.nomad, MrUnits.mender}
-            );
+            addUpgrade(MrUnits.vulture, MrUnits.specter);
+            addUpgrade(MrUnits.cargo, MrUnits.skylift);
         }};
 
         abyssReconstructor = new Reconstructor("abyss-reconstructor") {{
-            requirements(Category.units, ItemStack.with(facetPlate, 2200, prismCrystal, 1200, mirrorAlloy, 2000, voidOre, 900, phaseGlass, 500, veilFiber, 600, echoChip, 800, abyssCore, 300));
-            size = 7;
-            hasPower = true;
-            hasItems = true;
-            consumePower(14f);
-            consumeItems(ItemStack.with(prismCrystal, 850, mirrorAlloy, 750, phaseGlass, 650));
-            consumeLiquid(cryoPrism, 1f);
-            constructTime = 60f * 90f;
-            createSound = Sounds.unitCreateBig;
-
-            upgrades.addAll(
-                    new UnitType[]{MrUnits.buster, MrUnits.leviathan},
-                    new UnitType[]{MrUnits.aegis, MrUnits.ark},
-                    new UnitType[]{MrUnits.wyvern, MrUnits.skylift}
-            );
-        }};
-
-        abyssFoundry = new UnitFactory("abyss-foundry") {{
-            requirements(Category.units, ItemStack.with(voidOre, 800, prismCrystal, 700, mirrorAlloy, 600, veilFiber, 300, resonantAlloy, 200, echoChip, 400, abyssCore, 200));
             size = 5;
-            consumePower(4f);
-            plans = Seq.with(
-                    new UnitPlan(MrUnits.aegis, 60f * 60f, ItemStack.with(prismCrystal, 80, mirrorAlloy, 60, voidOre, 40)),
-                    new UnitPlan(MrUnits.leviathan, 60f * 120f, ItemStack.with(prismCrystal, 200, mirrorAlloy, 150, voidOre, 100, veilFiber, 40)),
-                    new UnitPlan(MrUnits.ark, 60f * 150f, ItemStack.with(prismCrystal, 250, mirrorAlloy, 200, voidOre, 120, veilFiber, 60))
-            );
+            health = 560;
+            constructTime = 60f * 15f;
+            requirements(Category.units, with(abyssCore, 100, resonantAlloy, 180, echoChip, 120));
+            consumePower(3f);
+
+            addUpgrade(MrUnits.skylift, MrUnits.leviathan);
+            addUpgrade(MrUnits.mace, MrUnits.buster);
         }};
 
         /* ============================================================
-         *  核心发射器：建成后才允许把核心发射到其他区块
+         *  航母核心舱（隐藏，由 ark 的核心代理能力部署）
          * ============================================================ */
-        CoreLauncher.loadContent();
 
-    } // load()
+        arkCore = new CoreBlock("ark-core") {{
+            size = 3;
+            health = 3200;
+            itemCapacity = 2000;
+            unitType = UnitTypes.alpha;
+            buildVisibility = BuildVisibility.hidden;
+            requirements(Category.effect, BuildVisibility.hidden, with(facetPlate, 300, echoChip, 150));
+            squareSprite = false;
+        }};
 
-    /* ================================================================
-     *  同化器：把敌方单位转化为我方单位
-     * ================================================================ */
-    public static class Assimilator extends Block {
-        public float range = 60f;
-        public float assimilateSpeed = 1f;
+        /* ============================================================
+         *  全息投影白名单
+         * ============================================================ */
 
-        public Assimilator(String name) {
-            super(name);
-            update = true;
-            solid = true;
-            configurable = true;
-            hasPower = true;
-            consumePower(50f);
-        }
+        holoTurrets.addAll(
+                glintTurret, shardScatter, facetLancer, mirageArc, echoRipple, prismCyclone,
+                mirrorShotgun, prismMortar, voidPulsar, abyssLance, auroraRail, lumenLeach, summonTurret);
+        holoUnits.addAll(
+                MrUnits.mite, MrUnits.crawler, MrUnits.dagger, MrUnits.sabre, MrUnits.mace,
+                MrUnits.rusthound, MrUnits.duneWalker, MrUnits.cinderfly,
+                MrUnits.vulture, MrUnits.specter, MrUnits.falcon);
 
-        public class AssimilatorBuild extends Building {
-            private final ObjectMap<Unit, Float> progress = new ObjectMap<>();
-
-            @Override
-            public void updateTile() {
-                Assimilator self = (Assimilator) block;
-                if (power == null || power.graph.getPowerBalance() < 0.1f) return;
-
-                Units.nearby(null, x, y, self.range, unit -> {
-                    if (unit == null || unit.dead() || unit.team() == team) return;
-
-                    float health = unit.maxHealth();
-                    float required = requiredTime(health);
-                    float prog = progress.get(unit, 0f);
-                    prog += Time.delta * self.assimilateSpeed;
-
-                    if (prog >= required) {
-                        unit.team(team);
-                        unit.health(unit.health() * 0.7f);
-                        MrFx.polyBurst.at(unit);
-                        progress.remove(unit);
-                    } else {
-                        progress.put(unit, prog);
+        for(Block b : holoTurrets){
+            if(b instanceof PowerTurret && ((PowerTurret)b).shootType != null){
+                holoBullets.put(b, ((PowerTurret)b).shootType);
+            }else if(b instanceof ItemTurret){
+                for(mindustry.entities.bullet.BulletType bt : ((ItemTurret)b).ammoTypes.values()){
+                    if(bt != null){
+                        holoBullets.put(b, bt);
+                        break;
                     }
-                });
-
-                for (Unit u : progress.keys().toSeq()) {
-                    if (u == null || u.dead() || u.team() == team || u.dst(x, y) > self.range) {
-                        progress.remove(u);
-                    }
-                }
-            }
-
-            private float requiredTime(float health) {
-                if (health <= 1000f) {
-                    return 600f + 0.08f * (health - 500f);
-                } else if (health <= 5000f) {
-                    return 1200f + 0.01f * (health - 1000f);
-                } else {
-                    return 9999999f;
-                }
-            }
-
-            @Override
-            public void draw() {
-                super.draw();
-
-                // 常驻光效：在被转化的单位头顶显示倒计时光环
-                if (!progress.isEmpty()) {
-                    float z = Draw.z();
-                    Draw.z(Layer.effect);
-
-                    for (Unit u : progress.keys()) {
-                        if (u == null || u.dead()) continue;
-
-                        float prog = progress.get(u, 0f);
-                        float required = requiredTime(u.maxHealth());
-                        float p = Mathf.clamp(prog / required);
-
-                        float radius = u.hitSize() / 2f + 6f;
-                        float pulse = 0.8f + Mathf.sin(Time.time * 0.1f) * 0.2f;
-
-                        // 底层六边形脉冲光晕
-                        MrFx.polyGlow(u.x, u.y, radius * 1.4f, Color.valueOf("aaddff").a(0.15f * pulse));
-
-                        // 转化进度改为几何直线条，位于单位下方
-                        MrFx.bar(u.x, u.y - radius - 8f, radius * 2.4f, p, Color.valueOf("aaddff").a(0.85f));
-                    }
-                    Draw.z(z);
-                }
-            }
-
-            @Override
-            public void drawSelect() {
-                Assimilator self = (Assimilator) block;
-
-                float pulse = 0.75f + Mathf.sin(Time.time * 0.05f) * 0.25f;
-
-                // 仅点击时显示六边形范围框
-                MrFx.polyGlow(x, y, self.range, Color.valueOf("aaddff").a(0.10f * pulse));
-                MrFx.hexRing(x, y, self.range, Color.valueOf("bbddff").a(0.42f * pulse));
-                MrFx.hexRing(x, y, self.range * 0.55f, Color.valueOf("ffffff").a(0.30f * pulse));
-            }
-        }
-    }
-
-    /* ================================================================
-     *  召唤炮弹药
-     * ================================================================ */
-    public static class SummonBulletType extends BasicBulletType {
-        public SummonBulletType(float speed, float damage) {
-            super(speed, damage);
-            width = 12f;
-            height = 18f;
-            lifetime = 60f;
-            hitEffect = Fx.hitBulletColor;
-            despawnEffect = Fx.hitBulletColor;
-            shootEffect = Fx.shootBig;
-            smokeEffect = Fx.shootBigSmoke2;
-            trailLength = 12;
-            trailWidth = 3f;
-            backColor = Color.valueOf("ff9966");
-            frontColor = Color.valueOf("ffcc88");
-            trailColor = Color.valueOf("ff9966").a(0.6f);
-            splashDamage = 20f;
-            splashDamageRadius = 25f;
-        }
-
-        @Override
-        public void hit(Bullet b, float x, float y) {
-            super.hit(b, x, y);
-            if (b.data instanceof SummonTurret.SummonTurretBuild) {
-                ((SummonTurret.SummonTurretBuild) b.data).addDamage(b.damage);
-            }
-            MrFx.polyBurst.at(x, y);
-            MrFx.summonRift.at(x, y);
-            Fx.hitBulletColor.at(x, y, 0, Color.valueOf("ff9966"));
-        }
-    }
-
-    /* ================================================================
-     *  召唤炮：累计伤害后召唤一架 falcon
-     * ================================================================ */
-    public static class SummonTurret extends ItemTurret {
-        public float summonThreshold = 3000f;
-
-        public SummonTurret(String name) {
-            super(name);
-        }
-
-        public class SummonTurretBuild extends ItemTurretBuild {
-            private float damageAccumulated = 0f;
-            private float glowTime = 0f;
-
-            public void addDamage(float damage) {
-                damageAccumulated += damage;
-                Fx.shootBigSmoke2.at(x, y, rotation);
-                Fx.shootBig2.at(x, y);
-
-                if (damageAccumulated >= summonThreshold) {
-                    if (falcon != null) {
-                        MrFx.summonRift.at(x, y);
-                        MrFx.polyBurst.at(x, y);
-                        Unit unit = falcon.create(team);
-                        unit.set(x, y);
-                        unit.add();
-                        MrFx.mirrorWarpIn.at(x, y);
-                        MrFx.unitPrint.at(x, y, 0f, falcon);
-                        Sounds.explosion.at(x, y);
-                    }
-                    damageAccumulated = 0f;
-                    glowTime = 90f;
-                }
-            }
-
-            @Override
-            public void handleBullet(Bullet bullet, float x, float y, float angle) {
-                super.handleBullet(bullet, x, y, angle);
-                bullet.data = this;
-            }
-
-            @Override
-            public void draw() {
-                super.draw();
-
-                // 常驻光效：召唤爆发时的六边形光环
-                if (glowTime > 0f) {
-                    float glow = Mathf.clamp(glowTime / 45f);
-
-                    MrFx.polyGlow(x, y, 50f * glow, Color.valueOf("ffcc88").a(0.35f * glow));
-                    MrFx.hexRing(x, y, 35f * glow, Color.valueOf("ffffff").a(0.5f * glow));
-                }
-            }
-
-            @Override
-            public void drawSelect() {
-                // 仅点击时显示的射程虚线与进度条
-                float progress = Mathf.clamp(damageAccumulated / summonThreshold);
-                float pulse = 0.8f + Mathf.sin(Time.time * 0.07f) * 0.2f;
-
-                MrFx.polyGlow(x, y, range, Color.valueOf("ff9966").a(0.07f * pulse));
-                MrFx.hexRing(x, y, range, Color.valueOf("ffaa66").a(0.42f * pulse));
-                MrFx.hexRing(x, y, range * 0.55f, Color.valueOf("ffcc88").a(0.25f * pulse));
-
-                if (progress > 0f) {
-                    MrFx.bar(x, y - range * 0.5f - 8f, range * 0.8f, progress, Color.valueOf("ffcc88").a(0.85f));
-                }
-            }
-
-            @Override
-            public void updateTile() {
-                super.updateTile();
-                if (glowTime > 0f) {
-                    glowTime -= Time.delta;
-                    if (glowTime < 0f) glowTime = 0f;
-                }
-            }
-        }
-    }
-
-    /* ================================================================
-     *  特殊核心：自带炮塔，并且只维持一个卫队单位
-     *
-     *  - guardianName：卫队单位的内容名（定义在 MrUnits，核心与单位分离）
-     *  - 卫队死亡后 buildCounter 归零，重新走完整生产时间
-     *  - 炮塔自动索敌、平滑转向、有射界时开火
-     * ================================================================ */
-    public static class HiveCore extends CoreBlock {
-        public UnitType guardianType;
-        public String guardianName;
-        public float guardBuildTime = 60f * 20f;
-        public float turretRange = 200f;
-        public float turretReload = 30f;
-        public float turretLength = 26f;
-        public float rotateSpeed = 3.5f;
-        public BulletType bulletType;
-        public Color turretColor = Color.valueOf("9fe8ff");
-
-        public HiveCore(String name) {
-            super(name);
-            update = true;
-        }
-
-        public class HiveCoreBuild extends CoreBuild {
-            public Unit guardian;
-            public float buildCounter = 0f;
-            public float rotation = 90f;
-            public float reloadCounter = 0f;
-
-            /** 延迟解析单位名，避免 MrUnits / MrBlocks 的加载顺序问题。
-             *  模组内容会被加上“模组名-”前缀，所以先按原名查，再按后缀匹配。 */
-            UnitType resolveGuardian() {
-                if (guardianType != null) return guardianType;
-                if (guardianName == null) return null;
-
-                UnitType direct = content.unit(guardianName);
-                if (direct != null) return guardianType = direct;
-
-                for (UnitType u : content.units()) {
-                    if (u.name.equals(guardianName) || u.name.endsWith("-" + guardianName)) {
-                        return guardianType = u;
-                    }
-                }
-                return null;
-            }
-
-            @Override
-            public void updateTile() {
-                super.updateTile();
-
-                // 卫队死亡 → 清空引用并从头计时
-                if (guardian != null && guardian.dead) {
-                    guardian = null;
-                    buildCounter = 0f;
-                }
-
-                UnitType type = resolveGuardian();
-
-                // 读档后 guardian 引用会丢失，先认领附近同类型卫队，避免重复生产
-                if (guardian == null && type != null) {
-                    Unit existing = Units.closest(team, x, y, Math.max(turretRange, 160f), u -> !u.dead && u.type == type);
-                    if (existing != null) {
-                        guardian = existing;
-                        buildCounter = 0f;
-                    }
-                }
-
-                if (guardian == null && type != null) {
-                    buildCounter += Time.delta;
-
-                    if (buildCounter >= guardBuildTime && !net.client()) {
-                        buildCounter = 0f;
-
-                        Unit spawned = type.create(team);
-                        if (spawned != null) {
-                            // 从核心外沿的炮口方向放出，避免生成在实心核心内部
-                            float spawnDist = block.size * 4f + 10f;
-                            spawned.set(
-                                    x + Angles.trnsx(rotation, spawnDist) + Mathf.range(4f),
-                                    y + Angles.trnsy(rotation, spawnDist) + Mathf.range(4f)
-                            );
-                            spawned.rotation = rotation;
-                            spawned.add();
-
-                            guardian = spawned;
-
-                            MrFx.summonRift.at(spawned.x, spawned.y, rotation);
-                            MrFx.unitPrint.at(spawned.x, spawned.y, rotation, type);
-                        }
-                    }
-                } else if (guardian != null) {
-                    // 已有唯一卫队，保持计时为零，死亡后重新计时
-                    buildCounter = 0f;
-                }
-
-                // ===== 炮塔逻辑 =====
-                reloadCounter += Time.delta;
-
-                Unit target = Units.closestEnemy(team, x, y, turretRange, u -> !u.dead);
-                if (target != null) {
-                    float targetAngle = angleTo(target.x, target.y);
-                    rotation = Angles.moveToward(rotation, targetAngle, rotateSpeed * Time.delta);
-
-                    if (reloadCounter >= turretReload && Angles.angleDist(rotation, targetAngle) <= 12f) {
-                        reloadCounter = 0f;
-
-                        float bx = x + Angles.trnsx(rotation, turretLength);
-                        float by = y + Angles.trnsy(rotation, turretLength);
-
-                        if (!net.client() && bulletType != null) {
-                            bulletType.create(this, team, bx, by, rotation);
-                        }
-
-                        Fx.shootBig.at(bx, by, rotation);
-                        Sounds.shootDuo.at(bx, by);
-                    }
-                } else {
-                    // 无目标时缓慢回正
-                    rotation = Angles.moveToward(rotation, 90f, rotateSpeed * 0.5f * Time.delta);
-                }
-            }
-
-            @Override
-            public void draw() {
-                super.draw();
-
-                float z = Draw.z();
-                Draw.z(Layer.turret);
-
-                float pulse = 0.75f + Mathf.absin(Time.time, 9f, 0.25f);
-
-                // 核心底座光晕（六边形）
-                MrFx.polyGlow(x, y, block.size * 3.5f, turretColor.cpy().a(0.20f * pulse));
-
-                // 炮管
-                float bx = x + Angles.trnsx(rotation, turretLength);
-                float by = y + Angles.trnsy(rotation, turretLength);
-
-                Lines.stroke(6f, turretColor.cpy().a(0.30f * pulse));
-                Lines.line(x, y, bx, by);
-
-                Lines.stroke(2.6f, turretColor);
-                Lines.line(x, y, bx, by);
-
-                Lines.stroke(2f, Color.white.cpy().a(0.75f * pulse));
-                Lines.square(bx, by, 2.4f);
-
-                Draw.reset();
-                Draw.z(z);
-            }
-
-            @Override
-            public void drawSelect() {
-                super.drawSelect();
-
-                MrFx.hexRing(x, y, turretRange, turretColor.cpy().a(0.45f));
-                MrFx.hexRing(x, y, turretRange * 0.62f, turretColor.cpy().a(0.20f));
-
-                // 卫队生产进度条（几何直线）
-                if (guardian == null && guardBuildTime > 0f) {
-                    float p = Mathf.clamp(buildCounter / guardBuildTime);
-                    MrFx.bar(x, y - block.size * 4f - 8f, block.size * 8f, p, turretColor.cpy().a(0.9f));
                 }
             }
         }
     }
 
     /* ============================================================
-     *  多配方工厂：一套方块内含多套配方，点击方块在配方间切换
+     *  工具
      * ============================================================ */
-    public static class Fabricator extends Block {
-        public Recipe[] recipes = {};
-        public Effect craftEffect = MrFx.craftFlash;
 
-        public Fabricator(String name){
+    private static EchoFabricator.FabricatorRecipe recipe(String id, ItemStack[] input, ItemStack output, float time, Color color){
+        EchoFabricator.FabricatorRecipe r = new EchoFabricator.FabricatorRecipe();
+        r.id = id;
+        r.input = input;
+        r.output = output;
+        r.craftTime = time;
+        r.color = color;
+        return r;
+    }
+
+    /* ============================================================
+     *  多配方工厂
+     * ============================================================ */
+
+    /**
+     * 多配方工厂：
+     *   - 初始无配方，点击配置面板里的配方卡选择；
+     *   - 选中配方后建筑上永久显示高亮描边与进度条；
+     *   - 配方保存进世界存档（saveConfig），蓝图会带上配方。
+     */
+    public static class EchoFabricator extends Block {
+        public Seq<FabricatorRecipe> recipes = new Seq<>();
+        public float powerUse = 1.1f;
+
+        public EchoFabricator(String name){
             super(name);
-            update = true;
             solid = true;
-            hasItems = true;
+            update = true;
             configurable = true;
             saveConfig = true;
-            itemCapacity = 40;
+            hasItems = true;
+            hasPower = true;
+            sync = true;
 
-            config(Integer.class, (FabricatorBuild b, Integer i) -> {
-                if(i != null) b.recipeIndex = i;
+            config(Integer.class, (EchoFabricatorBuild b, Integer i) -> {
+                if(i == -1 || (i >= 0 && i < recipes.size)) b.recipeId = i;
             });
         }
 
-        public static class Recipe {
-            public final ItemStack[] input;
-            public final ItemStack output;
-            public final float craftTime;
-
-            public Recipe(ItemStack[] input, ItemStack output, float craftTime){
-                this.input = input;
-                this.output = output;
-                this.craftTime = craftTime;
-            }
+        public static class FabricatorRecipe {
+            public String id;
+            public ItemStack[] input;
+            public ItemStack output;
+            public float craftTime;
+            public Color color = Color.white;
         }
 
-        @Override
-        public void setStats(){
-            super.setStats();
+        public class EchoFabricatorBuild extends Building {
+            public int recipeId = -1;
+            public float progress;
+            public float warmup;
 
-            stats.add(Stat.output, (StatValue) table -> {
-                table.defaults().left().padTop(4f).growX();
-                for(Recipe r : recipes){
-                    Table row = new Table();
-
-                    for(ItemStack s : r.input){
-                        row.image(s.item.fullIcon).size(22f).padRight(2f);
-                        row.add(s.amount + "x").left().color(Color.lightGray).padRight(6f);
-                    }
-
-                    row.add("->").left().color(Color.gray).padLeft(2f).padRight(6f);
-
-                    row.image(r.output.item.fullIcon).size(22f).padRight(2f);
-                    row.add(r.output.amount + "x " + r.output.item.localizedName).left();
-                    row.add("(" + (int)r.craftTime + "s)").left().color(Color.gray).padLeft(6f);
-
-                    table.add(row).growX().row();
-                }
-            });
-        }
-
-        public class FabricatorBuild extends Building {
-            public int recipeIndex = -1;
-            public float progress = 0f;
-
-            public Recipe recipe(){
-                return recipeIndex >= 0 && recipeIndex < recipes.length ? recipes[recipeIndex] : null;
+            public float currentPowerUse(){
+                return recipeId >= 0 ? powerUse : 0f;
             }
 
             @Override
             public void updateTile(){
-                Recipe r = recipe();
-                if(r == null) return;
-
-                boolean hasInputs = true;
-                for(ItemStack s : r.input){
-                    if(items.get(s.item) < s.amount){
-                        hasInputs = false;
-                        break;
-                    }
-                }
-
-                boolean canCraft = hasInputs && items.get(r.output.item) < itemCapacity;
-
-                if(canCraft){
-                    progress += edelta() / r.craftTime;
-                }else{
-                    progress = Math.max(0f, progress - Time.delta / r.craftTime);
-                }
-
-                if(progress >= 1f){
-                    for(ItemStack s : r.input){
-                        items.remove(s.item, s.amount);
-                    }
+                if(recipeId < 0){
                     progress = 0f;
-
-                    for(int i = 0; i < r.output.amount; i++){
-                        offload(r.output.item);
-                    }
-
-                    if(wasVisible){
-                        craftEffect.at(x, y);
-                    }
+                    warmup = Mathf.approachDelta(warmup, 0f, 0.08f);
+                    return;
                 }
-            }
 
-            @Override
-            public boolean acceptItem(Building source, Item item){
-                return items.get(item) < itemCapacity;
+                FabricatorRecipe r = recipes.get(recipeId);
+                if(r == null){
+                    recipeId = -1;
+                    return;
+                }
+
+                boolean canOutput = items.get(r.output.item) + r.output.amount <= itemCapacity;
+                boolean hasInput = true;
+                for(ItemStack s : r.input){
+                    if(items.get(s.item) < s.amount){ hasInput = false; break; }
+                }
+
+                if(hasInput && canOutput && efficiency > 0f){
+                    warmup = Mathf.approachDelta(warmup, 1f, 0.1f);
+                    progress += edelta() / r.craftTime;
+
+                    if(progress >= 1f){
+                        progress %= 1f;
+                        for(ItemStack s : r.input) items.remove(s);
+                        items.add(r.output.item, r.output.amount);
+                        MrFx.starFlash.at(x, y, recipes.indexOf(r) * 40f, r.color);
+                    }
+                }else{
+                    warmup = Mathf.approachDelta(warmup, 0f, 0.08f);
+                }
             }
 
             @Override
             public void buildConfiguration(Table table){
-                ButtonGroup<TextButton> group = new ButtonGroup<>();
-                group.setMinCheckCount(0);
-                group.setMaxCheckCount(1);
+                table.add(Core.bundle.get("mirror-world.fabricator.title")).padBottom(6f).row();
 
-                for(int i = 0; i < recipes.length; i++){
-                    Recipe r = recipes[i];
-                    int idx = i;
+                for(int i = 0; i < recipes.size; i++){
+                    final int idx = i;
+                    FabricatorRecipe r = recipes.get(i);
 
-                    // 使用 togglet 样式，使“已选中”状态在重新打开界面后依然可见
-                    TextButton b = new TextButton(r.output.item.localizedName, Styles.togglet);
-                    group.add(b);
-                    // 打开界面时恢复上次选中的配方（选中态常亮）
-                    b.setChecked(i == recipeIndex);
-                    // setChecked 之后再绑定监听，避免初始化时误触发 configure
-                    b.changed(() -> configure(b.isChecked() ? idx : -1));
-                    table.add(b).size(190f, 46f).pad(4f).left().row();
-                }
-            }
+                    Table card = new Table();
+                    card.background(recipeId == i ? Styles2.cardSelected : Styles2.card);
+                    card.margin(6f);
 
-            @Override
-            public Integer config(){
-                // 未选择配方时返回 null：蓝图/存档不会写入无效配方，重新建造也保持“无选择”
-                return recipeIndex >= 0 ? recipeIndex : null;
-            }
+                    if(r.output.item.uiIcon != null) card.add(new Image(r.output.item.uiIcon)).size(30f).padRight(8f);
+                    card.add(r.output.item.localizedName + " x" + r.output.amount).left().growX();
+                    card.labelWrap(Core.bundle.get("mirror-world.fabricator.time") + ": " + (int)(r.craftTime / 60f) + "s").right().width(70f);
 
-            @Override
-            public void write(Writes write){
-                super.write(write);
-                write.i(recipeIndex);
-            }
-
-            @Override
-            public void read(Reads read, byte revision){
-                super.read(read, revision);
-                recipeIndex = read.i();
-            }
-        }
-    }
-
-    /* ============================================================
-     *  地形改造器：消耗物品，把范围内会扣血的菌丝地板/墙体换成安全方块
-     * ============================================================ */
-    public static class Terraformer extends Block {
-        public Item useItem;
-        public int itemsPerUse = 1;
-        public float useTime = 120f;
-        public int range = 3;
-        public Block replaceFloor;
-        public Seq<Block> targetFloors = new Seq<>();
-        public Seq<Block> targetWalls = new Seq<>();
-
-        public Terraformer(String name){
-            super(name);
-            update = true;
-            solid = true;
-            hasItems = true;
-            itemCapacity = 10;
-        }
-
-        public class TerraformerBuild extends Building {
-            public float timer = 0f;
-
-            @Override
-            public boolean acceptItem(Building source, Item item){
-                return item == useItem && items.get(item) < itemCapacity;
-            }
-
-            @Override
-            public void updateTile(){
-                if(useItem == null || items.get(useItem) < itemsPerUse) return;
-
-                timer += edelta();
-                if(timer < useTime) return;
-                timer = 0f;
-
-                boolean did = false;
-                for(int dx = -range; dx <= range; dx++){
-                    for(int dy = -range; dy <= range; dy++){
-                        Tile t = world.tile(tileX() + dx, tileY() + dy);
-                        if(t == null || t.build != null) continue;
-
-                        if(targetWalls.contains(t.block()) && t.block() != Blocks.air){
-                            t.removeNet();
-                            did = true;
-                        }else if(targetFloors.contains(t.floor())){
-                            t.setFloorNet(replaceFloor, Blocks.air);
-                            did = true;
-                        }
-                    }
+                    Button btn = new Button(Styles2.cardBtn);
+                    btn.add(card).grow();
+                    btn.clicked(() -> configure(idx));
+                    table.add(btn).growX().height(44f).padBottom(4f).row();
                 }
 
-                if(did){
-                    items.remove(useItem, itemsPerUse);
-                    MrFx.terraform.at(x, y);
-                }
-            }
-
-            @Override
-            public void drawSelect(){
-                super.drawSelect();
-                MrFx.hexRing(x, y, range * 8f, Color.valueOf("9fc4e8"));
-
-                float p = useTime > 0f ? Mathf.clamp(timer / useTime) : 0f;
-                MrFx.bar(x, y - block.size * 4f - 8f, block.size * 8f, p, Color.valueOf("9fc4e8"));
-            }
-        }
-    }
-
-    /* ============================================================
-     *  全息投影阵列
-     *
-     *  - 在投影仪周围的 8 个固定槽位投影炮塔或单位
-     *  - 炮塔无限弹药、可叠在其它建筑上、无血量、不占格
-     *  - 单位只会围绕槽位小范围移动，纯视觉
-     *  - 投影数量越多，耗电越高
-     * ============================================================ */
-    public static class HologramArray extends Block{
-        public float projectorRange = 10f;
-        public int maxProjections = 8;
-
-        public HologramArray(String name){
-            super(name);
-            update = true;
-            solid = true;
-            configurable = true;
-            saveConfig = false;
-            lastConfig = new DrawDefault();
-
-            // 基础耗电 + 每个投影的额外耗电
-            consumePowerDynamic(0.2f, (HologramArrayBuild b) -> 0.2f + 0.25f * b.projections.size);
-
-            config(Integer.class, (HologramArrayBuild b, Integer i) -> {
-                if(i == null) return;
-                if(i < 0){
-                    b.projections.clear();
-                }else{
-                    b.addProjection(i);
-                }
-            });
-        }
-
-        @Override
-        public void load(){
-            super.load();
-            // 没有自带贴图时先用原版力场投影仪的贴图，避免缺图
-            if(region == null || !region.found()){
-                region = Core.atlas.find("force-projector");
-                fullIcon = region;
-            }
-        }
-
-        public static Seq<Block> projectableTurrets(){
-            Seq<Block> out = new Seq<>();
-            for(Block b : Vars.content.blocks()){
-                if(b instanceof ItemTurret){
-                    ItemTurret t = (ItemTurret)b;
-                    if(t.ammoTypes.size > 0 && t.range > 0f && t.reload > 0f) out.add(b);
-                }else if(b instanceof PowerTurret && ((PowerTurret)b).shootType != null && ((PowerTurret)b).range > 0f){
-                    out.add(b);
-                }
-            }
-            return out;
-        }
-
-        public static Seq<UnitType> projectableUnits(){
-            Seq<UnitType> out = new Seq<>();
-            for(UnitType u : Vars.content.units()){
-                if(u.fullIcon != null && u.health > 0f) out.add(u);
-            }
-            return out;
-        }
-
-        public static BulletType bulletFor(Turret turret){
-            if(turret instanceof ItemTurret){
-                for(BulletType b : ((ItemTurret)turret).ammoTypes.values()){
-                    return b;
-                }
-            }else if(turret instanceof PowerTurret){
-                return ((PowerTurret)turret).shootType;
-            }
-            return null;
-        }
-
-        public static class Projection{
-            public final int slot;
-            public final Object type;
-            public final boolean unit;
-            public final BulletType bullet;
-            public float x, y, rotation, reload, phase;
-            public Unit target;
-
-            public Projection(int slot, Object type, boolean unit){
-                this.slot = slot;
-                this.type = type;
-                this.unit = unit;
-                this.bullet = unit ? null : bulletFor((Turret)type);
-                this.phase = Mathf.random(0f, 6.283f);
-            }
-        }
-
-        public class HologramArrayBuild extends Building{
-            public final Seq<Projection> projections = new Seq<>();
-
-            public HologramArray array(){
-                return (HologramArray)block;
-            }
-
-            public float rangePixels(){
-                return array().projectorRange * tilesize;
-            }
-
-            public float slotX(int slot){
-                return x + Angles.trnsx(slot * 45f, rangePixels() * 0.6f);
-            }
-
-            public float slotY(int slot){
-                return y + Angles.trnsy(slot * 45f, rangePixels() * 0.6f);
-            }
-
-            public void addProjection(int index){
-                if(projections.size >= array().maxProjections) return;
-
-                Seq<Block> turrets = projectableTurrets();
-                Seq<UnitType> units = projectableUnits();
-
-                Object type;
-                boolean isUnit;
-
-                if(index < turrets.size){
-                    type = turrets.get(index);
-                    isUnit = false;
-                }else{
-                    int ui = index - turrets.size;
-                    if(ui < 0 || ui >= units.size) return;
-                    type = units.get(ui);
-                    isUnit = true;
-                }
-
-                int slot = -1;
-                for(int i = 0; i < array().maxProjections; i++){
-                    boolean used = false;
-                    for(Projection p : projections){
-                        if(p.slot == i){
-                            used = true;
-                            break;
-                        }
-                    }
-                    if(!used){
-                        slot = i;
-                        break;
-                    }
-                }
-
-                if(slot < 0) return;
-                projections.add(new Projection(slot, type, isUnit));
-            }
-
-            @Override
-            public void updateTile(){
-                boolean powered = power != null && power.status > 0.99f;
-
-                for(Projection p : projections){
-                    if(p.unit){
-                        p.phase += delta() * (powered ? 0.9f : 0.2f);
-                        float radius = 1.5f * tilesize;
-                        p.x = slotX(p.slot) + Mathf.cos(p.phase) * radius;
-                        p.y = slotY(p.slot) + Mathf.sin(p.phase) * radius;
-                        p.rotation = p.phase * Mathf.radDeg + 90f;
-                    }else{
-                        updateTurret(p, powered);
-                    }
-                }
-            }
-
-            private void updateTurret(Projection p, boolean powered){
-                if(p.bullet == null || !powered || !(p.type instanceof Turret)) return;
-
-                Turret turret = (Turret)p.type;
-
-                if(p.target != null && (!p.target.isValid() || p.target.dead || Mathf.dst(p.x, p.y, p.target.x, p.target.y) > turret.range)){
-                    p.target = null;
-                }
-
-                if(p.target == null){
-                    p.target = Units.closestEnemy(team, p.x, p.y, turret.range, u -> true);
-                }
-
-                if(p.target == null) return;
-
-                float targetAngle = Angles.angle(p.x, p.y, p.target.x, p.target.y);
-                p.rotation = Angles.moveToward(p.rotation, targetAngle, turret.rotateSpeed * delta());
-
-                if(p.reload > 0f) p.reload -= delta();
-
-                if(p.reload <= 0f && Angles.angleDist(p.rotation, targetAngle) < turret.shootCone){
-                    p.reload = Math.max(turret.reload, 4f);
-
-                    float len = turret.size * tilesize * 0.45f;
-                    float mx = p.x + Angles.trnsx(p.rotation, len);
-                    float my = p.y + Angles.trnsy(p.rotation, len);
-
-                    // 投影炮塔不需要弹药，直接生成子弹
-                    if(!net.client()){
-                        p.bullet.create(null, team, mx, my, p.rotation, p.bullet.damage, 1f, 1f, null);
-                    }
-
-                    if(turret.shootEffect != null){
-                        turret.shootEffect.at(mx, my, p.rotation, p.bullet.hitColor);
-                    }
-                }
+                table.button(Icon.cancel, Styles2.clearBtn, () -> configure(-1))
+                        .size(44f).padTop(2f).row();
             }
 
             @Override
             public void draw(){
                 super.draw();
 
-                Draw.z(Layer.block + 1f);
-                boolean powered = power != null && power.status > 0.99f;
+                if(recipeId >= 0){
+                    FabricatorRecipe r = recipes.get(recipeId);
+                    float z = Draw.z();
+                    Draw.z(Layer.blockAdditive);
 
-                for(Projection p : projections){
-                    drawProjection(p, powered);
+                    float base = block.size * tilesize - 6f;
+                    float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 30f, 1f);
+
+                    // 选中配方：永久高亮描边（暗层晕 + 亮层细线）
+                    Draw.color(r.color, 0.10f + 0.06f * pulse);
+                    Lines.stroke(5f);
+                    Lines.square(x, y, base * 0.98f, 45f);
+                    Draw.color(Color.white, 0.45f + 0.25f * pulse);
+                    Lines.stroke(1.1f);
+                    Lines.square(x, y, base * 0.92f, 45f);
+
+                    // 进度条
+                    MrFx.bar(x, y - block.size * tilesize / 2f - 8f, block.size * tilesize * 0.7f,
+                            Mathf.clamp(progress), r.color);
+
+                    Draw.reset();
+                    Draw.z(z);
+                }
+
+                if(warmup > 0.01f){
+                    float z = Draw.z();
+                    Draw.z(Layer.blockAdditive - 0.1f);
+                    Draw.color(iceBlue, warmup * 0.14f);
+                    Fill.rect(x, y, block.size * tilesize, block.size * tilesize);
+                    Draw.reset();
+                    Draw.z(z);
+                }
+            }
+
+            @Override
+            public void write(arc.util.io.Writes writer){
+                super.write(writer);
+                writer.b(recipeId + 1);
+            }
+
+            @Override
+            public void read(arc.util.io.Reads reader, byte revision){
+                super.read(reader, revision);
+                recipeId = reader.b() - 1;
+                if(recipeId < -1 || recipeId >= recipes.size) recipeId = -1;
+            }
+        }
+    }
+
+    /* ============================================================
+     *  全息投影阵列
+     * ============================================================ */
+
+    /**
+     * 全息投影阵列：
+     *   - 玩家在配置面板的 9x9 网格中手动选点；
+     *   - 空点 -> 选择炮塔或单位进行投影；已投影的点 -> 点击移除；
+     *   - 投影炮塔：绘制半透明 fullIcon + 力墙投影式六边形微光，使用真实弹药发射；
+     *     没有血量、不占用方块、可覆盖在任何建筑上，弹药无限；
+     *   - 投影单位：真实单位实体，由 HoloAI 锚定在阵附近固定范围内活动；
+     *   - 电力消耗 = 基础 + 每个炮塔投影 / 每个单位投影各自计费。
+     */
+    public static class HologramArray extends Block {
+        /** 投影半径（格）。9x9 -> 4 */
+        public int projectionRadius = 4;
+        public float basePower = 0.6f;
+        public float turretPower = 0.45f;
+        public float unitPower = 0.7f;
+        public Color holoColor = Color.valueOf("9fd8ff");
+
+        public HologramArray(String name){
+            super(name);
+            solid = true;
+            update = true;
+            configurable = true;
+            saveConfig = true;
+            sync = true;
+            hasPower = true;
+
+            config(Integer.class, (HologramArrayBuild b, Integer cell) -> b.removeAt(cell));
+            config(Long.class, (HologramArrayBuild b, Long packed) -> b.addProjection(packed));
+        }
+
+        public class HologramArrayBuild extends Building {
+            /** cellIndex -> contentId */
+            public IntIntMap cells = new IntIntMap();
+            public ObjectMap<Integer, Unit> holoUnitMap = new ObjectMap<>();
+            public IntFloatMap cooldowns = new IntFloatMap();
+            public float time;
+
+            public int gridSpan(){
+                return 2 * projectionRadius + 1;
+            }
+
+            public int cellAt(int dx, int dy){
+                return (dy + projectionRadius) * gridSpan() + (dx + projectionRadius);
+            }
+
+            public int dxOf(int cell){
+                return cell % gridSpan() - projectionRadius;
+            }
+
+            public int dyOf(int cell){
+                return cell / gridSpan() - projectionRadius;
+            }
+
+            public float cellX(int cell){
+                return x + dxOf(cell) * tilesize;
+            }
+
+            public float cellY(int cell){
+                return y + dyOf(cell) * tilesize;
+            }
+
+            public boolean inRange(int cell){
+                int dx = dxOf(cell), dy = dyOf(cell);
+                return dx >= -projectionRadius && dx <= projectionRadius
+                        && dy >= -projectionRadius && dy <= projectionRadius;
+            }
+
+            public float powerUse(){
+                int turrets = 0, units = 0;
+                for(IntIntMap.Entry e : cells.entries()){
+                    mindustry.ctype.Content c = contentByID(e.value);
+                    if(c instanceof Block) turrets++;
+                    else if(c instanceof UnitType) units++;
+                }
+                return basePower + turrets * turretPower + units * unitPower;
+            }
+
+            /** 打包 cell + contentId 到 long。 */
+            public long pack(int cell, int id){
+                return ((long)cell << 16) | (id & 0xffffL);
+            }
+
+            public void addProjection(long packed){
+                int cell = (int)(packed >> 16);
+                int id = (int)(packed & 0xffffL);
+
+                if(!inRange(cell) || cells.containsKey(cell)) return;
+
+                mindustry.ctype.Content c = contentByID(id);
+                if(c instanceof Block && holoTurrets.contains((Block)c)){
+                    cells.put(cell, id);
+                    MrFx.holoPlace.at(cellX(cell), cellY(cell), 0f, holoColor);
+                }else if(c instanceof UnitType && holoUnits.contains((UnitType)c)){
+                    UnitType type = (UnitType)c;
+                    Unit u = type.create(team);
+                    if(u == null) return;
+                    float cx = cellX(cell), cy = cellY(cell);
+                    u.set(cx, cy);
+                    u.rotation = 90f;
+                    u.controller(new HoloAI(cx, cy, (projectionRadius + 1.2f) * tilesize));
+                    u.add();
+                    cells.put(cell, id);
+                    holoUnitMap.put(cell, u);
+                    MrFx.holoPlace.at(cx, cy, 0f, holoColor);
+                }
+            }
+
+            public void removeAt(int cell){
+                if(!cells.containsKey(cell)) return;
+                Unit u = holoUnitMap.get(cell);
+                if(u != null && !u.dead) u.remove();
+                holoUnitMap.remove(cell);
+                cooldowns.remove(cell, 0f);
+                cells.remove(cell);
+                MrFx.holoRemove.at(cellX(cell), cellY(cell), 0f, holoColor);
+            }
+
+            public mindustry.ctype.Content contentByID(int id){
+                mindustry.ctype.Content c = content.getByID(mindustry.ctype.ContentType.block, id);
+                if(c != null) return c;
+                return content.getByID(mindustry.ctype.ContentType.unit, id);
+            }
+
+            @Override
+            public void updateTile(){
+                time += Time.delta;
+
+                // 清理死亡/消失的投影单位
+                int[] deadKeys = new int[cells.size];
+                int deadCount = 0;
+                for(IntIntMap.Entry e : cells.entries()){
+                    mindustry.ctype.Content c = contentByID(e.value);
+                    if(c instanceof UnitType){
+                        Unit u = holoUnitMap.get(e.key);
+                        if(u == null || u.dead || u.team != team){
+                            deadKeys[deadCount++] = e.key;
+                        }
+                    }
+                }
+                for(int i = 0; i < deadCount; i++){
+                    holoUnitMap.remove(deadKeys[i]);
+                    cells.remove(deadKeys[i]);
+                }
+
+                // 投影炮塔开火（无限弹药，真实子弹）
+                for(IntIntMap.Entry e : cells.entries()){
+                    mindustry.ctype.Content c = contentByID(e.value);
+                    if(!(c instanceof Turret)) continue;
+
+                    Turret t = (Turret)c;
+                    mindustry.entities.bullet.BulletType bt = holoBullets.get((Block)c);
+                    float cd = cooldowns.get(e.key, 0f);
+                    cd -= Time.delta * efficiency;
+                    if(cd > 0f){
+                        cooldowns.put(e.key, cd);
+                        continue;
+                    }
+
+                    float tx = cellX(e.key), ty = cellY(e.key);
+                    Unit target = Units.closestEnemy(team, tx, ty, t.range,
+                            u -> u.isValid() && !u.dead && u.type != null
+                                    && (u.type.flying ? t.targetAir : t.targetGround));
+                    float angle;
+                    if(target != null){
+                        angle = Mathf.angle(target.x - tx, target.y - ty);
+                    }else{
+                        Building tb = Units.findEnemyTile(team, tx, ty, t.range, b -> true);
+                        if(tb == null){
+                            cooldowns.put(e.key, 0f);
+                            continue;
+                        }
+                        angle = Mathf.angle(tb.x - tx, tb.y - ty);
+                    }
+
+                    if(bt != null){
+                        bt.create(this, team, tx, ty, angle, 1f, 1f);
+                        if(t.shootEffect != null) t.shootEffect.at(tx, ty, angle, holoColor);
+                        else MrFx.triPulse.at(tx, ty, angle, holoColor);
+                    }
+                    cooldowns.put(e.key, t.reload);
+                }
+            }
+
+            @Override
+            public void buildConfiguration(Table table){
+                table.add(Core.bundle.get("mirror-world.holo.title")).padBottom(6f).row();
+
+                int span = gridSpan();
+                Table grid = new Table();
+                for(int row = span - 1; row >= 0; row--){
+                    for(int col = 0; col < span; col++){
+                        int cell = row * span + col;
+                        mindustry.ctype.Content c = cells.containsKey(cell) ? contentByID(cells.get(cell)) : null;
+
+                        Button btn = new Button(Styles2.cellBtn);
+                        btn.margin(0f);
+                        if(c instanceof mindustry.ctype.UnlockableContent){
+                            Image img = new Image(((mindustry.ctype.UnlockableContent)c).uiIcon);
+                            img.setColor(holoColor);
+                            btn.add(img).size(22f);
+                        }else{
+                            btn.add("+").color(holoColor.cpy().a(0.35f));
+                        }
+                        btn.clicked(() -> onCellClicked(cell, c));
+                        grid.add(btn).size(28f).pad(1f);
+                    }
+                    grid.row();
+                }
+                table.add(grid).row();
+
+                table.add(Core.bundle.get("mirror-world.holo.hint"))
+                        .color(Color.lightGray).width(220f).wrap().padTop(6f).row();
+
+                table.button(Icon.cancel, Styles2.clearBtn, () -> {
+                    int[] keys = new int[cells.size];
+                    int n = 0;
+                    for(IntIntMap.Entry e : cells.entries()) keys[n++] = e.key;
+                    for(int i = 0; i < n; i++) removeAt(keys[i]);
+                }).size(44f).padTop(6f).row();
+            }
+
+            /** 点击网格单元：已有投影 -> 移除；空点 -> 打开选择对话框。 */
+            public void onCellClicked(int cell, mindustry.ctype.Content existing){
+                if(existing != null){
+                    removeAt(cell);
+                    return;
+                }
+                showPickDialog(cell);
+            }
+
+            public void showPickDialog(int cell){
+                Dialog dialog = new Dialog(Core.bundle.get("mirror-world.holo.pick"), Styles2.dialog);
+                dialog.cont.margin(12f);
+
+                Label t1 = new Label(Core.bundle.get("mirror-world.holo.turrets"));
+                t1.setColor(holoColor);
+                dialog.cont.add(t1).padBottom(4f).row();
+
+                Table tur = new Table();
+                for(Block b : holoTurrets){
+                    Button btn = new Button(Styles2.cellBtn);
+                    if(b.uiIcon != null) btn.add(new Image(b.uiIcon)).size(26f);
+                    btn.clicked(() -> {
+                        dialog.hide();
+                        configure(pack(cell, b.id));
+                    });
+                    tur.add(btn).size(34f).pad(2f);
+                }
+                dialog.cont.add(new ScrollPane(tur)).maxHeight(80f).row();
+
+                Label t2 = new Label(Core.bundle.get("mirror-world.holo.units"));
+                t2.setColor(holoColor);
+                dialog.cont.add(t2).padTop(8f).padBottom(4f).row();
+
+                Table uni = new Table();
+                for(UnitType u : holoUnits){
+                    Button btn = new Button(Styles2.cellBtn);
+                    if(u.uiIcon != null) btn.add(new Image(u.uiIcon)).size(26f);
+                    btn.clicked(() -> {
+                        dialog.hide();
+                        configure(pack(cell, u.id));
+                    });
+                    uni.add(btn).size(34f).pad(2f);
+                }
+                dialog.cont.add(new ScrollPane(uni)).maxHeight(80f).row();
+
+                dialog.cont.button(Core.bundle.get("mirror-world.holo.cancel"), Styles2.clearBtn2, dialog::hide)
+                        .size(160f, 40f).padTop(8f).row();
+
+                dialog.show();
+            }
+
+            @Override
+            public void draw(){
+                super.draw();
+
+                float z = Draw.z();
+                float pulse = 0.5f + 0.5f * Mathf.absin(time, 22f, 1f);
+
+                for(IntIntMap.Entry e : cells.entries()){
+                    mindustry.ctype.Content c = contentByID(e.value);
+                    float cx = cellX(e.key), cy = cellY(e.key);
+
+                    if(c instanceof Block && holoTurrets.contains((Block)c)){
+                        Block b = (Block)c;
+                        // 半透明全息炮塔
+                        Draw.z(Layer.blockAdditive);
+                        Draw.color(Color.white, 0.42f + 0.10f * pulse);
+                        if(b.fullIcon != null && b.fullIcon.found()){
+                            Draw.rect(b.fullIcon, cx, cy,
+                                    b.fullIcon.width * 0.86f, b.fullIcon.height * 0.86f, 0f);
+                        }
+                        // 力墙投影式微光：六边形双层旋转描边 + 极淡填充
+                        float r = b.size * tilesize * 0.62f;
+                        Draw.color(holoColor, 0.10f + 0.05f * pulse);
+                        Fill.poly(cx, cy, 6, r, time * 0.8f);
+                        Draw.color(holoColor, 0.30f + 0.12f * pulse);
+                        Lines.stroke(1.3f);
+                        Lines.poly(cx, cy, 6, r, time * 0.8f);
+                        Draw.color(holoColor, 0.16f + 0.08f * pulse);
+                        Lines.stroke(0.9f);
+                        Lines.poly(cx, cy, 6, r * 0.72f, -time * 1.1f);
+                    }else if(c instanceof UnitType){
+                        Unit u = holoUnitMap.get(e.key);
+                        if(u == null || u.dead) continue;
+                        // 单位脚下的全息光环
+                        Draw.z(Layer.effect);
+                        float r = u.hitSize * 0.8f;
+                        Draw.color(holoColor, 0.22f + 0.10f * pulse);
+                        Fill.poly(u.x, u.y, 6, r, time * 0.9f);
+                        Draw.color(holoColor, 0.45f + 0.15f * pulse);
+                        Lines.stroke(1.1f);
+                        Lines.poly(u.x, u.y, 6, r, time * 0.9f);
+                        Draw.color(Color.white, 0.2f + 0.1f * pulse);
+                        Lines.stroke(0.7f);
+                        Lines.poly(u.x, u.y, 6, r * 0.7f, -time * 1.3f);
+                    }
                 }
 
                 Draw.reset();
-                Draw.z(Layer.block);
-            }
-
-            private void drawProjection(Projection p, boolean powered){
-                TextureRegion region = p.unit ? ((UnitType)p.type).fullIcon : ((Block)p.type).region;
-                if(region == null) return;
-
-                float alpha = powered ? 0.55f : 0.22f;
-                float rot = p.unit ? p.rotation - 90f : 0f;
-
-                // 半透明本体
-                Draw.color(Color.white);
-                Draw.alpha(alpha);
-                Draw.rect(region, p.x, p.y, rot);
-
-                // 加色光晕，和原版力场一样有能量感
-                Draw.blend(Blending.additive);
-                Draw.color(team.color);
-                Draw.alpha((powered ? 0.18f : 0.06f) + 0.06f * Mathf.sin(Time.time * 0.06f + p.phase));
-                Draw.rect(region, p.x, p.y, rot);
-                Draw.blend();
-
-                // 炮塔的炮管指向
-                if(!p.unit){
-                    Block b = (Block)p.type;
-                    float len = b.size * tilesize * 0.55f;
-                    Draw.color(team.color);
-                    Draw.alpha(powered ? 0.85f : 0.25f);
-                    Lines.stroke(2.2f);
-                    Lines.line(p.x, p.y, p.x + Angles.trnsx(p.rotation, len), p.y + Angles.trnsy(p.rotation, len));
-                }
-
-                // 六边形脉冲，模拟力墙投影
-                float radius = (p.unit ? 11f : ((Block)p.type).size * tilesize * 0.5f + 4f) + Mathf.sin(Time.time * 0.05f + p.phase) * 2f;
-                Draw.color(team.color);
-                Draw.alpha(powered ? 0.5f : 0.15f);
-                Lines.stroke(1.1f);
-
-                for(int i = 0; i < 6; i++){
-                    float a1 = Time.time * 0.6f + i * 60f;
-                    float a2 = a1 + 60f;
-                    Lines.line(
-                        p.x + Angles.trnsx(a1, radius), p.y + Angles.trnsy(a1, radius),
-                        p.x + Angles.trnsx(a2, radius), p.y + Angles.trnsy(a2, radius)
-                    );
-                }
-
-                Draw.color();
-                Draw.alpha(1f);
+                Draw.z(z);
             }
 
             @Override
             public void drawSelect(){
                 super.drawSelect();
-                Draw.color(team.color);
-                Draw.alpha(0.45f);
-                Lines.stroke(1.2f);
-                Lines.circle(x, y, rangePixels());
-                Draw.color();
-                Draw.alpha(1f);
+                Drawf.dashCircle(x, y, (projectionRadius + 0.5f) * tilesize, holoColor);
             }
 
             @Override
-            public void buildConfiguration(Table table){
-                table.defaults().pad(4f);
-                table.add("投影：" + projections.size + " / " + array().maxProjections).left().row();
-
-                TextButton clear = new TextButton("清除全部投影");
-                clear.clicked(() -> configure(-1));
-                table.add(clear).size(220f, 40f).left().row();
-
-                Table list = new Table();
-                list.defaults().left().pad(3f);
-                list.add("炮台（无限弹药）").color(Color.gray).left().row();
-
-                int index = 0;
-                for(Block b : projectableTurrets()){
-                    int i = index++;
-                    TextButton btn = new TextButton(b.localizedName, Styles.togglet);
-                    btn.clicked(() -> configure(i));
-                    list.add(btn).width(300f).height(40f).row();
+            public void onDestroyed(){
+                super.onDestroyed();
+                int[] keys = new int[cells.size];
+                int n = 0;
+                for(IntIntMap.Entry e : cells.entries()) keys[n++] = e.key;
+                for(int i = 0; i < n; i++){
+                    Unit u = holoUnitMap.get(keys[i]);
+                    if(u != null && !u.dead) u.remove();
                 }
-
-                list.add("单位（仅视觉）").color(Color.gray).left().padTop(8f).row();
-                int unitStart = index;
-                for(UnitType u : projectableUnits()){
-                    int i = unitStart++;
-                    TextButton btn = new TextButton(u.localizedName, Styles.togglet);
-                    btn.clicked(() -> configure(i));
-                    list.add(btn).width(300f).height(40f).row();
-                }
-
-                ScrollPane pane = new ScrollPane(list);
-                pane.setScrollingDisabled(true, false);
-                table.add(pane).size(330f, 320f).row();
+                cells.clear();
+                holoUnitMap.clear();
             }
 
             @Override
-            public void write(Writes write){
-                super.write(write);
-                write.b(projections.size);
-                for(Projection p : projections){
-                    write.b(p.slot);
-                    write.b(p.unit ? 1 : 0);
-                    write.str(p.unit ? ((UnitType)p.type).name : ((Block)p.type).name);
+            public void write(arc.util.io.Writes writer){
+                super.write(writer);
+                writer.b(cells.size);
+                for(IntIntMap.Entry e : cells.entries()){
+                    writer.i(e.key);
+                    writer.i(e.value);
                 }
             }
 
             @Override
-            public void read(Reads read, byte revision){
-                super.read(read, revision);
-                projections.clear();
-                int count = read.b();
-                for(int i = 0; i < count; i++){
-                    int slot = read.b();
-                    boolean unit = read.b() == 1;
-                    String name = read.str();
-                    Object type = unit ? Vars.content.unit(name) : Vars.content.block(name);
-                    if(type != null){
-                        projections.add(new Projection(slot, type, unit));
+            public void read(arc.util.io.Reads reader, byte revision){
+                super.read(reader, revision);
+                cells.clear();
+                holoUnitMap.clear();
+                int n = reader.b();
+                for(int i = 0; i < n; i++){
+                    int k = reader.i();
+                    int v = reader.i();
+                    cells.put(k, v);
+                }
+                // 实体在读取后延迟恢复（WorldLoadEvent 之后的 content ready 阶段由 updateTile 校验）
+                Time.runTask(10f, () -> {
+                    try{
+                        for(IntIntMap.Entry e : cells.entries()){
+                            mindustry.ctype.Content c = contentByID(e.value);
+                            if(c instanceof UnitType && !holoUnitMap.containsKey(e.key)){
+                                UnitType type = (UnitType)c;
+                                Unit u = type.create(team);
+                                if(u != null){
+                                    float cx = cellX(e.key), cy = cellY(e.key);
+                                    u.set(cx, cy);
+                                    u.rotation = 90f;
+                                    u.controller(new HoloAI(cx, cy, (projectionRadius + 1.2f) * tilesize));
+                                    u.add();
+                                    holoUnitMap.put(e.key, u);
+                                }
+                            }
+                        }
+                    }catch(Throwable t){
+                        Log.err("[MirrorWorld] hologram restore failed", t);
+                    }
+                });
+            }
+        }
+    }
+
+    /* ============================================================
+     *  全息单位 AI：锚定 + 束缚，先打单位后打建筑
+     * ============================================================ */
+
+    public static class HoloAI extends AIController {
+        public float anchorX, anchorY, leash;
+        private final Vec2 anchorVec = new Vec2();
+
+        public HoloAI(){
+        }
+
+        public HoloAI(float ax, float ay, float leash){
+            this.anchorX = ax;
+            this.anchorY = ay;
+            this.leash = leash;
+            anchorVec.set(ax, ay);
+        }
+
+        @Override
+        public void updateUnit(){
+            if(unit == null || unit.dead || unit.type == null) return;
+
+            anchorVec.set(anchorX, anchorY);
+            float dist = Mathf.dst(unit.x, unit.y, anchorX, anchorY);
+
+            // 束缚：超出活动范围立刻回撤
+            if(dist > leash){
+                unit.isShooting = false;
+                moveTo(anchorVec, 4f, 60f);
+                return;
+            }
+
+            // 复用原版瞄准 / 开火 / isShooting 逻辑
+            updateTargeting();
+            updateWeapons();
+
+            if(target != null){
+                // 跟随目标作战，保持在武器射程内
+                moveTo(target, unit.range() * 0.55f, 60f);
+            }else{
+                // 锚点附近徘徊
+                moveTo(anchorVec, leash * 0.4f, 80f);
+            }
+        }
+    }
+
+    /* ============================================================
+     *  召唤炮塔
+     * ============================================================ */
+
+    /** 普通炮塔 + 周期性召唤护卫单位（falcon）。 */
+    public static class SummonTurret extends PowerTurret {
+        public UnitType summonType;
+        public float summonReload = 60f * 12f;
+        public int maxSummoned = 2;
+        public Effect summonEffect = MrFx.summonRift;
+
+        public SummonTurret(String name){
+            super(name);
+        }
+
+        public class SummonTurretBuild extends PowerTurretBuild {
+            public Seq<Unit> summoned = new Seq<>();
+            public float counter;
+
+            @Override
+            public void updateTile(){
+                super.updateTile();
+
+                summoned.removeAll(u -> u == null || u.dead || u.team != team);
+
+                if(summonType != null && summoned.size < maxSummoned){
+                    counter += delta();
+                    if(counter >= summonReload){
+                        counter = 0f;
+                        Unit u = summonType.create(team);
+                        if(u != null){
+                            u.set(x, y + block.size * tilesize / 2f);
+                            u.rotation = 90f;
+                            u.add();
+                            summoned.add(u);
+                            summonEffect.at(x, y, 90f);
+                            MrFx.unitPrint.at(x, y, 0f, summonType);
+                        }
                     }
                 }
             }
+        }
+    }
+
+    /* ============================================================
+     *  地形同化器
+     * ============================================================ */
+
+    /**
+     * 周期性把范围内地块转换为目标地板：
+     *   - onlyCrimson = true（terraformer）：只处理绯红菌地板/墙 -> 红沙/清除；
+     *   - onlyCrimson = false（assimilator）：把所有可通行地表 -> 镜面金属地板。
+     * 不覆盖矿石层。
+     */
+    public static class TerrainAssimilator extends Block {
+        public float convertRadius = 7;
+        public boolean onlyCrimson = true;
+        public Floor targetFloor = null;
+        public float convertInterval = 30f;
+        public int tilesPerCycle = 6;
+
+        public TerrainAssimilator(String name){
+            super(name);
+            update = true;
+            solid = true;
+            hasPower = true;
+            hasItems = true;
+        }
+
+        public class TerrainAssimilatorBuild extends Building {
+            public int timerConvert = timers++;
+
+            @Override
+            public void updateTile(){
+                if(efficiency <= 0f) return;
+                if(!timer(timerConvert, convertInterval)) return;
+
+                int cx = tile.x, cy = tile.y;
+                int r = (int)convertRadius;
+                int converted = 0;
+
+                for(int dy = r; dy >= -r && converted < tilesPerCycle; dy--){
+                    for(int dx = -r; dx <= r && converted < tilesPerCycle; dx++){
+                        if(dx * dx + dy * dy > r * r) continue;
+                        Tile t = world.tile(cx + dx, cy + dy);
+                        if(t == null) continue;
+                        if(convert(t)) converted++;
+                    }
+                }
+
+                if(converted > 0){
+                    MrFx.terraform.at(x + Mathf.range(20f), y + Mathf.range(20f), Time.time * 10f % 360f);
+                    consume();
+                }
+            }
+
+            private boolean convert(Tile t){
+                Floor fb = t.floor();
+                Block blockB = t.block();
+
+                // 有矿石层的地块不处理，保留资源
+                if(t.overlay() != null && t.overlay() != mindustry.content.Blocks.air) return false;
+
+                boolean isCrimsonFloor = fb == AntichthonBlocks.crimsonCarpet || fb == AntichthonBlocks.whiteStalkCarpet;
+                boolean isCrimsonWall = AntichthonBlocks.crimsonWalls.contains(blockB);
+
+                // 墙：只清理绯红菌墙
+                if(isCrimsonWall){
+                    t.setNet(mindustry.content.Blocks.air);
+                    return true;
+                }
+
+                if(!isCrimsonFloor) return false;
+                if(fb.isLiquid || fb.liquidDrop != null) return false;
+
+                Floor dest = targetFloor;
+                if(dest == null) dest = AntichthonBlocks.redSand;
+
+                if(fb == dest) return false;
+
+                t.setFloorNet(dest);
+                return true;
+            }
+        }
+    }
+
+    /* ============================================================
+     *  地雷
+     * ============================================================ */
+
+    /** 镜潮地雷：敌人靠近即引爆，几何风格闪光。 */
+    public static class ShardMine extends Block {
+        public float triggerRadius = 26f;
+        public float explosionRadius = 42f;
+        public float explosionDamage = 42f;
+
+        public ShardMine(String name){
+            super(name);
+            update = true;
+            solid = false;
+            targetable = false;
+        }
+
+        public class ShardMineBuild extends Building {
+            @Override
+            public void updateTile(){
+                Unit e = Units.closestEnemy(team, x, y, triggerRadius,
+                        u -> u.isValid() && !u.dead && !u.type.flying);
+                if(e != null){
+                    Damage.damage(team, x, y, explosionRadius, explosionDamage);
+                    MrFx.diamondShock.at(x, y);
+                    MrFx.mirrorShards.at(x, y);
+                    Drawf.light(x, y, explosionRadius * 1.5f, MrFx.darkAmber, 0.8f);
+                    kill();
+                }
+            }
+
+            @Override
+            public void draw(){
+                super.draw();
+                float z = Draw.z();
+                Draw.z(Layer.blockAdditive);
+                float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 20f, 1f);
+                Draw.color(iceBlue, 0.35f + 0.3f * pulse);
+                Lines.stroke(1.1f);
+                Lines.poly(x, y, 4, 5.5f, Time.time * 1.4f);
+                Draw.reset();
+                Draw.z(z);
+            }
+        }
+    }
+
+    /* ============================================================
+     *  连续光束炮塔（halo-beam）
+     * ============================================================ */
+
+    /** ContinuousTurret 的薄封装，便于以后扩展治疗/减速等行为。 */
+    public static class HoloCompatibleTurret extends mindustry.world.blocks.defense.turrets.ContinuousTurret {
+        public HoloCompatibleTurret(String name){
+            super(name);
+        }
+    }
+
+    /* ============================================================
+     *  轻量样式（配置面板用，避免改动全局 UI）
+     * ============================================================ */
+
+    public static class Styles2 {
+        public static arc.scene.style.Drawable card, cardSelected;
+        public static arc.scene.ui.Dialog.DialogStyle dialog;
+        public static arc.scene.ui.TextButton.TextButtonStyle cardBtn, clearBtn2, cellBtn;
+        public static arc.scene.ui.ImageButton.ImageButtonStyle clearBtn;
+
+        static {
+            card = mindustry.ui.Styles.black6;
+            cardSelected = mindustry.ui.Styles.black3;
+            dialog = mindustry.ui.Styles.defaultDialog;
+            clearBtn = new arc.scene.ui.ImageButton.ImageButtonStyle(){{
+                imageUp = mindustry.ui.Styles.black6;
+                imageOver = mindustry.ui.Styles.black3;
+                imageDown = mindustry.ui.Styles.flatDown;
+            }};
+            cardBtn = new arc.scene.ui.TextButton.TextButtonStyle(){{
+                font = mindustry.ui.Fonts.def;
+                up = mindustry.ui.Styles.black6;
+                over = mindustry.ui.Styles.black3;
+                down = mindustry.ui.Styles.flatDown;
+                checked = mindustry.ui.Styles.flatDown;
+            }};
+            clearBtn2 = mindustry.ui.Styles.defaultt;
+            cellBtn = new arc.scene.ui.TextButton.TextButtonStyle(){{
+                font = mindustry.ui.Fonts.def;
+                up = mindustry.ui.Styles.black5;
+                over = mindustry.ui.Styles.black3;
+                down = mindustry.ui.Styles.flatDown;
+            }};
         }
     }
 }

@@ -8,6 +8,7 @@ import mindustry.content.Fx;
 import mindustry.content.StatusEffects;
 import mindustry.entities.Units;
 import mindustry.entities.abilities.Ability;
+import mindustry.entities.bullet.ArtilleryBulletType;
 import mindustry.entities.bullet.BasicBulletType;
 import mindustry.entities.bullet.LaserBulletType;
 import mindustry.entities.bullet.MissileBulletType;
@@ -55,6 +56,15 @@ public class MrUnits {
         public float detectRange = 760f;
         public Color warpColor = Color.valueOf("9fc4e8");
         float counter;
+
+        /** 判断单位是否具备迁越能力（用于屏幕迁越按钮）。 */
+        public static boolean has(Unit unit){
+            if(unit == null || unit.type == null) return false;
+            for(Ability a : unit.type.abilities){
+                if(a instanceof WarpAbility) return true;
+            }
+            return false;
+        }
 
         @Override
         public Ability copy(){
@@ -461,6 +471,9 @@ public class MrUnits {
     public static UnitType vulture, wyvern, specter, cargo;
     // 主力
     public static UnitType leviathan, skylift, ark;
+
+    /* ================= 废土单位 ================= */
+    public static UnitType rusthound, duneWalker, cinderfly;
 
     public static UnitType nova = new UnitType("nova") {{
         constructor = UnitEntity::create;
@@ -1213,12 +1226,12 @@ public class MrUnits {
                     homingRange = 90f;
                     backColor = Color.valueOf("4a5a6a");
                     frontColor = Color.valueOf("e8f4ff");
-                    trailEffect = MrFx.polyTrail;
+                    trailEffect = Fx.none;
                     trailLength = 14;
                     trailWidth = 3f;
                     trailColor = Color.valueOf("c8d8e8");
                     hitEffect = Fx.hitBulletBig;
-                    despawnEffect = MrFx.polyBurst;
+                    despawnEffect = Fx.none;
                     shootEffect = Fx.shootBig;
                     smokeEffect = Fx.shootBigSmoke2;
                     splashDamage = 40f;
@@ -1244,9 +1257,9 @@ public class MrUnits {
                     splashDamageRadius = 26f;
                     backColor = Color.valueOf("4a5a6a");
                     frontColor = Color.valueOf("e8f4ff");
-                    hitEffect = MrFx.polyBurst;
-                    despawnEffect = MrFx.polyBurst;
-                    shootEffect = MrFx.polyBurst;
+                    hitEffect = Fx.none;
+                    despawnEffect = Fx.none;
+                    shootEffect = Fx.none;
                 }};
             }});
 
@@ -1339,14 +1352,14 @@ public class MrUnits {
                     homingRange = 80f;
                     backColor = Color.valueOf("3a4a78");
                     frontColor = Color.valueOf("e8f4ff");
-                    trailEffect = MrFx.polyTrail;
+                    trailEffect = Fx.none;
                     trailLength = 10;
                     trailWidth = 2.4f;
                     trailColor = Color.valueOf("9fc4e8");
                     splashDamage = 30f;
                     splashDamageRadius = 26f;
-                    hitEffect = MrFx.polyBurst;
-                    despawnEffect = MrFx.polyBurst;
+                    hitEffect = Fx.none;
+                    despawnEffect = Fx.none;
                     shootEffect = Fx.shootBig;
                 }};
             }});
@@ -1414,12 +1427,12 @@ public class MrUnits {
                     lifetime = 70f;
                     backColor = Color.valueOf("4a0c14");
                     frontColor = Color.valueOf("ff8a96");
-                    trailEffect = MrFx.polyTrail;
+                    trailEffect = Fx.none;
                     trailLength = 18;
                     trailWidth = 3.2f;
                     trailColor = Color.valueOf("ff8a96");
-                    hitEffect = MrFx.polyBurst;
-                    despawnEffect = MrFx.polyBurst;
+                    hitEffect = Fx.none;
+                    despawnEffect = Fx.none;
                     shootEffect = Fx.shootBig;
                     smokeEffect = Fx.shootBigSmoke2;
                     splashDamage = 50f;
@@ -1445,13 +1458,167 @@ public class MrUnits {
                     splashDamageRadius = 22f;
                     backColor = Color.valueOf("4a0c14");
                     frontColor = Color.valueOf("ffb0b8");
-                    hitEffect = MrFx.polyBurst;
-                    despawnEffect = MrFx.polyBurst;
-                    shootEffect = MrFx.polyBurst;
+                    hitEffect = Fx.none;
+                    despawnEffect = Fx.none;
+                    shootEffect = Fx.none;
                 }};
             }});
 
             deathExplosionEffect = Fx.titanExplosion;
+            deathSound = Sounds.explosion;
+            alwaysUnlocked = false;
+        }};
+
+        /* ============================================================
+         *  废土单位：金属 + 锈色 + 星战式琥珀色弹道
+         * ============================================================ */
+
+        // 锈猎犬：廉价快速的地面掠袭单位，成群撕咬。
+        rusthound = new UnitType("rusthound") {{
+            constructor = MechUnit::create;
+            health = 150f;
+            speed = 3.4f;
+            hitSize = 8f;
+            armor = 0f;
+            rotateSpeed = 9f;
+            mineTier = 1;
+            mineSpeed = 2f;
+
+            weapons.add(new Weapon("mirrorworld-rusthound-bolt") {{
+                reload = 16f;
+                x = 4f;
+                y = 1f;
+                ejectEffect = Fx.casing1;
+                bullet = new BasicBulletType(5.4f, 10f) {{
+                    width = 4.5f;
+                    height = 7f;
+                    lifetime = 16f;
+                    backColor = Color.valueOf("ff9a3c");
+                    frontColor = Color.valueOf("ffd8a0");
+                    hitEffect = MrFx.rustSparks;
+                    shootEffect = MrFx.blasterBolt;
+                    smokeEffect = Fx.shootSmallSmoke;
+                }};
+            }});
+
+            alwaysUnlocked = false;
+        }};
+
+        // 沙丘行者：重型步行炮台单位，超视距攻城。
+        duneWalker = new UnitType("dune-walker") {{
+            constructor = MechUnit::create;
+            health = 950f;
+            speed = 1.05f;
+            hitSize = 14f;
+            armor = 3f;
+            rotateSpeed = 2.4f;
+            mineTier = 2;
+            mineSpeed = 1.4f;
+            itemCapacity = 40;
+
+            weapons.add(new Weapon("mirrorworld-dunewalker-mortar") {{
+                reload = 95f;
+                x = 0f;
+                y = 2f;
+                recoil = 3f;
+                shake = 0.8f;
+                ejectEffect = Fx.casing1;
+                bullet = new ArtilleryBulletType(2.0f, 58f) {{
+                    width = 11f;
+                    height = 15f;
+                    lifetime = 110f;
+                    splashDamage = 46f;
+                    splashDamageRadius = 32f;
+                    backColor = Color.valueOf("b09060");
+                    frontColor = Color.valueOf("ffd8a0");
+                    trailEffect = MrFx.wasteTrail;
+                    trailLength = 12;
+                    trailWidth = 2.8f;
+                    hitEffect = MrFx.metalImpact;
+                    despawnEffect = MrFx.metalImpact;
+                    shootEffect = MrFx.blasterBolt;
+                    smokeEffect = Fx.shootBigSmoke2;
+                    collidesGround = true;
+                }};
+            }});
+
+            weapons.add(new Weapon("mirrorworld-dunewalker-gun") {{
+                reload = 28f;
+                x = 7f;
+                y = 5f;
+                mirror = true;
+                ejectEffect = Fx.casing1;
+                bullet = new BasicBulletType(4.6f, 14f) {{
+                    width = 5f;
+                    height = 8f;
+                    lifetime = 22f;
+                    backColor = Color.valueOf("ff9a3c");
+                    frontColor = Color.valueOf("ffd8a0");
+                    hitEffect = MrFx.rustSparks;
+                    shootEffect = MrFx.blasterBolt;
+                }};
+            }});
+
+            deathExplosionEffect = Fx.dynamicExplosion;
+            deathSound = Sounds.explosion;
+            alwaysUnlocked = false;
+        }};
+
+        // 灰烬蝇：快速空中掠袭单位，琥珀色高速弹幕。
+        cinderfly = new UnitType("cinderfly") {{
+            constructor = UnitEntity::create;
+            health = 230f;
+            speed = 3.0f;
+            hitSize = 10f;
+            flying = true;
+            lowAltitude = true;
+            rotateSpeed = 8f;
+            baseRotateSpeed = 8f;
+            engineOffset = 10f;
+            engineSize = 2.4f;
+            engineColor = Color.valueOf("ff9a3c");
+
+            weapons.add(new Weapon("mirrorworld-cinderfly-dual") {{
+                reload = 14f;
+                x = 6f;
+                y = 0f;
+                ejectEffect = Fx.casing1;
+                bullet = new BasicBulletType(5.8f, 12f) {{
+                    width = 4.5f;
+                    height = 8f;
+                    lifetime = 20f;
+                    backColor = Color.valueOf("ff9a3c");
+                    frontColor = Color.valueOf("ffd8a0");
+                    hitEffect = MrFx.rustSparks;
+                    shootEffect = MrFx.blasterBolt;
+                    smokeEffect = Fx.shootSmallSmoke;
+                    collidesAir = true;
+                    collidesGround = true;
+                }};
+            }});
+
+            weapons.add(new Weapon("mirrorworld-cinderfly-pod") {{
+                reload = 55f;
+                x = 0f;
+                y = -3f;
+                bullet = new BasicBulletType(4.2f, 18f) {{
+                    splashDamage = 14f;
+                    splashDamageRadius = 16f;
+                    width = 6f;
+                    height = 9f;
+                    lifetime = 34f;
+                    backColor = Color.valueOf("b09060");
+                    frontColor = Color.valueOf("ffd8a0");
+                    hitEffect = MrFx.metalImpact;
+                    shootEffect = MrFx.blasterBolt;
+                    collidesAir = true;
+                    collidesGround = true;
+                }};
+            }});
+
+            trailLength = 12;
+            trailColor = Color.valueOf("ff9a3c").a(0.5f);
+            deathExplosionEffect = Fx.dynamicExplosion;
             deathSound = Sounds.explosion;
             alwaysUnlocked = false;
         }};

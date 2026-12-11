@@ -2,9 +2,11 @@ package MirrorWorld.content;
 
 import mindustry.content.TechTree;
 
+import static MirrorWorld.MrCustomTech.customTech;
 import static MirrorWorld.content.MirrorSystemPlanets.*;
 import static MirrorWorld.content.MrBlocks.*;
 import static MirrorWorld.content.MrItems.*;
+import static MirrorWorld.content.MrMatrix.matrixTurret;
 import static MirrorWorld.content.MrUnits.*;
 import static mindustry.type.ItemStack.with;
 
@@ -73,16 +75,18 @@ public class MrTechTree {
             /* ================= 物流 ================= */
             TechTree.node(mirageConveyor, with(mirrorShard, 30), () -> {
                 TechTree.node(prismConveyor, with(prismCrystal, 60), () -> {});
+                TechTree.node(shardStack, with(mirrorShard, 30, facetPlate, 15), () -> {});
                 TechTree.node(shardJunction, with(mirrorShard, 40), () -> {});
                 TechTree.node(facetRouter, with(facetPlate, 60), () -> {});
                 TechTree.node(facetSorter, with(echoChip, 80), () -> {});
-                TechTree.node(echoBridge, with(echoChip, 120), () -> {});
-                TechTree.node(mirrorBridge, with(mirrorAlloy, 150), () -> {});
             });
 
             TechTree.node(tideConduit, with(facetPlate, 50), () -> {
                 TechTree.node(prismConduit, with(prismCrystal, 80), () -> {});
-                TechTree.node(tideBridge, with(mirrorAlloy, 100), () -> {});
+                TechTree.node(echoBridge, with(echoChip, 120, facetPlate, 80), () -> {
+                    TechTree.node(mirrorBridge, with(mirrorAlloy, 150, echoChip, 80), () -> {});
+                    TechTree.node(tideBridge, with(mirrorAlloy, 100, prismLens, 40), () -> {});
+                });
                 TechTree.node(echoPump, with(facetPlate, 80, echoChip, 40), () -> {});
                 TechTree.node(abyssPump, with(voidOre, 200, resonantAlloy, 100), () -> {});
             });
@@ -104,6 +108,9 @@ public class MrTechTree {
 
             /* ================= 制造 ================= */
             TechTree.node(shardKiln, with(mirrorShard, 120), () -> {
+                TechTree.node(rustSmelter, with(rustOre, 60, mirrorShard, 40), () -> {
+                    TechTree.node(duneForge, with(wasteSteel, 90, facetPlate, 60), () -> {});
+                });
                 TechTree.node(facetPress, with(mirrorShard, 200), () -> {
                     TechTree.node(prismSmelter, with(prismCrystal, 300), () -> {});
                     TechTree.node(crystalCrucible, with(prismCrystal, 500, facetPlate, 300), () -> {});
@@ -138,6 +145,8 @@ public class MrTechTree {
             /* ================= 效果 ================= */
             TechTree.node(veilNode, with(veilFiber, 150), () -> {});
             TechTree.node(haloProjector, with(prismLens, 250), () -> {});
+            TechTree.node(hologramArray, with(prismLens, 250, echoChip, 200, phaseGlass, 150), () -> {});
+            TechTree.node(customTech, with(prismLens, 200, echoChip, 150), () -> {});
             TechTree.node(auroraDome, with(phaseGlass, 300, echoChip, 200), () -> {});
             TechTree.node(mirrorShield, with(mirrorAlloy, 400, veilFiber, 200), () -> {});
             TechTree.node(shardMine, with(mirrorShard, 100, prismCrystal, 80), () -> {});
@@ -160,13 +169,16 @@ public class MrTechTree {
                 TechTree.node(prismMortar, with(prismCrystal, 400, mirrorAlloy, 200), () -> {});
                 TechTree.node(voidPulsar, with(voidOre, 900, resonantAlloy, 500), () -> {});
                 TechTree.node(auroraRail, with(prismLens, 600, echoChip, 500, abyssCore, 300), () -> {});
+                TechTree.node(matrixTurret, with(prismLens, 400, echoChip, 300, resonantAlloy, 200), () -> {});
             });
 
             /* ================= 单位生产 ================= */
             TechTree.node(shardAssembler, with(mirrorShard, 150, facetPlate, 200), () -> {
                 TechTree.node(mite, with(facetPlate, 30), () -> {});
+                TechTree.node(rusthound, with(rustOre, 40, facetPlate, 30), () -> {});
                 TechTree.node(crawler, with(mirrorShard, 40, prismCrystal, 30), () -> {});
                 TechTree.node(dagger, with(prismCrystal, 50, facetPlate, 30), () -> {});
+                TechTree.node(duneWalker, with(wasteSteel, 80, dunePlate, 40), () -> {});
 
                 TechTree.node(facetUpgrader, with(prismCrystal, 400, prismLens, 200), () -> {
                     TechTree.node(nomad, with(prismCrystal, 80, mirrorAlloy, 40), () -> {});
@@ -189,6 +201,7 @@ public class MrTechTree {
 
             TechTree.node(skyForge, with(prismCrystal, 300, mirrorAlloy, 200), () -> {
                 TechTree.node(vulture, with(prismCrystal, 80), () -> {});
+                TechTree.node(cinderfly, with(rustOre, 50, prismCrystal, 60), () -> {});
                 TechTree.node(wyvern, with(prismCrystal, 150, mirrorAlloy, 80), () -> {});
                 TechTree.node(specter, with(prismCrystal, 250, mirrorAlloy, 150), () -> {});
             });
@@ -219,6 +232,12 @@ public class MrTechTree {
                     TechTree.nodeProduce(resonanceCell, () -> {});
                     TechTree.nodeProduce(resonantAlloy, () -> {});
                     TechTree.nodeProduce(abyssCore, () -> {});
+                });
+
+                TechTree.nodeProduce(rustOre, () -> {
+                    TechTree.nodeProduce(wasteSteel, () -> {
+                        TechTree.nodeProduce(dunePlate, () -> {});
+                    });
                 });
             });
         });

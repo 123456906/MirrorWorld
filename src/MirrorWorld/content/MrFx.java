@@ -373,6 +373,87 @@ public class MrFx {
             Draw.reset();
         }).layer(Layer.effect);
 
+    /** 全息投影·放置：六边形从内向外绽放 + 上层冻结菱形 */
+    public static final Effect holoPlace = new Effect(26f, e -> {
+        float p = e.finpow();
+        float rot = e.rotation + Time.time * 2.4f;
+        float r = 30f * p;
+        blurUnderlay(e.x, e.y, 6, r, rot, darkYellow);
+        Drawf.light(e.x, e.y, r * 1.5f, darkYellow, 0.45f * e.fout());
+
+        Draw.color(Color.white, 0.85f * e.fout());
+        Lines.stroke(2f * e.fout() + 0.3f);
+        Lines.poly(e.x, e.y, 6, r, rot);
+
+        Draw.color(Color.white, 0.45f * e.fout());
+        Lines.stroke(1.1f);
+        Lines.poly(e.x, e.y, 4, r * 0.55f, -rot * 1.4f);
+        Draw.reset();
+    }).layer(Layer.effect);
+
+    /** 全息投影·移除：六边形向内坍缩成一点 */
+    public static final Effect holoRemove = new Effect(22f, e -> {
+        float p = 1f - e.fin();
+        float rot = e.rotation + Time.time * 3f;
+        float r = 26f * p;
+        blurUnderlay(e.x, e.y, 6, r * 0.8f, rot, darkAmber);
+
+        Draw.color(Color.white, 0.7f * e.fout());
+        Lines.stroke(1.8f * e.fout() + 0.2f);
+        Lines.poly(e.x, e.y, 6, r, rot);
+        Lines.poly(e.x, e.y, 6, r * 0.5f, -rot);
+        Draw.reset();
+    }).layer(Layer.effect);
+
+    /** 废土金属火花：撞击时迸射的三向斜线 + 锈色底光 */
+    public static final Effect rustSparks = new Effect(18f, e -> {
+        float rot = e.rotation + Time.time * 2f;
+        float r = 22f * e.finpow();
+        blurUnderlay(e.x, e.y, 4, r * 0.45f, rot, darkAmber);
+        Draw.color(Color.white, 0.8f * e.fout());
+        Lines.stroke(1.6f * e.fout() + 0.3f);
+        for(int i = 0; i < 3; i++){
+            Lines.lineAngle(e.x, e.y, rot + i * 120f, r);
+        }
+        Draw.color(Color.valueOf("c0783c"), 0.45f * e.fout());
+        Fill.square(e.x, e.y, 5f * e.fout() + 1f, 45f);
+        Draw.reset();
+    }).layer(Layer.effect);
+
+    /** 金属锻压：重锤式双环冲击 */
+    public static final Effect metalImpact = new Effect(26f, e -> {
+        float p = e.finpow();
+        blurUnderlay(e.x, e.y, 4, 24f * p, e.rotation + 45f, darkAmber);
+        Draw.color(Color.valueOf("c9cdd4"), 0.85f * e.fout());
+        Lines.stroke(2.4f * e.fout() + 0.3f);
+        Lines.poly(e.x, e.y, 4, 26f * p, 45f);
+        Draw.color(Color.white, 0.5f * e.fout());
+        Lines.stroke(1f);
+        Lines.poly(e.x, e.y, 4, 16f * p, 0f);
+        Draw.reset();
+    }).layer(Layer.effect);
+
+    /** 废土尘尾：拖尾用，斜向菱形余尘 */
+    public static final Effect wasteTrail = new Effect(26f, e -> {
+        float a = e.fout();
+        Draw.color(Color.valueOf("c0783c"), 0.4f * a);
+        Fill.square(e.x, e.y, 4.5f * a + 0.8f, 45f);
+        Draw.color(Color.gray, 0.3f * a);
+        Fill.square(e.x + Mathf.range(3f), e.y + Mathf.range(3f), 2.5f * a, 45f);
+        Draw.reset();
+    }).layer(Layer.flyingUnit + 0.01f);
+
+    /** 星战式能量射弹：菱形爆闪 + 十字光斑 */
+    public static final Effect blasterBolt = new Effect(14f, e -> {
+        float p = e.finpow();
+        Draw.color(Color.white, 0.9f * e.fout());
+        Lines.stroke(1.4f * e.fout() + 0.2f);
+        Lines.poly(e.x, e.y, 4, 16f * p, 45f);
+        Draw.color(Color.valueOf("ffb35c"), 0.5f * e.fout());
+        Fill.square(e.x, e.y, 5f * e.fout() + 1f, 45f);
+        Draw.reset();
+    }).layer(Layer.effect);
+
     /** 六边形软光晕：替代 Drawf.circles 的圆形光晕，保持镜潮几何风格 */
     public static void polyGlow(float x, float y, float radius, Color color){
         Draw.color(color);
