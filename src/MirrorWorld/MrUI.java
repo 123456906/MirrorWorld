@@ -51,9 +51,10 @@ public final class MrUI {
         try {
             panelGlass = rounded(glassFill.cpy().a(0.86f), mirrorAccent.cpy().a(0.72f), 12);
             panelGlassDim = rounded(glassFill.cpy().a(0.62f), mirrorAccent.cpy().a(0.38f), 12);
-            btnGlass = rounded(Color.valueOf("161d2a").cpy().a(0.88f), mirrorAccent.cpy().a(0.45f), 10);
-            btnGlassOver = rounded(glassFillOver.cpy().a(0.9f), mirrorAccent.cpy().a(0.8f), 10);
-            btnGlassDown = rounded(Color.valueOf("070a10").cpy().a(0.92f), Color.white.cpy().a(0.75f), 10);
+            // 按钮三态：默认白边、悬停/点击黄边（用户要求：平时白色，点击变黄）
+            btnGlass = rounded(Color.valueOf("161d2a").cpy().a(0.88f), Color.white.cpy().a(0.85f), 10);
+            btnGlassOver = rounded(glassFillOver.cpy().a(0.9f), mirrorAccent.cpy().a(0.95f), 10);
+            btnGlassDown = rounded(Color.valueOf("070a10").cpy().a(0.92f), mirrorAccent.cpy(), 10);
             ok = true;
         }catch(Throwable t){
             Log.err("[MirrorWorld] glass texture generation failed, falling back to vanilla styles", t);
@@ -108,32 +109,35 @@ public final class MrUI {
     }
 
     /**
-     * 生成一张带描边的 45° 斜切（六边形宝石轮廓）贴图并包装为九宫格。
-     * 内部使用 SDF 逐像素着色：斜边严格 45° 且近乎贯通——
-     * 左右竖边仅剩 1px（肉眼不可见），整体呈上下短边 + 左右长斜边的六边形。
+     * 生成带描边的 45° 斜切面板贴图并包装为九宫格。
+     * 形状：上下直边 + 左右两条互相平行的 45° 贯通斜边（平行四边形轮廓）——
+     * 左右竖边完全去除，且两条斜边永不相接。
      */
     private static Drawable rounded(Color fill, Color border, int radius){
-        int size = 64;
+        int W = 192, H = 64;
         int borderW = 2;
-        float half = size / 2f;
-        float ih = half - 1f - borderW;
-        // 切角近乎贯通：竖边 = ih - ch = 1px，视觉上完全去掉左右竖边
-        float ch = ih - 1f;
+        float halfH = H / 2f - 1f - borderW;              // 半高 ≈29
+        float span = 2f * halfH;                          // 45° 斜边水平跨度 = 高度
+        float x0 = -(W / 2f - 1f - borderW);              // 顶边左端 ≈-93
+        float x1 = W / 2f - 1f - borderW - span;          // 顶边右端 ≈35（保证底边不越界）
 
-        Pixmap pm = new Pixmap(size, size);
+        Pixmap pm = new Pixmap(W, H);
         ByteBuffer buf = pm.pixels;
         int borderRgba = border.rgba8888();
         int fillRgba = fill.rgba8888();
 
-        for(int y = 0; y < size; y++){
-            for(int x = 0; x < size; x++){
-                float px = x - half + 0.5f;
-                float py = y - half + 0.5f;
+        for(int y = 0; y < H; y++){
+            for(int x = 0; x < W; x++){
+                float px = x - W / 2f + 0.5f;
+                float py = y - H / 2f + 0.5f;
 
-                // 六边形 SDF：上下直边 + 45° 贯通斜边（无左右竖边分量）
-                float d1 = Math.abs(py) - ih;
-                float d2 = (Math.abs(px) + Math.abs(py) - (2f * ih - ch)) * 0.70710678f;
-                float d = Math.max(d1, d2);
+                // 上下直边
+                float dY = Math.abs(py) - halfH;
+                // 左斜边：x = x0 + (halfH - py)，向内为正
+                float dL = px - (x0 + halfH - py);
+                // 右斜边：与左斜边平行，宽度 = (x1 - x0)
+                float dR = (x0 + halfH - py + (x1 - x0)) - px;
+                float d = Math.max(dY, Math.min(dL, dR) * 0.70710678f);
 
                 int rgba8888;
                 if(d < -borderW){
@@ -148,7 +152,7 @@ public final class MrUI {
 
                 if(rgba8888 != 0){
                     // rgba8888() 返回 0xAARRGGBB；缓冲区按 R,G,B,A 逐字节存储
-                    int idx = (y * size + x) * 4;
+                    int idx = (y * W + x) * 4;
                     buf.put(idx, (byte)((rgba8888 >> 16) & 0xff));
                     buf.put(idx + 1, (byte)((rgba8888 >> 8) & 0xff));
                     buf.put(idx + 2, (byte)(rgba8888 & 0xff));
@@ -161,10 +165,10 @@ public final class MrUI {
         tex.setFilter(TextureFilter.linear, TextureFilter.linear);
         pm.dispose();
 
-        // 左右 pad 覆盖贯通斜边区（x ∈ [1, 31]），中心保留 2px 可拉伸；
-        // 上下 pad 仅覆盖直边框与抗锯齿。
+        // 左右 pad 覆盖贯通斜边区（跨度 = 高度 ≈58px），中心 64px 可拉伸；
+        // 上下 pad 覆盖直边框与抗锯齿。
         NinePatchDrawable d = new NinePatchDrawable(
-                new NinePatch(new TextureRegion(tex), 31, 31, 6, 6));
+                new NinePatch(new TextureRegion(tex), 64, 64, 6, 6));
         d.setMinWidth(0f);
         d.setMinHeight(0f);
         return d;

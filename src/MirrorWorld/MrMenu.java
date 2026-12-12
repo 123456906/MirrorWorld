@@ -434,25 +434,33 @@ public class MrMenu extends MenuRenderer {
     static void drawButtons(float w, float h, float s){
         try{
             boolean portrait = Core.graphics.isPortrait();
-            boolean desktopLayout = !mobile || !portrait;
 
-            int cols = 4;
+            /* ===== 三套布局，数值照搬原版 MenuFragment（scene = 物理像素，不再乘缩放） ===== */
+            int cols;
             float bw, bh, gap, mx, my;
 
-            if(desktopLayout){
-                bw = 230f * s;
-                bh = 64f * s;
-                gap = 14f * s;
-                mx = 30f * s;
-                my = h - 40f * s - bh; // 左上区域开始
-            }else{
-                gap = 8f * s;
-                // 竖屏：4 列自适应屏宽，避免小屏按钮跑出边缘
-                bw = Math.min(96f * s, (w - 16f * s - (cols - 1) * gap) / cols);
-                bh = Math.min(46f * s, bw * 0.5f);
+            if(!mobile){
+                // 电脑：原版 desktop 数值（按钮 230x70），置于 logo 下方
+                cols = 4;
+                bw = 230f; bh = 70f; gap = 14f; mx = 30f;
+                my = h - 240f - bh;
+                bw = Math.min(bw, (w - 2f * mx - (cols - 1) * gap) / cols);
+            }else if(!portrait){
+                // 手机横屏：照原版 mobile landscape（size 120），logo 下方居中
+                cols = 4;
+                bw = Math.min(118f, (w - 24f - 3f * 6f) / cols);
+                bh = 56f; gap = 6f;
                 mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
-                my = 34f * s; // 竖屏手机贴底
+                my = h - 240f - bh;
+            }else{
+                // 手机竖屏：照原版 mobile portrait（size 120 两列），底部居中
+                cols = 2;
+                bw = Math.min(118f, (w - 30f - 10f) / cols);
+                bh = 56f; gap = 10f;
+                mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
+                my = 40f;
             }
+            if(my < 30f) my = 30f;
 
             rects.clear();
             rectMap.clear();
@@ -465,14 +473,15 @@ public class MrMenu extends MenuRenderer {
                     int row = i / cols, col = i % cols;
                     float bx = mx + col * (bw + gap);
                     float by = my - row * (bh + gap);
-                    if(desktopLayout && by < 40f * s) continue; // 桌面超出屏幕的行不画
+                    if(by < 30f) continue; // 超出屏幕的行不画
                     int ri = rects.size / 4;
                     rects.add(bx, by, bw, bh);
                     rectMap.add(i);
 
                     boolean hot = over(ri) || pressedIdx == i;
+                    boolean down = pressedIdx == i;
 
-                    // 偏移动画：目标 4px，平滑趋近（translation 不参与布局）
+                    // 偏移动画：目标 4px（随 DPI 缩放），平滑趋近（translation 不参与布局）
                     float target = hot ? 4f * s : 0f;
                     float cur = i < offsets.size ? offsets.get(i) : 0f;
                     cur += (target - cur) * Mathf.clamp(0.18f * Time.delta);
@@ -480,9 +489,10 @@ public class MrMenu extends MenuRenderer {
 
                     float dx = bx + cur;
 
-                    // 背景：六边形玻璃面板；悬停/按下时叠加变亮层
-                    if(MrUI.panelGlass != null){
-                        MrUI.panelGlass.draw(dx, by, bw, bh);
+                    // 背景：三态玻璃——默认白边 / 悬停黄边亮面 / 按下黄边深面
+                    Drawable bg = down ? MrUI.btnGlassDown : hot ? MrUI.btnGlassOver : MrUI.btnGlass;
+                    if(bg != null){
+                        bg.draw(dx, by, bw, bh);
                     }else{
                         Draw.color(0f, 0f, 0f, 0.75f);
                         Fill.crect(dx, by, bw, bh);
@@ -490,28 +500,19 @@ public class MrMenu extends MenuRenderer {
                         Fill.crect(dx, by, bw, 1f);
                         Draw.reset();
                     }
-                    if(hot){
-                        Draw.color(accent, pressedIdx == i ? 0.20f : 0.12f);
-                        Fill.crect(dx + 2f * s, by + 2f * s, bw - 4f * s, bh - 4f * s);
-                        // 左缘 45° 斜切高亮条
-                        Draw.color(accentPale, 0.6f);
-                        Fill.quad(dx + 3f * s, by + 3f * s, dx + 3f * s, by + bh - 3f * s,
-                                dx + 9f * s, by + bh - 9f * s, dx + 9f * s, by + 9f * s);
-                        Draw.reset();
-                    }
 
-                    // 图标
+                    // 图标（随按钮高度自适应）
                     if(a.icon != null){
-                        float isz = 30f * s;
-                        a.icon.draw(dx + 14f * s, by + (bh - isz) / 2f, isz, isz);
+                        float isz = bh * 0.52f;
+                        a.icon.draw(dx + 12f, by + (bh - isz) / 2f, isz, isz);
                     }
 
                     // 文字：setColor + 3 参 draw（原版最稳路径），失败不影响其余按钮
                     if(a.text != null){
                         try{
-                            Fonts.outline.getData().setScale(0.9f);
-                            Fonts.outline.setColor(accentPale);
-                            Fonts.outline.draw(a.text, dx + 54f * s, by + bh / 2f - 12f * s, Align.left);
+                            Fonts.outline.getData().setScale(Mathf.clamp(s * 0.85f, 0.6f, 1.6f));
+                            Fonts.outline.setColor(down ? accent : hot ? accentPale : Color.white);
+                            Fonts.outline.draw(a.text, dx + 12f + bh * 0.52f + 10f, by + bh / 2f - 10f, Align.left);
                             Fonts.outline.setColor(Color.white);
                             Fonts.outline.getData().setScale(1f);
                         }catch(Throwable te){
@@ -535,22 +536,28 @@ public class MrMenu extends MenuRenderer {
 
             Group deco = new WidgetGroup();
             deco.setFillParent(true);
+            // 关键修复：deco 自身不参与命中测试（只算子元素），
+            // 否则这个全屏层会把点击全部吞掉，横屏按钮点不动
+            deco.touchable = Touchable.childrenOnly;
 
-            // 行星拖拽层：全屏接收，但只在按到行星附近时消费事件，不挡按钮
-            Element grab = new Element();
+            // 行星拖拽层：只在行星附近的圆形区域内参与命中测试
+            Element grab = new Element(){
+                @Override
+                public Element hit(float x, float y, boolean touchable){
+                    if(!touchable || this.touchable == Touchable.disabled) return null;
+                    float[] m = planetMetrics(Core.graphics.getWidth(), Core.graphics.getHeight());
+                    return Mathf.within(x, y, m[0], m[1], m[2] * 2.6f) ? this : null;
+                }
+            };
             grab.setFillParent(true);
             grab.touchable = Touchable.enabled;
             final float[] dragX = {0f};
             grab.addListener(new InputListener(){
                 @Override
                 public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
-                    float[] m = planetMetrics(Core.graphics.getWidth(), Core.graphics.getHeight());
                     dragX[0] = x;
-                    if(Mathf.within(x, y, m[0], m[1], m[2] * 2.6f)){
-                        idleTime = 0f;
-                        return true;
-                    }
-                    return false;
+                    idleTime = 0f;
+                    return true;
                 }
 
                 @Override
