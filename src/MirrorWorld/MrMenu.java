@@ -19,6 +19,7 @@ import arc.scene.style.Drawable;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.WidgetGroup;
 import arc.struct.FloatSeq;
+import arc.struct.IntSeq;
 import arc.struct.Seq;
 import arc.util.Align;
 import arc.util.Log;
@@ -339,6 +340,7 @@ public class MrMenu extends MenuRenderer {
     static final Seq<GlassAction> actions = new Seq<>();
     static final FloatSeq offsets = new FloatSeq();
     static final FloatSeq rects = new FloatSeq(); // 每 4 个：x, y, w, h
+    static final IntSeq rectMap = new IntSeq();   // rect 序号 -> action 序号（跳过 null 项）
     static int pressedIdx = -1;
     static final float[] mouse = { -999f, -999f };
 
@@ -411,19 +413,22 @@ public class MrMenu extends MenuRenderer {
         }
     }
 
-    /** 命中检测：返回按钮索引，未命中返回 -1。 */
+    /** 命中检测：返回按钮（action）索引，未命中返回 -1。 */
     static int hitButton(float x, float y){
         for(int i = 0; i * 4 + 3 < rects.size; i++){
             float bx = rects.get(i * 4), by = rects.get(i * 4 + 1);
             float bw = rects.get(i * 4 + 2), bh = rects.get(i * 4 + 3);
-            if(x >= bx && x <= bx + bw && y >= by && y <= by + bh) return i;
+            if(x >= bx && x <= bx + bw && y >= by && y <= by + bh){
+                return i < rectMap.size ? rectMap.get(i) : -1;
+            }
         }
         return -1;
     }
 
-    static boolean over(int i){
-        return mouse[0] >= rects.get(i * 4) && mouse[0] <= rects.get(i * 4) + rects.get(i * 4 + 2)
-                && mouse[1] >= rects.get(i * 4 + 1) && mouse[1] <= rects.get(i * 4 + 1) + rects.get(i * 4 + 3);
+    /** 悬停判定（按 rect 序号）。 */
+    static boolean over(int ri){
+        return mouse[0] >= rects.get(ri * 4) && mouse[0] <= rects.get(ri * 4) + rects.get(ri * 4 + 2)
+                && mouse[1] >= rects.get(ri * 4 + 1) && mouse[1] <= rects.get(ri * 4 + 1) + rects.get(ri * 4 + 3);
     }
 
     static void drawButtons(float w, float h, float s){
@@ -441,69 +446,80 @@ public class MrMenu extends MenuRenderer {
                 mx = 30f * s;
                 my = h - 40f * s - bh; // 左上区域开始
             }else{
-                bw = 96f * s;
-                bh = 46f * s;
                 gap = 8f * s;
+                // 竖屏：4 列自适应屏宽，避免小屏按钮跑出边缘
+                bw = Math.min(96f * s, (w - 16f * s - (cols - 1) * gap) / cols);
+                bh = Math.min(46f * s, bw * 0.5f);
                 mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
                 my = 34f * s; // 竖屏手机贴底
             }
 
             rects.clear();
-            float maxOff = 0f;
+            rectMap.clear();
 
             for(int i = 0; i < actions.size; i++){
                 GlassAction a = actions.get(i);
                 if(a == null) continue;
 
-                int row = i / cols, col = i % cols;
-                float bx = mx + col * (bw + gap);
-                float by = my - row * (bh + gap);
-                if(desktopLayout && by < 40f * s) continue; // 桌面超出屏幕的行不画
-                rects.add(bx, by, bw, bh);
+                try{
+                    int row = i / cols, col = i % cols;
+                    float bx = mx + col * (bw + gap);
+                    float by = my - row * (bh + gap);
+                    if(desktopLayout && by < 40f * s) continue; // 桌面超出屏幕的行不画
+                    int ri = rects.size / 4;
+                    rects.add(bx, by, bw, bh);
+                    rectMap.add(i);
 
-                boolean hot = over(i) || pressedIdx == i;
+                    boolean hot = over(ri) || pressedIdx == i;
 
-                // 偏移动画：目标 4px，平滑趋近（translation 不参与布局）
-                float target = hot ? 4f * s : 0f;
-                float cur = i < offsets.size ? offsets.get(i) : 0f;
-                cur += (target - cur) * Mathf.clamp(0.18f * Time.delta);
-                if(i < offsets.size) offsets.set(i, cur);
-                if(cur > maxOff) maxOff = cur;
+                    // 偏移动画：目标 4px，平滑趋近（translation 不参与布局）
+                    float target = hot ? 4f * s : 0f;
+                    float cur = i < offsets.size ? offsets.get(i) : 0f;
+                    cur += (target - cur) * Mathf.clamp(0.18f * Time.delta);
+                    if(i < offsets.size) offsets.set(i, cur);
 
-                float dx = bx + cur;
+                    float dx = bx + cur;
 
-                // 背景：六边形玻璃面板；悬停/按下时叠加变亮层
-                if(MrUI.panelGlass != null){
-                    MrUI.panelGlass.draw(dx, by, bw, bh);
-                }else{
-                    Draw.color(0f, 0f, 0f, 0.75f);
-                    Fill.crect(dx, by, bw, bh);
-                    Draw.color(accent, 0.4f);
-                    Fill.crect(dx, by, bw, 1f);
-                    Draw.reset();
-                }
-                if(hot){
-                    Draw.color(accent, pressedIdx == i ? 0.20f : 0.12f);
-                    Fill.crect(dx + 2f * s, by + 2f * s, bw - 4f * s, bh - 4f * s);
-                    // 左缘 45° 斜切高亮条
-                    Draw.color(accentPale, 0.6f);
-                    Fill.quad(dx + 3f * s, by + 3f * s, dx + 3f * s, by + bh - 3f * s,
-                            dx + 9f * s, by + bh - 9f * s, dx + 9f * s, by + 9f * s);
-                    Draw.reset();
-                }
+                    // 背景：六边形玻璃面板；悬停/按下时叠加变亮层
+                    if(MrUI.panelGlass != null){
+                        MrUI.panelGlass.draw(dx, by, bw, bh);
+                    }else{
+                        Draw.color(0f, 0f, 0f, 0.75f);
+                        Fill.crect(dx, by, bw, bh);
+                        Draw.color(accent, 0.4f);
+                        Fill.crect(dx, by, bw, 1f);
+                        Draw.reset();
+                    }
+                    if(hot){
+                        Draw.color(accent, pressedIdx == i ? 0.20f : 0.12f);
+                        Fill.crect(dx + 2f * s, by + 2f * s, bw - 4f * s, bh - 4f * s);
+                        // 左缘 45° 斜切高亮条
+                        Draw.color(accentPale, 0.6f);
+                        Fill.quad(dx + 3f * s, by + 3f * s, dx + 3f * s, by + bh - 3f * s,
+                                dx + 9f * s, by + bh - 9f * s, dx + 9f * s, by + 9f * s);
+                        Draw.reset();
+                    }
 
-                // 图标
-                if(a.icon != null){
-                    float isz = 30f * s;
-                    a.icon.draw(dx + 14f * s, by + (bh - isz) / 2f, isz, isz);
-                }
+                    // 图标
+                    if(a.icon != null){
+                        float isz = 30f * s;
+                        a.icon.draw(dx + 14f * s, by + (bh - isz) / 2f, isz, isz);
+                    }
 
-                // 文字
-                if(a.text != null){
-                    Fonts.outline.getData().setScale(0.9f);
-                    Fonts.outline.draw(a.text, dx + 54f * s, by + bh / 2f - 12f * s,
-                            Tmp.c2.set(accentPale), 0f, false, Align.left);
-                    Fonts.outline.getData().setScale(1f);
+                    // 文字：setColor + 3 参 draw（原版最稳路径），失败不影响其余按钮
+                    if(a.text != null){
+                        try{
+                            Fonts.outline.getData().setScale(0.9f);
+                            Fonts.outline.setColor(accentPale);
+                            Fonts.outline.draw(a.text, dx + 54f * s, by + bh / 2f - 12f * s, Align.left);
+                            Fonts.outline.setColor(Color.white);
+                            Fonts.outline.getData().setScale(1f);
+                        }catch(Throwable te){
+                            Log.err("[MirrorWorld] button text draw failed: " + te);
+                        }
+                    }
+                }catch(Throwable t){
+                    Log.err("[MirrorWorld] button draw failed #" + i + ": " + t);
                 }
             }
             Draw.reset();
@@ -628,10 +644,15 @@ public class MrMenu extends MenuRenderer {
             // 交互提示：已占领 n / 总数
             if(sectorMarks.size > 0){
                 String text = "// 拖动行星查看区块 · 已占领 " + captured + " / " + sectorMarks.size + " //";
-                Fonts.outline.getData().setScale(0.72f);
-                Fonts.outline.draw(text, px - pr, py - pr - 16f * s,
-                        Tmp.c2.set(accentPale).a(0.75f), 0f, false, Align.left);
-                Fonts.outline.getData().setScale(1f);
+                try{
+                    Fonts.outline.getData().setScale(0.72f);
+                    Fonts.outline.setColor(Tmp.c2.set(accentPale).a(0.75f));
+                    Fonts.outline.draw(text, px - pr, py - pr - 16f * s, Align.left);
+                    Fonts.outline.setColor(Color.white);
+                    Fonts.outline.getData().setScale(1f);
+                }catch(Throwable te){
+                    Log.err("[MirrorWorld] sector hint text draw failed: " + te);
+                }
             }
         }catch(Throwable t){
             // 装饰层任何异常不干扰主菜单

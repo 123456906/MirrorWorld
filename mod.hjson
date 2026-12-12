@@ -14,7 +14,7 @@ main: "MirrorWorld.MirrorWorld"
 description: "MADE IN CHINA"
 
 #the mod version
-version: 3.0.3
+version: 3.0.4
 
 #the minimum game build required to run this mod
 minGameVersion: 158
