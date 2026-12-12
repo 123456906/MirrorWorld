@@ -292,14 +292,223 @@ public class MrMenu extends MenuRenderer {
             Log.err("[MirrorWorld] menu background replacement failed: " + t);
         }
 
-        if(!Vars.mobile){
-            try{
-                Vars.ui.menufrag.desktopButtons = buildDesktopButtons();
-                Events.fire(new ResizeEvent());
-                Log.info("[MirrorWorld] desktop menu buttons rebuilt");
-            }catch(Throwable t){
-                Log.err("[MirrorWorld] desktop menu rebuild failed: " + t);
+        // 自绘按钮层（桌面 / 横屏 / 竖屏统一处理）
+        installButtons();
+        hideVanillaButtons();
+    }
+
+    /** 隐藏原版桌面/手机按钮容器（延迟重试，等 UI 构建完成）。 */
+    static void hideVanillaButtons(){
+        try{
+            MenuFragment frag = Vars.ui.menufrag;
+            if(frag == null) return;
+            Field cf = MenuFragment.class.getDeclaredField("container");
+            cf.setAccessible(true);
+            Object obj = cf.get(frag);
+            if(obj instanceof arc.scene.Element){
+                ((arc.scene.Element)obj).visible = false;
+            }else{
+                // container 尚未创建（UI 未构建完），稍后重试
+                Time.run(30f, MrMenu::hideVanillaButtons);
             }
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] hide vanilla buttons failed: " + t);
+        }
+    }
+
+    /* ============================================================
+     *  自绘按钮层：从左到右、至上而下网格排列
+     *  - 桌面 / 横屏：左上区域，4 列网格，按钮 230x64
+     *  - 竖屏手机：底部居中，4 列网格，按钮 96x46
+     *  - 悬停（鼠标）：背景变亮 + 平滑右移 4px（translation 不影响布局）
+     *  - 触屏：按下时同样变亮 + 右移
+     * ============================================================ */
+
+    private static class GlassAction {
+        String text;
+        Drawable icon;
+        Runnable run;
+
+        GlassAction(String text, Drawable icon, Runnable run){
+            this.text = text;
+            this.icon = icon;
+            this.run = run;
+        }
+    }
+
+    static final Seq<GlassAction> actions = new Seq<>();
+    static final FloatSeq offsets = new FloatSeq();
+    static final FloatSeq rects = new FloatSeq(); // 每 4 个：x, y, w, h
+    static int pressedIdx = -1;
+    static final float[] mouse = { -999f, -999f };
+
+    static void installButtons(){
+        try{
+            if(actions.isEmpty()){
+                actions.addAll(
+                        new GlassAction("@campaign", Icon.play, () -> guarded(() -> ui.planet.show())),
+                        new GlassAction("@joingame", Icon.add, () -> guarded(() -> ui.join.show())),
+                        new GlassAction("@customgame", Icon.terrain, () -> guarded(() -> ui.custom.show())),
+                        new GlassAction("@loadgame", Icon.download, () -> guarded(() -> ui.load.show())),
+                        new GlassAction("@schematics", Icon.paste, () -> ui.schematics.show()),
+                        new GlassAction("@database.button", Icon.book, () -> ui.database.show()),
+                        new GlassAction("@editor", Icon.terrain, () -> guarded(() -> ui.maps.show())),
+                        steam ? new GlassAction("@workshop", Icon.steam, () -> platform.openWorkshop()) : null,
+                        new GlassAction("@mods", Icon.book, () -> ui.mods.show()),
+                        new GlassAction("@settings", Icon.settings, () -> ui.settings.show()),
+                        new GlassAction(Core.bundle.get("mirror-world.menu.button", "Mirror World"), Icon.star, MirrorWorld::openIntro),
+                        new GlassAction("@quit", Icon.exit, Core.app::exit)
+                );
+                for(int i = 0; i < actions.size; i++) offsets.add(0f);
+            }
+
+            Group btnLayer = new WidgetGroup();
+            btnLayer.setFillParent(true);
+
+            btnLayer.addListener(new InputListener(){
+                @Override
+                public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
+                    pressedIdx = hitButton(x, y);
+                    return pressedIdx >= 0;
+                }
+
+                @Override
+                public void touchDragged(InputEvent event, float x, float y, int pointer){
+                    int hit = hitButton(x, y);
+                    if(hit != pressedIdx) pressedIdx = hit; // 拖出即取消
+                }
+
+                @Override
+                public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button){
+                    int hit = hitButton(x, y);
+                    if(hit >= 0 && hit == pressedIdx){
+                        GlassAction a = actions.get(hit);
+                        if(a != null && a.run != null) a.run.run();
+                    }
+                    pressedIdx = -1;
+                }
+
+                @Override
+                public boolean mouseMoved(InputEvent event, float x, float y){
+                    mouse[0] = x;
+                    mouse[1] = y;
+                    return false;
+                }
+
+                @Override
+                public void exit(InputEvent event, float x, float y, int pointer, arc.scene.Element toActor){
+                    mouse[0] = -999f;
+                    mouse[1] = -999f;
+                    pressedIdx = -1;
+                }
+            });
+
+            btnLayer.fill((x, y, w, h) -> drawButtons(w, h, Scl.scl(1f)));
+            ui.menuGroup.addChild(btnLayer);
+            Log.info("[MirrorWorld] glass buttons installed");
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] glass button install failed: " + t);
+        }
+    }
+
+    /** 命中检测：返回按钮索引，未命中返回 -1。 */
+    static int hitButton(float x, float y){
+        for(int i = 0; i * 4 + 3 < rects.size; i++){
+            float bx = rects.get(i * 4), by = rects.get(i * 4 + 1);
+            float bw = rects.get(i * 4 + 2), bh = rects.get(i * 4 + 3);
+            if(x >= bx && x <= bx + bw && y >= by && y <= by + bh) return i;
+        }
+        return -1;
+    }
+
+    static boolean over(int i){
+        return mouse[0] >= rects.get(i * 4) && mouse[0] <= rects.get(i * 4) + rects.get(i * 4 + 2)
+                && mouse[1] >= rects.get(i * 4 + 1) && mouse[1] <= rects.get(i * 4 + 1) + rects.get(i * 4 + 3);
+    }
+
+    static void drawButtons(float w, float h, float s){
+        try{
+            boolean portrait = Core.graphics.isPortrait();
+            boolean desktopLayout = !mobile || !portrait;
+
+            int cols = 4;
+            float bw, bh, gap, mx, my;
+
+            if(desktopLayout){
+                bw = 230f * s;
+                bh = 64f * s;
+                gap = 14f * s;
+                mx = 30f * s;
+                my = h - 40f * s - bh; // 左上区域开始
+            }else{
+                bw = 96f * s;
+                bh = 46f * s;
+                gap = 8f * s;
+                mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
+                my = 34f * s; // 竖屏手机贴底
+            }
+
+            rects.clear();
+            float maxOff = 0f;
+
+            for(int i = 0; i < actions.size; i++){
+                GlassAction a = actions.get(i);
+                if(a == null) continue;
+
+                int row = i / cols, col = i % cols;
+                float bx = mx + col * (bw + gap);
+                float by = my - row * (bh + gap);
+                if(desktopLayout && by < 40f * s) continue; // 桌面超出屏幕的行不画
+                rects.add(bx, by, bw, bh);
+
+                boolean hot = over(i) || pressedIdx == i;
+
+                // 偏移动画：目标 4px，平滑趋近（translation 不参与布局）
+                float target = hot ? 4f * s : 0f;
+                float cur = i < offsets.size ? offsets.get(i) : 0f;
+                cur += (target - cur) * Mathf.clamp(0.18f * Time.delta);
+                if(i < offsets.size) offsets.set(i, cur);
+                if(cur > maxOff) maxOff = cur;
+
+                float dx = bx + cur;
+
+                // 背景：六边形玻璃面板；悬停/按下时叠加变亮层
+                if(MrUI.panelGlass != null){
+                    MrUI.panelGlass.draw(dx, by, bw, bh);
+                }else{
+                    Draw.color(0f, 0f, 0f, 0.75f);
+                    Fill.crect(dx, by, bw, bh);
+                    Draw.color(accent, 0.4f);
+                    Fill.crect(dx, by, bw, 1f);
+                    Draw.reset();
+                }
+                if(hot){
+                    Draw.color(accent, pressedIdx == i ? 0.20f : 0.12f);
+                    Fill.crect(dx + 2f * s, by + 2f * s, bw - 4f * s, bh - 4f * s);
+                    // 左缘 45° 斜切高亮条
+                    Draw.color(accentPale, 0.6f);
+                    Fill.quad(dx + 3f * s, by + 3f * s, dx + 3f * s, by + bh - 3f * s,
+                            dx + 9f * s, by + bh - 9f * s, dx + 9f * s, by + 9f * s);
+                    Draw.reset();
+                }
+
+                // 图标
+                if(a.icon != null){
+                    float isz = 30f * s;
+                    a.icon.draw(dx + 14f * s, by + (bh - isz) / 2f, isz, isz);
+                }
+
+                // 文字
+                if(a.text != null){
+                    Fonts.outline.getData().setScale(0.9f);
+                    Fonts.outline.draw(a.text, dx + 54f * s, by + bh / 2f - 12f * s,
+                            Tmp.c2.set(accentPale), 0f, false, Align.left);
+                    Fonts.outline.getData().setScale(1f);
+                }
+            }
+            Draw.reset();
+        }catch(Throwable t){
+            // 按钮层异常不干扰主菜单
         }
     }
 
@@ -457,7 +666,8 @@ public class MrMenu extends MenuRenderer {
     }
 
     /* ============================================================
-     *  桌面菜单按钮：与原版一致 + 镜界导览
+    /* ============================================================
+     *  动作守卫：内容有错误时不允许进入战役
      * ============================================================ */
 
     private static void guarded(Runnable r){
@@ -466,31 +676,5 @@ public class MrMenu extends MenuRenderer {
         }else{
             ui.showInfo("@mod.noerrorplay");
         }
-    }
-
-    private static Seq<MenuButton> buildDesktopButtons(){
-        String mwTitle = Core.bundle.get("mirror-world.menu.button", "Mirror World");
-
-        Seq<MenuButton> list = new Seq<>();
-        list.add(new MenuButton("@play", Icon.play, () -> {}, new MenuButton[]{
-                new MenuButton("@campaign", Icon.play, () -> guarded(() -> ui.planet.show())),
-                new MenuButton("@joingame", Icon.add, () -> guarded(() -> ui.join.show())),
-                new MenuButton("@customgame", Icon.terrain, () -> guarded(() -> ui.custom.show())),
-                new MenuButton("@loadgame", Icon.download, () -> guarded(() -> ui.load.show()))
-        }));
-        list.add(new MenuButton("@database.button", Icon.menu, () -> {}, new MenuButton[]{
-                new MenuButton("@schematics", Icon.paste, () -> ui.schematics.show()),
-                new MenuButton("@database", Icon.book, () -> ui.database.show()),
-                new MenuButton("@about.button", Icon.info, () -> ui.about.show())
-        }));
-        list.add(new MenuButton("@editor", Icon.terrain, () -> guarded(() -> ui.maps.show())));
-        if(steam){
-            list.add(new MenuButton("@workshop", Icon.steam, () -> platform.openWorkshop()));
-        }
-        list.add(new MenuButton("@mods", Icon.book, () -> ui.mods.show()));
-        list.add(new MenuButton("@settings", Icon.settings, () -> ui.settings.show()));
-        list.add(new MenuButton(mwTitle, Icon.star, () -> MirrorWorld.openIntro()));
-        list.add(new MenuButton("@quit", Icon.exit, Core.app::exit));
-        return list;
     }
 }
