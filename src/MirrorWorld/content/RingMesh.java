@@ -98,7 +98,8 @@ public class RingMesh extends PlanetMesh{
                 VertexAttribute.normal,
                 VertexAttribute.color,
                 new VertexAttribute(4, GL20.GL_UNSIGNED_BYTE, true, "a_emissive"));
-        mesh.setVertices(buf, 0, p * 4);
+        // setVertices 第三参数是 float 数量（不是字节数）
+        mesh.setVertices(buf, 0, p);
         return mesh;
     }
 
