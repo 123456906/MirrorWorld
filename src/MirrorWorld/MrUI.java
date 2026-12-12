@@ -26,7 +26,7 @@ import java.nio.ByteBuffer;
 public final class MrUI {
 
     /** 镜潮强调色 */
-    public static final Color mirrorAccent = Color.valueOf("9fd8ff");
+    public static final Color mirrorAccent = Color.valueOf("ffd37f");
     /** 玻璃面板填充色 */
     public static final Color glassFill = Color.valueOf("0d1117");
     /** 玻璃面板亮层填充色 */
@@ -108,15 +108,17 @@ public final class MrUI {
     }
 
     /**
-     * 生成一张带描边的 45° 切角（八角形）贴图并包装为九宫格。
-     * 内部使用 SDF 逐像素着色：所有斜边严格为 45°，边缘带 1px 抗锯齿。
+     * 生成一张带描边的 45° 斜切（六边形宝石轮廓）贴图并包装为九宫格。
+     * 内部使用 SDF 逐像素着色：斜边严格 45° 且近乎贯通——
+     * 左右竖边仅剩 1px（肉眼不可见），整体呈上下短边 + 左右长斜边的六边形。
      */
     private static Drawable rounded(Color fill, Color border, int radius){
         int size = 64;
         int borderW = 2;
         float half = size / 2f;
         float ih = half - 1f - borderW;
-        float ch = Math.max(6f, radius);
+        // 切角近乎贯通：竖边 = ih - ch = 1px，视觉上完全去掉左右竖边
+        float ch = ih - 1f;
 
         Pixmap pm = new Pixmap(size, size);
         ByteBuffer buf = pm.pixels;
@@ -128,8 +130,8 @@ public final class MrUI {
                 float px = x - half + 0.5f;
                 float py = y - half + 0.5f;
 
-                // 八角形 SDF：矩形与 45° 切角平面的交集
-                float d1 = Math.max(Math.abs(px) - ih, Math.abs(py) - ih);
+                // 六边形 SDF：上下直边 + 45° 贯通斜边（无左右竖边分量）
+                float d1 = Math.abs(py) - ih;
                 float d2 = (Math.abs(px) + Math.abs(py) - (2f * ih - ch)) * 0.70710678f;
                 float d = Math.max(d1, d2);
 
@@ -159,9 +161,10 @@ public final class MrUI {
         tex.setFilter(TextureFilter.linear, TextureFilter.linear);
         pm.dispose();
 
-        int pad = Math.max(16, (int)ch + 4);
+        // 左右 pad 覆盖贯通斜边区（x ∈ [1, 31]），中心保留 2px 可拉伸；
+        // 上下 pad 仅覆盖直边框与抗锯齿。
         NinePatchDrawable d = new NinePatchDrawable(
-                new NinePatch(new TextureRegion(tex), pad, pad, pad, pad));
+                new NinePatch(new TextureRegion(tex), 31, 31, 6, 6));
         d.setMinWidth(0f);
         d.setMinHeight(0f);
         return d;

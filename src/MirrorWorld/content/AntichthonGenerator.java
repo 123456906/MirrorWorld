@@ -11,6 +11,7 @@ import arc.struct.Seq;
 import arc.util.Log;
 import arc.util.Nullable;
 import arc.util.Time;
+import arc.util.noise.Ridged;
 import arc.util.noise.Simplex;
 import mindustry.content.Blocks;
 import mindustry.game.Waves;
@@ -141,13 +142,13 @@ public class AntichthonGenerator extends PlanetGenerator {
             tile.floor = f;
             tile.block = Blocks.air;
 
-            // ===== 墙壁生成 B / C：和黑暗度那套完全并存的第二种、第三种长墙方式 =====
-            // 放在 genTile 里而不是 postGenerate，是为了让后面的“找安全出生点”能绕开这些墙
-            if (f.liquidDrop == null) {
-                if (AntichthonBlocks.veinWall(pos, SEED + 4101, veinScale, veinThreshold)) {
-                    tile.block = AntichthonBlocks.crimsonVeinWall;
-                } else if (AntichthonBlocks.blobWall(pos, SEED + 4207, blobScale, blobThreshold)) {
-                    tile.block = AntichthonBlocks.crimsonBloomWall;
+            /* ===== 墙壁生成：照搬原版 SerpuloPlanetGenerator =====
+               tile.block = tile.floor.wall 全铺；
+               Ridged 噪声 > 0.31 挖空成 air（原版同款参数 2 octaves / 22 scale）。 */
+            if (f.liquidDrop == null && f.wall != null && f.wall != Blocks.air) {
+                tile.block = f.wall;
+                if (Ridged.noise3d(SEED + 1, pos.x, pos.y, pos.z, 2, 22) > 0.31f) {
+                    tile.block = Blocks.air;
                 }
             }
         }catch(Throwable e){
@@ -359,6 +360,19 @@ public class AntichthonGenerator extends PlanetGenerator {
 
         if (!safeFound) Log.info("Could not find a safe spawn location, using map center.");
 
+        /* 出生点净空：清除 loadout 区域及缓冲带内的墙/装饰，保证核心不嵌在墙里 */
+        try {
+            for (int dx = -16; dx <= 16; dx++) {
+                for (int dy = -16; dy <= 16; dy++) {
+                    int tx = spawnX + dx, ty = spawnY + dy;
+                    if (tx < 1 || ty < 1 || tx >= w - 1 || ty >= h - 1) continue;
+                    Tile t = tiles.getn(tx, ty);
+                    if (t == null || t.floor() == null || t.floor().isLiquid) continue;
+                    if (t.block() != Blocks.air) t.setBlock(Blocks.air);
+                }
+            }
+        } catch (Exception ignored) {}
+
         Schematics.placeLaunchLoadout(spawnX, spawnY);
 
         Block[] ores = new Block[]{Blocks.oreCopper, Blocks.oreLead};
@@ -374,6 +388,7 @@ public class AntichthonGenerator extends PlanetGenerator {
 
         // ===== 镜潮矿物：接入生成器后才能在自然地图上刷出 =====
         ores = append(ores, AntichthonBlocks.oreMirrorShard);
+        ores = append(ores, AntichthonBlocks.oreRust);
         ores = append(ores, AntichthonBlocks.orePrismCrystal);
         ores = append(ores, AntichthonBlocks.oreLumenCrystal);
         ores = append(ores, AntichthonBlocks.oreVoid);
@@ -384,6 +399,9 @@ public class AntichthonGenerator extends PlanetGenerator {
                 Tile tile = tiles.getn(i, j);
                 if (!tile.floor().hasSurface()) continue;
                 if (tile.block() != Blocks.air) continue;
+
+                // 提速预筛：一次廉价噪声先跳过大部分无矿区，矿层 noise 调用大幅减少
+                if (noise(i, j, 1, 0.9f, 55f, 1f) < 0.30f) continue;
 
                 int offsetX = i - 4;
                 int offsetY = j + 23;
@@ -399,43 +417,7 @@ public class AntichthonGenerator extends PlanetGenerator {
             }
         }
 
-        /* ===== 墙壁生成 A：黑暗度（原有逻辑，保留；只做三处外观优化） =====
-           1. 出生点周围留白，不再落地就被墙围死
-           2. 阈值从“有一点暗就起墙”改成可调阈值，避免整图糊成一片墙
-           3. 用噪声扰动阈值，让墙体边缘呈不规则侵蚀状，而不是贴着暗区平铺
-        */
-        try {
-            for (int x = 0; x < w; x++) {
-                for (int y = 0; y < h; y++) {
-                    Tile t = tiles.getn(x, y);
-                    if (t == null) continue;
-                    if (t.block() != Blocks.air) continue;
-                    if (t.floor() == null || (t.floor() instanceof Floor && ((Floor) t.floor()).liquidDrop != null)) continue;
-                    if (Mathf.within(x, y, spawnX, spawnY, spawnClearRadius)) continue;
-
-                    float maxDark = 0f;
-                    for (int dx = -1; dx <= 1; dx++) {
-                        for (int dy = -1; dy <= 1; dy++) {
-                            if (dx == 0 && dy == 0) continue;
-                            int nx = x + dx, ny = y + dy;
-                            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
-                            float dark = darkness(nx, ny);
-                            if (dark > maxDark) maxDark = dark;
-                        }
-                    }
-
-                    if (maxDark <= 0f) continue;
-
-                    float erosion = noise(x, y, 2, 0.6f, 42f, 1f);
-                    float need = darkWallThreshold * (0.7f + erosion * 0.9f);
-                    if (maxDark < need) continue;
-
-                    Floor f = t.floor();
-                    Block wall = f.wall;
-                    if (wall != null && wall != Blocks.air) t.setBlock(wall);
-                }
-            }
-        } catch (Exception ignored) {}
+        /* ===== 墙壁生成：已照搬原版（genTile 阶段 floor.wall + Ridged 挖空），此处不再重复 ===== */
 
         /* ===== 任务 10：边界封闭 + 空腔填充 ===== */
         try {
@@ -474,8 +456,20 @@ public class AntichthonGenerator extends PlanetGenerator {
         try {
             int buildable = countBuildable(tiles);
             float richness = oreRichness(tiles, buildable);
-            placeEnemySpawns(tiles, spawnX, spawnY, buildable);
+            Seq<Tile> enemySpawns = placeEnemySpawns(tiles, spawnX, spawnY, buildable);
             setupWaves(buildable, richness, w, h);
+
+            // 原版 BaseGenerator：在敌人出生点周围建造真正的哨站
+            //（敌军核心、护墙、炮塔），让波次从有实际存在的据点涌出。
+            if(enemySpawns != null && enemySpawns.size > 0
+                    && state.rules.sector != null && !state.isEditor()){
+                basegen.generate(tiles, enemySpawns, tiles.getn(spawnX, spawnY),
+                        state.rules.waveTeam, state.rules.sector, state.rules.sector.threat);
+                basegen.postGenerate();
+            }
+
+            // 白队遗迹（硅基前体文明）：远离玩家出生点与敌军哨站的静默据点，剧情触发点
+            placePrecursorRuins(tiles, spawnX, spawnY, enemySpawns == null ? new Seq<>() : enemySpawns);
         } catch (Exception ignored) {}
 
         try {
@@ -523,8 +517,24 @@ public class AntichthonGenerator extends PlanetGenerator {
         IntSet visited = new IntSet();
         IntSeq queue = new IntSeq();
 
-        int startIdx = spawnY * w + spawnX;
-        if(tiles.getn(spawnX, spawnY) == null) return;
+        /* 起点修正：spawn 中心已被 loadout 核心（建筑）占据，
+           从半径 4 内的任意可通行格（air 或建筑、非液体）开始泛洪 */
+        int startIdx = -1;
+        outer:
+        for (int r = 0; r <= 4 && startIdx < 0; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dy = -r; dy <= r; dy++) {
+                    int tx = spawnX + dx, ty = spawnY + dy;
+                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+                    Tile t = tiles.getn(tx, ty);
+                    if (t != null && floodPassable(t)) {
+                        startIdx = ty * w + tx;
+                        break outer;
+                    }
+                }
+            }
+        }
+        if (startIdx < 0) return;
 
         visited.add(startIdx);
         queue.add(startIdx);
@@ -543,7 +553,7 @@ public class AntichthonGenerator extends PlanetGenerator {
                 if(nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
                 int nidx = ny * w + nx;
                 if(visited.contains(nidx)) continue;
-                if(!isPassable(tiles.getn(nx, ny))) continue;
+                if(!floodPassable(tiles.getn(nx, ny))) continue;
                 visited.add(nidx);
                 queue.add(nidx);
             }
@@ -560,6 +570,12 @@ public class AntichthonGenerator extends PlanetGenerator {
                 t.setBlock(wall != null && wall != Blocks.air ? wall : Blocks.stoneWall);
             }
         }
+    }
+
+    /** 泛洪可通行判定：空地或建筑格（蓝图/核心不算屏障），液体不算。 */
+    private boolean floodPassable(Tile t){
+        if (t == null || t.floor() == null || t.floor().isLiquid) return false;
+        return t.block() == Blocks.air || t.build != null;
     }
 
     private int countBuildable(Tiles tiles){
@@ -597,11 +613,15 @@ public class AntichthonGenerator extends PlanetGenerator {
     }
 
     /** 在远离出生点、且不在水里/墙里的空地上放置敌方出生点。 */
-    private void placeEnemySpawns(Tiles tiles, int spawnX, int spawnY, int buildable){
+    /** 原版敌人基地生成器：为核心与出生点建造护墙、炮塔与敌军核心。 */
+    public final mindustry.maps.generators.BaseGenerator basegen = new mindustry.maps.generators.BaseGenerator();
+
+    private Seq<Tile> placeEnemySpawns(Tiles tiles, int spawnX, int spawnY, int buildable){
         int w = tiles.width, h = tiles.height;
         int count = 2 + Mathf.clamp((int)(buildable / 30000f), 0, 3);
         int minDist = (int)(Math.min(w, h) * 0.3f);
 
+        Seq<Tile> spawns = new Seq<>();
         int placed = 0;
         int attempts = 0;
         while(placed < count && attempts < 3000){
@@ -634,7 +654,105 @@ public class AntichthonGenerator extends PlanetGenerator {
             if(!clear) continue;
 
             t.setOverlay(Blocks.spawn);
+            spawns.add(t);
             placed++;
+        }
+
+        return spawns;
+    }
+
+    /* ================= 白队遗迹（硅基前体文明，剧情触发点） ================= */
+
+    /**
+     * 放置 2 处白队遗迹：arkCore 前体核心 + prismWall 墙环 + 沉默的 glintTurret。
+     * 核心里封存前体物资（waste-steel / dune-plate / prism-lens），摧毁后掉落。
+     */
+    private void placePrecursorRuins(Tiles tiles, int spawnX, int spawnY, Seq<Tile> enemySpawns){
+        int w = tiles.width, h = tiles.height;
+        Team white = PrecursorTeam.get();
+        if(white == null) return;
+
+        int placed = 0;
+        int attempts = 0;
+        while(placed < 2 && attempts < 4000){
+            attempts++;
+            int x = 30 + rand.nextInt(Math.max(1, w - 60));
+            int y = 30 + rand.nextInt(Math.max(1, h - 60));
+
+            // 距玩家出生点 ≥ 70：先遣队不会一落地就撞见遗迹
+            if(Mathf.within(x, y, spawnX, spawnY, 70f)) continue;
+
+            // 距敌军出生点 ≥ 60：遗迹与敌军哨站互不重叠
+            boolean tooClose = false;
+            for(Tile s : enemySpawns){
+                if(s != null && Mathf.within(x, y, s.x, s.y, 60f)){ tooClose = true; break; }
+            }
+            if(tooClose) continue;
+
+            // 中心 5 半径净空：陆地、无墙、无液体
+            boolean clear = true;
+            for(int dx = -5; dx <= 5 && clear; dx++){
+                for(int dy = -5; dy <= 5; dy++){
+                    int nx = x + dx, ny = y + dy;
+                    if(nx < 3 || ny < 3 || nx >= w - 3 || ny >= h - 3){ clear = false; break; }
+                    Tile t = tiles.getn(nx, ny);
+                    if(t == null || !isPassable(t) || t.floor().isLiquid){ clear = false; break; }
+                }
+            }
+            if(!clear) continue;
+
+            buildRuinsSite(tiles, x, y, white);
+            placed++;
+        }
+
+        Log.info("[MirrorWorld] precursor ruins placed: " + placed);
+    }
+
+    /** 单处遗迹：墙环（随机缺口）+ 3x3 前体核心（封存物资）+ 四角沉默炮塔。 */
+    private void buildRuinsSite(Tiles tiles, int cx, int cy, Team white){
+        // 墙环：切比雪夫半径 4
+        try{
+            for(int dx = -4; dx <= 4; dx++){
+                for(int dy = -4; dy <= 4; dy++){
+                    int r = Math.max(Math.abs(dx), Math.abs(dy));
+                    if(r != 4) continue;
+                    Tile t = tiles.getn(cx + dx, cy + dy);
+                    if(t == null || t.floor() == null || t.floor().isLiquid) continue;
+                    if(t.block() == Blocks.air && rand.nextBoolean()){
+                        t.setBlock(MrBlocks.prismWall, white, 0);
+                    }
+                }
+            }
+        }catch(Throwable t2){
+            Log.err("[MirrorWorld] ruin wall ring failed", t2);
+        }
+
+        // 前体核心（3x3）+ 封存物资
+        try{
+            Tile core = tiles.getn(cx, cy);
+            if(core != null && core.block() == Blocks.air){
+                core.setBlock(MrBlocks.arkCore, white, 0);
+                if(core.build != null){
+                    core.build.items.add(MrItems.wasteSteel, 700);
+                    core.build.items.add(MrItems.dunePlate, 400);
+                    core.build.items.add(MrItems.prismLens, 250);
+                }
+            }
+        }catch(Throwable t2){
+            Log.err("[MirrorWorld] ruin core failed", t2);
+        }
+
+        // 四角沉默炮塔：无弹药、无电力，只为遗迹气氛
+        try{
+            int[][] corners = {{-3, -3}, {3, -3}, {-3, 3}, {3, 3}};
+            for(int[] c : corners){
+                Tile t = tiles.getn(cx + c[0], cy + c[1]);
+                if(t != null && t.block() == Blocks.air && t.floor() != null && !t.floor().isLiquid){
+                    t.setBlock(MrBlocks.glintTurret, white, 0);
+                }
+            }
+        }catch(Throwable t2){
+            Log.err("[MirrorWorld] ruin turrets failed", t2);
         }
     }
 

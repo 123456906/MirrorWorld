@@ -75,7 +75,7 @@ public class AntichthonBlocks {
     public static Floor co2Shallow, co2Deep;
 
     /* ================= 自然矿物地板（OreBlock：可被钻头开采） ================= */
-    public static OreBlock oreMirrorShard, orePrismCrystal, oreLumenCrystal, oreVoid, oreAbyss;
+    public static OreBlock oreMirrorShard, orePrismCrystal, oreLumenCrystal, oreRust, oreVoid, oreAbyss;
 
     /* ================= 镜潮流体湖（液体地板，泵可取液） ================= */
     public static Floor mirrorShallow, mirrorDeep;
@@ -170,6 +170,7 @@ public class AntichthonBlocks {
 
         /* ================= 自然矿物地板 ================= */
         oreMirrorShard = ore("ore-mirror-shard", mirrorShard, 0.80f, 24f);
+        oreRust = ore("ore-rust", rustOre, 0.84f, 26f);
         orePrismCrystal = ore("ore-prism-crystal", prismCrystal, 0.82f, 26f);
         oreLumenCrystal = ore("ore-lumen-crystal", lumenCrystal, 0.84f, 28f);
         oreVoid = ore("ore-void", voidOre, 0.86f, 30f);

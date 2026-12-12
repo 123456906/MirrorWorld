@@ -14,19 +14,26 @@ import mindustry.graphics.g3d.PlanetParams;
 import mindustry.type.Planet;
 
 /**
- * 人造星环：位于行星赤道平面的环带。
- *
- * 直接复用原版 PlanetMesh + Shaders.planet 的渲染路径，
- * 和行星本体的渲染完全一致，避免自定义着色器/GL 状态导致星环不显示。
+ * 立体人造星环（木星风格）：
+ *   - 环面相对行星赤道面倾斜 20°；
+ *   - 三层带状结构：内尘环（暗砂）→ 主环（淡黄白，径向渐变）→ 外环（极淡薄层）；
+ *   - 顶面 / 底面双层网格，侧面观察时有真实厚度；
+ *   - 仍复用原版 PlanetMesh + Shaders.planet 渲染路径，稳定不闪退。
  */
 public class RingMesh extends PlanetMesh{
+    /** 环面倾斜角（度） */
+    public static final float tilt = 20f;
     /** 环带圆周分段数 */
     public static final int segments = 180;
-    /** 明暗分段的“面板”数量 */
-    public static final int panels = 28;
+    /** 环层定义：{rIn, rOut, 亮度峰值, 亮度边缘} */
+    protected static final float[][] layers = {
+            {1.18f, 1.34f, 0.42f, 0.22f},   // 内尘环：暗
+            {1.34f, 1.74f, 1.00f, 0.30f,},  // 主环：亮
+            {1.78f, 1.96f, 0.30f, 0.10f}    // 外环：极淡
+    };
 
     public RingMesh(Planet planet){
-        this(planet, Color.valueOf("ffe9b0"), Color.valueOf("6fc6e0"));
+        this(planet, Color.valueOf("ffe9b0"), Color.valueOf("d9c48f"));
     }
 
     public RingMesh(Planet planet, Color inner, Color outer){
@@ -34,81 +41,92 @@ public class RingMesh extends PlanetMesh{
     }
 
     private static Mesh build(Planet planet, Color inner, Color outer){
-        float rIn = planet.radius * 1.28f;
-        float rOut = planet.radius * 1.85f;
+        float thickness = planet.radius * 0.014f;
 
-        // 每个顶点 8 个 float：
-        // position(3) + normal(3) + color(1 packed) + emissive(1 packed)
-        float[] buf = new float[segments * 6 * 8];
+        /* 每层 × 顶/底两面 × segments 段 × 6 顶点 × 8 float */
+        int vertsPerLayer = segments * 6;
+        float[] buf = new float[layers.length * 2 * vertsPerLayer * 8];
         Color c = new Color();
 
+        float cosT = Mathf.cosDeg(tilt), sinT = Mathf.sinDeg(tilt);
         int p = 0;
-        for(int i = 0; i < segments; i++){
-            float a0 = (float)i / segments * 360f;
-            float a1 = (float)(i + 1) / segments * 360f;
 
-            float cos0 = Mathf.cosDeg(a0), sin0 = Mathf.sinDeg(a0);
-            float cos1 = Mathf.cosDeg(a1), sin1 = Mathf.sinDeg(a1);
+        for(int li = 0; li < layers.length; li++){
+            float rIn = planet.radius * layers[li][0];
+            float rOut = planet.radius * layers[li][1];
+            float peak = layers[li][2];
+            float edge = layers[li][3];
 
-            // 沿圆周做周期性明暗，形成人造面板感
-            float band = 0.72f + 0.28f * Math.abs(Mathf.sinDeg(a0 * panels));
+            for(int face = 0; face < 2; face++){
+                float yOff = face == 0 ? thickness : -thickness;
 
-            float ci0 = color(c, inner, outer, 0f, band);
-            float ei0 = emissive(c);
-            float ci1 = ci0;
-            float ei1 = ei0;
-            float co0 = color(c, inner, outer, 1f, band);
-            float eo0 = emissive(c);
-            float co1 = co0;
-            float eo1 = eo0;
+                for(int i = 0; i < segments; i++){
+                    float a0 = (float)i / segments * 360f;
+                    float a1 = (float)(i + 1) / segments * 360f;
+                    float am = (a0 + a1) / 2f;
 
-            float ix0 = cos0 * rIn, iz0 = sin0 * rIn;
-            float ix1 = cos1 * rIn, iz1 = sin1 * rIn;
-            float ox0 = cos0 * rOut, oz0 = sin0 * rOut;
-            float ox1 = cos1 * rOut, oz1 = sin1 * rOut;
+                    float cos0 = Mathf.cosDeg(a0), sin0 = Mathf.sinDeg(a0);
+                    float cos1 = Mathf.cosDeg(a1), sin1 = Mathf.sinDeg(a1);
 
-            // 三角形 1：内0 -> 内1 -> 外0
-            p = put(buf, p, ix0, iz0, ci0, ei0);
-            p = put(buf, p, ix1, iz1, ci1, ei1);
-            p = put(buf, p, ox0, oz0, co0, eo0);
-            // 三角形 2：内1 -> 外1 -> 外0
-            p = put(buf, p, ix1, iz1, ci1, ei1);
-            p = put(buf, p, ox1, oz1, co1, eo1);
-            p = put(buf, p, ox0, oz0, co0, eo0);
+                    // 圆周细微变化（人造环的自然不均匀感）
+                    float wobble = 0.86f + 0.14f * Mathf.sinDeg(am * 13f + li * 71f);
+
+                    // 顶点：内0 内1 外0 / 内1 外1 外0
+                    float ix0 = cos0 * rIn, iz0 = sin0 * rIn;
+                    float ix1 = cos1 * rIn, iz1 = sin1 * rIn;
+                    float ox0 = cos0 * rOut, oz0 = sin0 * rOut;
+                    float ox1 = cos1 * rOut, oz1 = sin1 * rOut;
+
+                    float ci0 = color(c, inner, outer, 0f, peak, edge, wobble, face);
+                    float co0 = color(c, inner, outer, 1f, edge, edge, wobble, face);
+                    float co1 = co0, ci1 = ci0;
+                    float ei0 = emissive(c, face), eo0 = ei0, ei1 = ei0, eo1 = ei0;
+
+                    // 绕 X 轴倾斜 20°：(y, z) -> (y·cos - z·sin, y·sin + z·cos)
+                    p = put(buf, p, ix0, yOff, iz0, ci0, ei0, cosT, sinT);
+                    p = put(buf, p, ix1, yOff, iz1, ci1, ei1, cosT, sinT);
+                    p = put(buf, p, ox0, yOff, oz0, co0, eo0, cosT, sinT);
+                    p = put(buf, p, ix1, yOff, iz1, ci1, ei1, cosT, sinT);
+                    p = put(buf, p, ox1, yOff, oz1, co1, eo1, cosT, sinT);
+                    p = put(buf, p, ox0, yOff, oz0, co0, eo0, cosT, sinT);
+                }
+            }
         }
 
-        Mesh mesh = new Mesh(true, segments * 6, 0,
+        Mesh mesh = new Mesh(true, p / 8, 0,
                 VertexAttribute.position3,
                 VertexAttribute.normal,
                 VertexAttribute.color,
                 new VertexAttribute(4, GL20.GL_UNSIGNED_BYTE, true, "a_emissive"));
-        mesh.setVertices(buf);
+        mesh.setVertices(buf, 0, p * 4);
         return mesh;
     }
 
-    private static float color(Color out, Color inner, Color outer, float f, float band){
-        out.set(inner).lerp(outer, f);
-        out.r *= band;
-        out.g *= band;
-        out.b *= band;
+    /** 径向渐变 + 双面明暗（底面更暗），f: 0=内缘 1=外缘 */
+    private static float color(Color out, Color inner, Color outer, float f, float peak, float edge, float wobble, int face){
+        // 亮度沿径向：内缘->峰值->外缘 平滑过渡
+        float b = Mathf.lerp(peak, edge, f) * wobble;
+        if(face == 1) b *= 0.55f; // 底面背光更暗
+        out.set(inner).lerp(outer, f).mul(b);
         // 原版 planet.vert 把 alpha 当作高光 albedo 使用，不是透明度
         out.a = 0.3f;
         return out.toFloatBits();
     }
 
-    private static float emissive(Color c){
-        c.a = 1f;
+    private static float emissive(Color c, int face){
+        c.a = face == 0 ? 1f : 0.55f;
         return c.toFloatBits();
     }
 
-    private static int put(float[] buf, int p, float x, float z, float colorBits, float emissiveBits){
+    /** 写入顶点：位置做倾斜变换，法线随环面旋转 */
+    private static int put(float[] buf, int p, float x, float y, float z, float colorBits, float emissiveBits, float cosT, float sinT){
+        // 环面法线 (0, 1, 0) 绕 X 轴倾斜后 = (0, cosT, sinT)；底面由调用侧颜色区分即可
         buf[p] = x;
-        buf[p + 1] = 0f;
-        buf[p + 2] = z;
-        // 法线朝上，保证受光可见
+        buf[p + 1] = y * cosT - z * sinT;
+        buf[p + 2] = y * sinT + z * cosT;
         buf[p + 3] = 0f;
-        buf[p + 4] = 1f;
-        buf[p + 5] = 0f;
+        buf[p + 4] = cosT;
+        buf[p + 5] = sinT;
         buf[p + 6] = colorBits;
         buf[p + 7] = emissiveBits;
         return p + 8;

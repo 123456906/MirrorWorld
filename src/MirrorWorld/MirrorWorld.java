@@ -547,6 +547,7 @@ public class MirrorWorld extends Mod {
         MrCustomTech.load();
         MrMatrix.initGfx();
         MrCustomTech.initGfx();
+        MrSprites.injectAll();
         AntichthonBlocks.load();
         AntichthonGenerator.loadBlueprints();
         PrecursorTeam.load();

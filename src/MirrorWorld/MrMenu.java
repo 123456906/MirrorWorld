@@ -6,17 +6,21 @@ import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
+import arc.input.KeyCode;
 import arc.math.Angles;
 import arc.math.Mathf;
 import arc.math.Mat;
 import arc.scene.Group;
 import arc.scene.Element;
+import arc.scene.event.InputEvent;
+import arc.scene.event.InputListener;
 import arc.scene.event.Touchable;
 import arc.scene.style.Drawable;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.WidgetGroup;
 import arc.struct.FloatSeq;
 import arc.struct.Seq;
+import arc.util.Align;
 import arc.util.Log;
 import arc.util.Time;
 import arc.util.Tmp;
@@ -24,8 +28,12 @@ import mindustry.Vars;
 import mindustry.game.EventType.ResizeEvent;
 import mindustry.gen.Icon;
 import mindustry.graphics.MenuRenderer;
+import mindustry.type.SectorPreset;
+import mindustry.ui.Fonts;
 import mindustry.ui.fragments.MenuFragment;
 import mindustry.ui.fragments.MenuFragment.MenuButton;
+
+import MirrorWorld.content.MirrorSystemPlanets;
 
 import java.lang.reflect.Field;
 
@@ -33,20 +41,28 @@ import static mindustry.Vars.*;
 
 /**
  * 镜界主界面重构：
- *   1. MrMenu 背景渲染器：几何深色 + 45° 斜线的星空/星环场景，
- *      通过反射替换 MenuFragment 内部的原版 MenuRenderer；
- *   2. 桌面端菜单按钮整体重建（功能与原版一致 + 新增“镜界导览”）；
- *   3. 全屏 45° 几何装饰层（四角切角括号、斜线组、菱形光标）。
- *
- * 保持原版基本交互与布局习惯，仅替换视觉层。
+ *   1. MrMenu 背景渲染器：几何深色 + 45° 斜线的星空场景，
+ *      可自转行星 + 倾斜 20° 的木星式立体星环；
+ *   2. 行星可拖拽转动（鼠标 / 触屏），上面实时标记已占领的区块；
+ *   3. 桌面端菜单按钮整体重建 + 全屏 45° 几何装饰层；
+ *   4. UI 主题色：原版淡黄（ffd37f）。
  */
 public class MrMenu extends MenuRenderer {
 
-    public static final Color accent = Color.valueOf("9fd8ff");
-    public static final Color accentPale = Color.valueOf("cfe8ff");
+    public static final Color accent = Color.valueOf("ffd37f");
+    public static final Color accentPale = Color.valueOf("ffe9c0");
     public static final Color amber = Color.valueOf("ffb35c");
-    private static final Color bg = Color.valueOf("060a12");
-    private static final Color planetFill = Color.valueOf("0c1420");
+    public static final Color accentDim = Color.valueOf("8a7a54");
+    private static final Color bg = Color.valueOf("0a0d12");
+    private static final Color planetFill = Color.valueOf("12161f");
+
+    /** 行星自转角（度）——由渲染器与交互层共享 */
+    static float spin = 0f;
+    /** 距上次拖拽的空闲时间：超时后恢复自动旋转 */
+    static float idleTime = 999f;
+
+    /** 已占领区块标记：{lon, lat, hasBase} */
+    static final Seq<float[]> sectorMarks = new Seq<>();
 
     private float time = 0f;
     private final Mat proj = new Mat();
@@ -65,6 +81,10 @@ public class MrMenu extends MenuRenderer {
         time += Time.delta;
         float w = Core.graphics.getWidth(), h = Core.graphics.getHeight(), s = Scl.scl(1f);
         if(w <= 0 || h <= 0) return;
+
+        // 空闲时缓慢自转；拖拽后暂停，静置 3 秒恢复
+        idleTime += Time.delta;
+        if(idleTime > 3f) spin += Time.delta * 7f;
 
         proj.set(Draw.proj());
         Draw.flush();
@@ -121,7 +141,7 @@ public class MrMenu extends MenuRenderer {
             Lines.line(x, h, x + h, 0f);
         }
 
-        /* 5. 镜界行星 + 人造星环（45° 倾斜椭圆，双面遮挡） */
+        /* 5. 镜界行星：自转 + 倾斜 20° 的木星式立体星环 */
         drawRingedPlanet(w, h, s);
 
         Draw.flush();
@@ -129,79 +149,121 @@ public class MrMenu extends MenuRenderer {
         Draw.color();
     }
 
-    /** 行星本体 + 双半环（远半环画在行星后面，近半环画在前面）。 */
-    private void drawRingedPlanet(float w, float h, float s){
+    /** 行星位置参数：渲染器与交互层共用，保证区块标记与行星对齐。 */
+    static float[] planetMetrics(float w, float h){
         boolean portrait = Core.graphics.isPortrait();
         float px = portrait ? w * 0.5f : w * 0.72f;
         float py = portrait ? h * 0.78f : h * 0.55f;
         float pr = Math.min(w, h) * (portrait ? 0.16f : 0.19f);
-        float rx = pr * 1.55f, ry = pr * 0.42f, rot = -22f;
+        return new float[]{px, py, pr};
+    }
+
+    /** 行星本体（自转斑块）+ 倾斜 20° 木星式立体环带。 */
+    private void drawRingedPlanet(float w, float h, float s){
+        float[] m = planetMetrics(w, h);
+        float px = m[0], py = m[1], pr = m[2];
+        float rot = -20f; // 星环倾角：20°
 
         float cosR = Mathf.cosDeg(rot), sinR = Mathf.sinDeg(rot);
 
-        //远半环（局部 sin < 0 的上半段，先画，被行星遮挡）
-        Draw.color(accent, 0.35f);
-        ringBand(px, py, rx, ry, cosR, sinR, s, true);
+        // 远半环（画在行星后面）
+        ringBand(px, py, pr, cosR, sinR, s, true);
 
-        //行星本体：暗色圆盘 + 边缘光
+        // 行星本体：12 边形晶体盘 + 边缘光（几何风，无圆角）
         Fill.light(px, py, 36, pr * 1.7f, Tmp.c1.set(accent).a(0.10f), Color.clear);
         Draw.color(Tmp.c1.set(planetFill).a(0.96f));
-        Fill.circle(px, py, pr);
+        Fill.poly(px, py, 12, pr, 0f);
+        // 自转斑块：伪大陆随 spin 移动，球缘淡出
+        drawContinents(px, py, pr);
+
         Draw.color(accent, 0.65f);
         Lines.stroke(2f * s);
-        Lines.circle(px, py, pr);
-        //内部 45° 高光弧
+        Lines.poly(px, py, 12, pr, 0f);
+        // 内部 12 边形高光轮廓（旋转 15° 错位）
         Draw.color(accentPale, 0.22f);
         Lines.stroke(1.2f * s);
-        Lines.arc(px, py, pr * 0.82f, rot + 120f, 70f);
+        Lines.poly(px, py, 12, pr * 0.82f, 15f);
 
-        //近半环（前景）
-        Draw.color(accent, 0.75f);
-        ringBand(px, py, rx, ry, cosR, sinR, s, false);
+        // 近半环（前景）
+        ringBand(px, py, pr, cosR, sinR, s, false);
     }
 
-    /** 星环带：分段面板感的椭圆环。far=true 画远半环。 */
-    private void ringBand(float px, float py, float rx, float ry, float cosR, float sinR, float s, boolean far){
-        int segs = 60;
-        float inner = 0.72f, outer = 1.0f;
+    /** 自转的伪大陆斑块：经纬均布，随 spin 移动，背面不画。 */
+    private void drawContinents(float px, float py, float pr){
+        for(int i = 0; i < 14; i++){
+            int seed = Mathf.randomSeed(i * 7919 + 13, 0, 1000);
+            float lon = i * 137.5f;
+            float lat = Mathf.sinDeg(i * 67f + 11f) * 55f;
+            float cl = Mathf.cosDeg(lon + spin);
+            if(cl < 0.02f) continue;
+
+            float cx = px + pr * cl * Mathf.cosDeg(lat);
+            float cy = py + pr * Mathf.sinDeg(lat);
+            float size = pr * (0.14f + (seed % 7) * 0.03f) * Mathf.clamp(cl + 0.35f);
+
+            Draw.color(accentDim, (0.16f + 0.10f * cl));
+            Fill.quad(
+                    cx - size, cy - size * 0.55f,
+                    cx - size * 0.4f, cy + size * 0.6f,
+                    cx + size, cy + size * 0.35f,
+                    cx + size * 0.45f, cy - size * 0.7f);
+        }
+        Draw.reset();
+    }
+
+    /** 木星式立体环带：内尘环 / 主环 / 外环三层 + 高光缘线，far=true 画远半环。 */
+    private void ringBand(float px, float py, float pr, float cosR, float sinR, float s, boolean far){
+        // 层定义：{内半径系数, 外半径系数, 亮度}
+        float[][] bands = {
+                {0.62f, 0.76f, 0.30f},   // 内尘环
+                {0.76f, 1.00f, 0.85f},   // 主环
+                {1.04f, 1.18f, 0.22f}    // 外环
+        };
+        int segs = 64;
         Lines.stroke(1f * s);
 
-        for(int i = 0; i < segs; i++){
-            float a0 = i / (float)segs * 360f, a1 = (i + 1) / (float)segs * 360f;
-            boolean upper = Mathf.sinDeg((a0 + a1) / 2f) < 0f;
-            if(upper != far) continue;
+        for(float[] band : bands){
+            float rin = pr * band[0], rout = pr * band[1];
+            float bright = band[2];
 
-            int seed = Mathf.randomSeed(Pack2(i, 7, 3), 0, 1000);
-            if(seed % 9 == 0) continue; //人造环的空缺段
+            for(int i = 0; i < segs; i++){
+                float a0 = i / (float)segs * 360f, a1 = (i + 1) / (float)segs * 360f;
+                boolean upper = Mathf.sinDeg((a0 + a1) / 2f) < 0f;
+                if(upper != far) continue;
 
-            float band = 0.35f + 0.4f * ((seed % 5) / 5f);
-            // 星战式琥珀色面板段穿插在冰蓝环带中
-            Draw.color(seed % 13 == 5 ? amber : accent, band * (far ? 0.35f : 0.8f));
+                int seed = Mathf.randomSeed(Pack2(i, 7, 3), 0, 1000);
+                if(seed % 11 == 0) continue; // 人造环的空缺段
 
-            float ix0 = Mathf.cosDeg(a0) * rx * inner, iy0 = Mathf.sinDeg(a0) * ry * inner;
-            float ix1 = Mathf.cosDeg(a1) * rx * inner, iy1 = Mathf.sinDeg(a1) * ry * inner;
-            float ox0 = Mathf.cosDeg(a0) * rx * outer, oy0 = Mathf.sinDeg(a0) * ry * outer;
-            float ox1 = Mathf.cosDeg(a1) * rx * outer, oy1 = Mathf.sinDeg(a1) * ry * outer;
+                float depth = Mathf.clamp(0.35f + 0.65f * Math.abs(Mathf.sinDeg((a0 + a1) / 2f)));
+                // 主环段偶发琥珀面板，配合淡黄主题
+                Color col = (band[2] > 0.5f && seed % 13 == 5) ? amber : accent;
+                Draw.color(col, bright * depth * (far ? 0.4f : 0.85f));
 
-            float x1 = px + ix0 * cosR - iy0 * sinR, y1 = py + ix0 * sinR + iy0 * cosR;
-            float x2 = px + ix1 * cosR - iy1 * sinR, y2 = py + ix1 * sinR + iy1 * cosR;
-            float x3 = px + ox1 * cosR - oy1 * sinR, y3 = py + ox1 * sinR + oy1 * cosR;
-            float x4 = px + ox0 * cosR - oy0 * sinR, y4 = py + ox0 * sinR + oy0 * cosR;
+                float ix0 = Mathf.cosDeg(a0) * rin, iy0 = Mathf.sinDeg(a0) * rin * 0.42f;
+                float ix1 = Mathf.cosDeg(a1) * rin, iy1 = Mathf.sinDeg(a1) * rin * 0.42f;
+                float ox0 = Mathf.cosDeg(a0) * rout, oy0 = Mathf.sinDeg(a0) * rout * 0.42f;
+                float ox1 = Mathf.cosDeg(a1) * rout, oy1 = Mathf.sinDeg(a1) * rout * 0.42f;
 
-            Fill.quad(x1, y1, x2, y2, x3, y3, x4, y4);
+                float x1 = px + ix0 * cosR - iy0 * sinR, y1 = py + ix0 * sinR + iy0 * cosR;
+                float x2 = px + ix1 * cosR - iy1 * sinR, y2 = py + ix1 * sinR + iy1 * cosR;
+                float x3 = px + ox1 * cosR - oy1 * sinR, y3 = py + ox1 * sinR + oy1 * cosR;
+                float x4 = px + ox0 * cosR - oy0 * sinR, y4 = py + ox0 * sinR + oy0 * cosR;
+
+                Fill.quad(x1, y1, x2, y2, x3, y3, x4, y4);
+            }
+
+            // 环缘高光线（立体感）
+            pts.clear();
+            float rad = pr * band[0], radY = pr * band[0] * 0.42f;
+            for(int i = 0; i <= 64; i++){
+                float a = i / 64f * 360f;
+                float ex = Mathf.cosDeg(a) * rad, ey = Mathf.sinDeg(a) * radY;
+                pts.add(px + ex * cosR - ey * sinR, py + ex * sinR + ey * cosR);
+            }
+            Draw.color(accentPale, far ? 0.12f : 0.4f);
+            Lines.polyline(pts, false);
         }
-
-        //环的边缘细线
-        Draw.color(accentPale, far ? 0.18f : 0.45f);
-        pts.clear();
-        float rad = far ? rx * inner : rx * outer;
-        float radY = far ? ry * inner : ry * outer;
-        for(int i = 0; i <= 64; i++){
-            float a = i / 64f * 360f;
-            float ex = Mathf.cosDeg(a) * rad, ey = Mathf.sinDeg(a) * radY;
-            pts.add(px + ex * cosR - ey * sinR, py + ex * sinR + ey * cosR);
-        }
-        Lines.polyline(pts, false);
+        Draw.reset();
     }
 
     private static int Pack2(int a, int b, int c){
@@ -241,18 +303,129 @@ public class MrMenu extends MenuRenderer {
         }
     }
 
-    /** 菜单装饰层：加入 menuGroup 顶层，仅主菜单可见。 */
+    /** 菜单装饰层：绘制已占领区块标记 + 行星拖拽交互，仅主菜单可见。 */
     public static void installDeco(){
         try{
+            loadSectorMarks();
+
             Group deco = new WidgetGroup();
             deco.setFillParent(true);
-            deco.touchable = Touchable.disabled;
+
+            // 行星拖拽层：全屏接收，但只在按到行星附近时消费事件，不挡按钮
+            Element grab = new Element();
+            grab.setFillParent(true);
+            grab.touchable = Touchable.enabled;
+            final float[] dragX = {0f};
+            grab.addListener(new InputListener(){
+                @Override
+                public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
+                    float[] m = planetMetrics(Core.graphics.getWidth(), Core.graphics.getHeight());
+                    dragX[0] = x;
+                    if(Mathf.within(x, y, m[0], m[1], m[2] * 2.6f)){
+                        idleTime = 0f;
+                        return true;
+                    }
+                    return false;
+                }
+
+                @Override
+                public void touchDragged(InputEvent event, float x, float y, int pointer){
+                    spin += (x - dragX[0]) * 0.45f;
+                    dragX[0] = x;
+                    idleTime = 0f;
+                }
+
+                @Override
+                public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button){
+                    // 松手后静置一会儿再恢复自动旋转
+                }
+            });
+            deco.addChild(grab);
+
+            // 标记绘制层：四角装饰 + 已占领区块 + 交互提示
+            deco.fill((x, y, w, h) -> {
+                drawDeco(w, h, Scl.scl(1f));
+                drawSectorMarks(w, h, Scl.scl(1f));
+            });
             deco.visible(() -> state.isMenu() && !ui.editor.isShown());
-            deco.fill((x, y, w, h) -> drawDeco(w, h, Scl.scl(1f)));
             ui.menuGroup.addChild(deco);
             Log.info("[MirrorWorld] menu decoration layer installed");
         }catch(Throwable t){
             Log.err("[MirrorWorld] menu decoration install failed: " + t);
+        }
+    }
+
+    /** 读取 antichthon 行星的全部区块（战役 preset）与占领状态。 */
+    static void loadSectorMarks(){
+        try{
+            sectorMarks.clear();
+            int n = 0;
+            for(SectorPreset p : content.sectors()){
+                if(p == null || p.sector == null || p.sector.planet != MirrorSystemPlanets.antichthon) continue;
+                n++;
+            }
+            int i = 0;
+            for(SectorPreset p : content.sectors()){
+                if(p == null || p.sector == null || p.sector.planet != MirrorSystemPlanets.antichthon) continue;
+                float lon = 360f * i / (float)Math.max(1, n) + 22f;
+                float lat = Mathf.sinDeg(i * 81f + 15f) * 48f;
+                boolean base = p.sector.hasBase();
+                sectorMarks.add(new float[]{lon, lat, base ? 1f : 0f});
+                i++;
+            }
+            Log.info("[MirrorWorld] menu sector marks: " + sectorMarks.size);
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] sector mark load failed", t);
+        }
+    }
+
+    /** 在行星上绘制区块标记（随自转移动，背面隐藏）+ 交互提示。 */
+    static void drawSectorMarks(float w, float h, float s){
+        try{
+            float[] m = planetMetrics(w, h);
+            float px = m[0], py = m[1], pr = m[2];
+            Lines.stroke(1.2f * s);
+
+            int captured = 0;
+            for(float[] mark : sectorMarks){
+                float lon = mark[0] + spin;
+                float lat = mark[1];
+                float cl = Mathf.cosDeg(lon);
+                if(cl < 0.14f) continue; // 背面不显示
+
+                float sx = px + pr * cl * Mathf.cosDeg(lat);
+                float sy = py + pr * Mathf.sinDeg(lat);
+                if(Mathf.within(sx, sy, px, py, pr * 0.96f) == false) continue;
+
+                boolean base = mark[2] > 0.5f;
+                if(base) captured++;
+
+                float alpha = Mathf.clamp((cl - 0.14f) * 1.4f) * 0.95f;
+                if(base){
+                    float pulse = 0.75f + 0.25f * Mathf.absin(Time.time * 2f + mark[0], 2.4f, 1f);
+                    Draw.color(amber, alpha * pulse);
+                    Fill.square(sx, sy, 5.2f * s, 45f);
+                    Draw.color(accentPale, alpha * 0.8f);
+                    Lines.square(sx, sy, 8.4f * s, 0f);
+                }else{
+                    Draw.color(Color.gray, alpha * 0.8f);
+                    Fill.square(sx, sy, 3.4f * s, 0f);
+                    Draw.color(accentDim, alpha * 0.55f);
+                    Lines.square(sx, sy, 5f * s, 0f);
+                }
+            }
+            Draw.reset();
+
+            // 交互提示：已占领 n / 总数
+            if(sectorMarks.size > 0){
+                String text = "// 拖动行星查看区块 · 已占领 " + captured + " / " + sectorMarks.size + " //";
+                Fonts.outline.getData().setScale(0.72f);
+                Fonts.outline.draw(text, px - pr, py - pr - 16f * s,
+                        Tmp.c2.set(accentPale).a(0.75f), 0f, false, Align.left);
+                Fonts.outline.getData().setScale(1f);
+            }
+        }catch(Throwable t){
+            // 装饰层任何异常不干扰主菜单
         }
     }
 

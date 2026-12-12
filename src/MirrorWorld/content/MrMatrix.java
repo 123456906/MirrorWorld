@@ -58,9 +58,9 @@ public class MrMatrix {
     public static final Effect digitRise = new Effect(50f, e -> {
         float a = 0.45f * Mathf.clamp(e.fin() * 4f) * Mathf.clamp((1f - e.fin()) * 3f);
 
-        // 周围变黑：半透明黑色圆盘盖住周边环境
+        // 周围变黑：半透明 12 边形罩住周边环境（几何风，无圆角）
         Draw.color(0f, 0f, 0f, a);
-        Fill.circle(e.x, e.y, 95f);
+        Fill.poly(e.x, e.y, 12, 95f, 0f);
 
         // 绿色 0 和 1 从地面升起
         randLenVectors(e.id, 7, 62f, (x, y) -> {
@@ -82,11 +82,11 @@ public class MrMatrix {
         float off = 16f * (1f - e.fin());
         Draw.blend(arc.graphics.Blending.additive);
         Draw.color(1f, 0.1f, 0.1f, a);
-        Fill.circle(e.x - off, e.y, r);
+        Fill.poly(e.x - off, e.y, 12, r, 0f);
         Draw.color(0.1f, 1f, 0.3f, a);
-        Fill.circle(e.x, e.y + off * 0.4f, r);
+        Fill.poly(e.x, e.y + off * 0.4f, 12, r, 0f);
         Draw.color(0.15f, 0.3f, 1f, a);
-        Fill.circle(e.x + off, e.y, r);
+        Fill.poly(e.x + off, e.y, 12, r, 0f);
         Draw.blend(arc.graphics.Blending.normal);
         Draw.reset();
     }).layer(Layer.effect + 0.02f);
@@ -316,26 +316,26 @@ public class MrMatrix {
         return new TextureRegion(tex);
     }
 
-    /* ---------- 炮塔底座（96x96，不旋转） ---------- */
+    /* ---------- 炮塔底座（96x96，不旋转，12 边形几何风） ---------- */
 
     static Pixmap makeBasePixmap(){
         Pixmap p = new Pixmap(96, 96);
-        circle(p, 48, 48, 45, panel);
-        ring(p, 48, 48, 45, 2, panelEdge);
-        circle(p, 48, 48, 38, panelInner);
-        ring(p, 48, 48, 38, 1, rgba(35, 48, 67, 160));
+        polyPx(p, 48, 48, 45, 12, panel.rgba());
+        ringPx(p, 48, 48, 45, 2, 12, panelEdge, panel);
+        polyPx(p, 48, 48, 38, 12, panelInner.rgba());
+        ringPx(p, 48, 48, 38, 1, 12, rgba(35, 48, 67, 160), panelInner.rgba());
 
         // 四角绿色几何标记
         for(int[] c : new int[][]{{26, 26}, {70, 26}, {26, 70}, {70, 70}}){
             rect(p, c[0] - 3, c[1] - 1, 7, 3, neon);
             rect(p, c[0] - 1, c[1] - 3, 3, 7, neon);
         }
-        // 中心定位环
-        ring(p, 48, 48, 14, 2, rgba(0, 255, 157, 200));
+        // 中心定位 12 边形环
+        ringPx(p, 48, 48, 14, 2, 12, rgba(0, 255, 157, 200), panelInner.rgba());
         return p;
     }
 
-    /* ---------- 炮身（96x96，随 rotation-90 旋转，炮口朝上） ---------- */
+    /* ---------- 炮身（96x96，随 rotation-90 旋转，炮口朝上，12 边形核心） ---------- */
 
     static Pixmap makeTopPixmap(){
         Pixmap p = new Pixmap(96, 96);
@@ -355,11 +355,11 @@ public class MrMatrix {
         rect(p, 30, 62, 36, 12, panelInner);
         rect(p, 30, 62, 36, 1, panelEdge);
 
-        // 中心核心
-        circle(p, 48, 48, 14, panelInner);
-        ring(p, 48, 48, 14, 2, panelEdge);
-        circle(p, 48, 48, 6, neon);
-        circle(p, 47, 47, 3, rgba(180, 255, 220, 255));
+        // 中心 12 边形核心
+        polyPx(p, 48, 48, 14, 12, panelInner.rgba());
+        ringPx(p, 48, 48, 14, 2, 12, panelEdge, panelInner);
+        polyPx(p, 48, 48, 6, 12, neon.rgba());
+        diamondPx(p, 47, 47, 3, rgba(180, 255, 220, 255));
         return p;
     }
 
@@ -367,6 +367,49 @@ public class MrMatrix {
 
     static int rgba(int r, int g, int b, int a){
         return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    /** 正多边形填充（像素级，几何风无圆角） */
+    static void polyPx(Pixmap p, int cx, int cy, int r, int sides, int rgba){
+        float side = 360f / sides;
+        float inR = (float)(r * Math.cos(Math.toRadians(side / 2f)));
+        for(int y = -r; y <= r; y++){
+            for(int x = -r; x <= r; x++){
+                float d = Mathf.dst(x, y);
+                if(d > r) continue;
+                float ang = Mathf.atan2(y, x) * Mathf.radiansToDegrees;
+                float local = Math.abs(Mathf.mod(ang + side / 2f, side) - side / 2f);
+                float limit = inR / (float)Math.max(0.01, Math.cos(Math.toRadians(local)));
+                if(d <= limit){
+                    int px = cx + x, py = cy + y;
+                    if(px >= 0 && py >= 0 && px < p.getWidth() && py < p.getHeight()){
+                        p.set(px, py, rgba);
+                    }
+                }
+            }
+        }
+    }
+
+    /** 多边形环：外环填色后内部回填（透明底传 rgba(0,0,0,0)） */
+    static void ringPx(Pixmap p, int cx, int cy, int r, int thickness, int sides, int rgba, int innerFill){
+        polyPx(p, cx, cy, r, sides, rgba);
+        polyPx(p, cx, cy, Math.max(1, r - thickness), sides, innerFill);
+    }
+
+    static void ringPx(Pixmap p, int cx, int cy, int r, int thickness, int sides, Color c, Color inner){
+        ringPx(p, cx, cy, r, thickness, sides, c.rgba(), inner.rgba());
+    }
+
+    static void diamondPx(Pixmap p, int cx, int cy, int r, int rgba){
+        for(int y = -r; y <= r; y++){
+            int w = r - Math.abs(y);
+            for(int x = -w; x <= w; x++){
+                int px = cx + x, py = cy + y;
+                if(px >= 0 && py >= 0 && px < p.getWidth() && py < p.getHeight()){
+                    p.set(px, py, rgba);
+                }
+            }
+        }
     }
 
     static void rect(Pixmap p, int x, int y, int w, int h, Color c){

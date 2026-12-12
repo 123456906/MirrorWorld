@@ -58,7 +58,7 @@ import static mindustry.type.ItemStack.with;
  */
 public class MrCustomTech {
 
-    public static final Color accent = Color.valueOf("9fd8ff");
+    public static final Color accent = Color.valueOf("ffd37f");
     public static final Color neon = Color.valueOf("00ff9d");
 
     public static CustomTechBlock customTech;
@@ -319,10 +319,11 @@ public class MrCustomTech {
                     float s = block.size * 8f - 2f;
                     Draw.rect(tex, x, y, s, s);
                 }
-                // 用途指示灯
+                // 用途指示灯（菱形，几何风）
                 if(data != null){
                     Draw.color(purposeColor(data.purpose), 0.9f);
-                    Fill.circle(x - block.size * 4f + 3f, y + block.size * 4f - 3f, 1.8f);
+                    float lx = x - block.size * 4f + 3f, ly = y + block.size * 4f - 3f;
+                    Fill.quad(lx - 1.6f, ly, lx, ly + 1.6f, lx + 1.6f, ly, lx, ly - 1.6f);
                     Draw.reset();
                 }
             }
