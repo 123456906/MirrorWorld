@@ -163,6 +163,16 @@ public class MrResearchDialog extends ResearchDialog {
                 n.y += shiftY;
             }
 
+            // 用户截图精确校准：节点层整体向右移 11 个、向上移 4 个「自身高度单位」
+            // 单位 = 菱形两条斜边的高度之和 = 菱形总高 = nodeSize * 0.84
+            float unit = nodeSize * 0.84f;
+            float shiftX = 11f * unit;
+            float shiftUp = 4f * unit;
+            for(ResearchDialog.TechTreeNode n : nodes){
+                n.x += shiftX;
+                n.y += shiftUp;
+            }
+
             // 重新计算可视范围（供视图拖拽 clamp 使用）
             float minx = 0f, maxx = 0f;
             miny = 0f; maxy = 0f;
