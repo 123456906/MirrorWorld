@@ -1036,9 +1036,9 @@ public class MrBlocks {
                 sideWidth = 2f;
                 sideLength = 34f;
                 colors = new Color[]{voidPurple.cpy().mul(0.4f), voidPurple, mirrorWhite};
-                hitEffect = MrFx.voidRift;
-                shootEffect = MrFx.voidRift;
-                smokeEffect = MrFx.voidRift;
+                hitEffect = MrFx.railLines;
+                shootEffect = MrFx.railLines;
+                smokeEffect = MrFx.railLines;
             }};
             reload = 70f;
             recoil = 4f;
@@ -1191,14 +1191,16 @@ public class MrBlocks {
                 damage = 240f;
                 length = 340f;
                 pierce = true;
-                hitEffect = MrFx.auroraBurst;
-                pierceEffect = MrFx.mirrorShards;
-                endEffect = MrFx.auroraBurst;
-                pointEffect = MrFx.mirrorShards;
+                hitEffect = MrFx.railLines;
+                pierceEffect = MrFx.railLines;
+                endEffect = MrFx.railLines;
+                pointEffect = MrFx.railLines;
                 trailEffect = MrFx.polyTrail;
                 shake = 1.2f;
                 lightColor = violet;
                 hitShake = 1.6f;
+                // 蓄力：航母弹射导轨特效（两条平行亮线前冲）
+                chargeEffect = MrFx.catapult;
             }};
             reload = 90f;
             recoil = 6f;
