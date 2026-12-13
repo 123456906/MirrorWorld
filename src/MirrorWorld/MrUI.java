@@ -33,6 +33,8 @@ public final class MrUI {
     public static final Color glassFillOver = Color.valueOf("2b3038");
     /** 边框白 */
     public static final Color frameWhite = Color.valueOf("f2f2f2");
+    /** 左右两条竖边的黑色 */
+    public static final Color edgeBlack = Color.valueOf("000000");
 
     public static Drawable panelGlass;
     public static Drawable panelGlassDim;
@@ -119,14 +121,16 @@ public final class MrUI {
     /**
      * 生成八角切角面板贴图并包装为九宫格。
      * 形状：矩形四角各切一个 45° 斜角（八角形轮廓），
-     * 白色外框包住深色内芯，切角处完全透明。
+     * 白色外框包住深色内芯，切角处完全透明；
+     * 左右两条竖直边使用独立颜色（黑色）。
      *
      * @param W, H    贴图像素尺寸
      * @param cut     四角 45° 切角的直角边长（像素）
      * @param padX/padY 九宫格左右 / 上下 pad，须 ≥ cut 以保证切角不被拉伸
      */
     private static Drawable octPanel(Color fill, Color border, int W, int H, int cut, int padX, int padY){
-        int borderW = 3;
+        // 边框宽度：原始 3px 的 2.5 倍
+        float borderW = 7.5f;
         float hx = W / 2f - 0.5f;
         float hy = H / 2f - 0.5f;
         float k = cut;
@@ -136,27 +140,32 @@ public final class MrUI {
         Pixmap pm = new Pixmap(W, H);
         ByteBuffer buf = pm.pixels;
         int borderRgba = border.rgba8888();
+        int sideRgba = edgeBlack.rgba8888();
         int fillRgba = fill.rgba8888();
 
         for(int y = 0; y < H; y++){
             for(int x = 0; x < W; x++){
-                float px = Math.abs(x - W / 2f + 0.5f);
-                float py = Math.abs(y - H / 2f + 0.5f);
+                float ax = Math.abs(x - W / 2f + 0.5f);
+                float ay = Math.abs(y - H / 2f + 0.5f);
 
-                float dX = px - hx;
-                float dY = py - hy;
-                float dC = (px + py - cLim) * 0.70710678f;
+                float dX = ax - hx;
+                float dY = ay - hy;
+                float dC = (ax + ay - cLim) * 0.70710678f;
                 float d = Math.max(dX, Math.max(dY, dC));
+
+                if(d >= 1f) continue; // 切角外完全透明
+
+                // 左右竖直边区域：|y-中心| <= hy-k（斜切角起点以下），其余边（上下边+斜角）用白色
+                boolean sideEdge = ay <= hy - k + 0.5f;
+                Color bc = sideEdge ? edgeBlack : border;
 
                 int rgba8888;
                 if(d < -borderW){
                     rgba8888 = fillRgba;
                 }else if(d < 0f){
-                    rgba8888 = borderRgba;
-                }else if(d < 1f){
-                    rgba8888 = border.cpy().a(border.a * (1f - d)).rgba8888();
+                    rgba8888 = bc.rgba8888();
                 }else{
-                    rgba8888 = 0;
+                    rgba8888 = bc.cpy().a(bc.a * (1f - d)).rgba8888();
                 }
 
                 if(rgba8888 != 0){

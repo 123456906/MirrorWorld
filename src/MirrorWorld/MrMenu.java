@@ -385,8 +385,6 @@ public class MrMenu extends MenuRenderer {
             btnLayer.addListener(new InputListener(){
                 @Override
                 public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
-                    // 主界面点击特效：与游戏内 tapPulse 一致的菱形涟漪
-                    ripples.add(x, y, 0f);
                     pressedIdx = hitButton(x, y);
                     return pressedIdx >= 0;
                 }
@@ -424,6 +422,20 @@ public class MrMenu extends MenuRenderer {
 
             btnLayer.fill((x, y, w, h) -> drawButtons(w, h, Scl.scl(1f)));
             ui.menuGroup.addChild(btnLayer);
+
+            // 主界面点击特效：捕获监听挂在 menuGroup 上（捕获阶段先于一切子元素），
+            // 点任何位置都生效——按钮、行星拖拽区、空白处；返回 false 不拦截任何交互
+            ui.menuGroup.addCaptureListener(new InputListener(){
+                @Override
+                public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
+                    try{
+                        ripples.add(event.stageX, event.stageY, 0f);
+                    }catch(Throwable ignored){
+                    }
+                    return false;
+                }
+            });
+
             Log.info("[MirrorWorld] glass buttons installed");
         }catch(Throwable t){
             Log.err("[MirrorWorld] glass button install failed: " + t);
@@ -454,7 +466,8 @@ public class MrMenu extends MenuRenderer {
 
             /* ===== 三套布局，数值照搬原版 MenuFragment（scene = 物理像素，不再乘缩放） ===== */
             int cols;
-            float bw, bh, gap, mx, my;
+            float bw, bh, gap, mx;
+            float my = 0f; // 竖屏时由顶部锚定逻辑统一计算
 
             if(!mobile){
                 // 电脑：原版 desktop 数值（按钮 230x70），置于 logo 下方
@@ -471,29 +484,28 @@ public class MrMenu extends MenuRenderer {
                 mx = 30f * u;
                 my = h - 200f * u - bh;         // 上移：顶部锚点由 240 改为 200 逻辑像素
             }else{
-                // 手机竖屏：两列网格，按钮整体再上移更多（90→150）、右移（32→48）
-                // 左边距随屏幕宽度自适应，保证小屏上按钮不被裁剪
+                // 手机竖屏：两列网格，整体右移更多（32→48→64），宽度自适应不裁剪
                 float u = Scl.scl(1f);
                 cols = 2;
                 bh = 74f * u; gap = 8f * u;
-                mx = Math.min(48f * u, w * 0.18f);
+                mx = Math.min(64f * u, w * 0.22f);
                 bw = Math.min(160f * u, (w - 2f * mx - gap) / cols);
-                my = 150f * u;
             }
             if(my < 30f) my = 30f;
 
-            // 竖屏：行自下而上堆叠；放不下时按比例收缩间距与按钮高度，保证全部按钮可见
+            // 竖屏：顶部锚定，视觉顺序反转（重要按键排在最上面）；放不下时按比例收缩间距与按钮高度
             boolean stackUp = mobile && portrait;
             int rows = (actions.size + cols - 1) / cols;
+            float needed = (rows - 1) * (bh + gap) + bh;
             if(stackUp){
-                float needed = (rows - 1) * (bh + gap) + bh;
                 if(needed > h - 40f){
                     float k = (h - 40f) / needed;
                     gap = Math.max(4f, gap * k);
                     bh = Math.max(40f, bh * k);
                     needed = (rows - 1) * (bh + gap) + bh;
                 }
-                my = Math.max(30f, Math.min(my, h - 10f - needed));
+                // 整体上移大点：顶部余量 80 逻辑像素（原来是块底 150，块顶距屏幕顶部更远）
+                my = Math.max(30f, h - 80f * s - needed);
             }else if(mobile){
                 // 手机横屏：最底行不越出屏幕下缘（上移一点：30 → 70）
                 my = Math.max(my, 70f + (rows - 1) * (bh + gap));
@@ -509,8 +521,14 @@ public class MrMenu extends MenuRenderer {
                 try{
                     int row = i / cols, col = i % cols;
                     float bx = mx + col * (bw + gap);
-                    float by = stackUp ? my + row * (bh + gap) : my - row * (bh + gap);
-                    if(stackUp ? (by + bh > h) : (by < 30f)) continue; // 超出屏幕的行不画
+                    float by;
+                    if(stackUp){
+                        // 视觉顺序反转：第 0 行（继续游戏等）贴顶，往下依次排
+                        by = my + needed - bh - row * (bh + gap);
+                    }else{
+                        by = my - row * (bh + gap);
+                    }
+                    if(by < 30f) continue; // 超出屏幕的行不画
                     int ri = rects.size / 4;
                     rects.add(bx, by, bw, bh);
                     rectMap.add(i);
