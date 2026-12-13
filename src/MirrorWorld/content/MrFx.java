@@ -157,6 +157,22 @@ public class MrFx {
             Draw.reset();
         }).layer(Layer.effect),
 
+        /** 贯穿直线：三条平行白/金直线沿弹道方向瞬间延伸（快速贯穿类武器统一特效） */
+        railLines = new Effect(15f, e -> {
+            float len = 60f + 150f * e.fin();
+            float dx = Mathf.cosDeg(e.rotation), dy = Mathf.sinDeg(e.rotation);
+            float px = -dy, py = dx;
+            for(int i = 0; i < 3; i++){
+                float off = (i - 1) * 6.5f;
+                Draw.color(i == 1 ? Color.white : darkYellow, (i == 1 ? 0.95f : 0.55f) * e.fout());
+                Lines.stroke(i == 1 ? 2.4f : 1.4f);
+                Lines.line(e.x + px * off, e.y + py * off,
+                        e.x + px * off + dx * len, e.y + py * off + dy * len);
+            }
+            Drawf.light(e.x, e.y, 60f, darkYellow, 0.5f * e.fout());
+            Draw.reset();
+        }).layer(Layer.effect + 0.01f),
+
         /** 电磁弹射导轨：两条平行亮线 + 前端 V 形箭头，沿 rotation 方向 */
         catapult = new Effect(22f, e -> {
             float len = 90f * e.finpow();

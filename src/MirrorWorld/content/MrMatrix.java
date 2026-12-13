@@ -14,6 +14,7 @@ import arc.util.Log;
 import arc.util.Time;
 import mindustry.Vars;
 import mindustry.entities.Effect;
+import mindustry.entities.bullet.BasicBulletType;
 import mindustry.entities.bullet.BulletType;
 import mindustry.gen.Bullet;
 import mindustry.gen.Sounds;
@@ -75,21 +76,41 @@ public class MrMatrix {
         Draw.reset();
     }).layer(Layer.effect + 0.01f);
 
-    /** 镜头 RGB 偏移：红/绿/蓝三层大圆彼此横向错位，加色叠加 */
-    public static final Effect rgbLens = new Effect(46f, e -> {
-        float r = 210f * Mathf.clamp(e.fin() * 2.2f);
-        float a = 0.14f * Mathf.clamp(e.fin() * 3f) * Mathf.clamp((1f - e.fin()) * 3f);
-        float off = 16f * (1f - e.fin());
+    /**
+     * 摄像头色差·蓄力：红/青两层错位 12 边形罩住整个镜头（加色叠加，边缘错位出 RGB 分离感）。
+     * 只在炮台一定范围内由炮塔触发；绘制内容跟随镜头（每帧读取 camera）。
+     */
+    public static final Effect lensCharge = new Effect(18f, e -> {
+        float cw = Core.camera.width, ch = Core.camera.height;
+        float cx = Core.camera.position.x, cy = Core.camera.position.y;
+        float off = 4f + 7f * e.fout();
+        float a = 0.15f * e.fout();
         Draw.blend(arc.graphics.Blending.additive);
-        Draw.color(1f, 0.1f, 0.1f, a);
-        Fill.poly(e.x - off, e.y, 12, r, 0f);
-        Draw.color(0.1f, 1f, 0.3f, a);
-        Fill.poly(e.x, e.y + off * 0.4f, 12, r, 0f);
-        Draw.color(0.15f, 0.3f, 1f, a);
-        Fill.poly(e.x + off, e.y, 12, r, 0f);
+        Draw.color(1f, 0.15f, 0.15f, a);
+        Fill.poly(cx - off, cy, 12, Math.max(cw, ch) * 0.62f, 0f);
+        Draw.color(0.15f, 0.35f, 1f, a);
+        Fill.poly(cx + off, cy, 12, Math.max(cw, ch) * 0.62f, 0f);
         Draw.blend(arc.graphics.Blending.normal);
         Draw.reset();
-    }).layer(Layer.effect + 0.02f);
+    }).layer(Layer.end + 0.01f);
+
+    /** 摄像头色差·开火脉冲：全屏红/青错位闪光，开火瞬间爆发后快速消退 */
+    public static final Effect lensFlash = new Effect(12f, e -> {
+        float cw = Core.camera.width, ch = Core.camera.height;
+        float cx = Core.camera.position.x, cy = Core.camera.position.y;
+        float off = 12f * e.fout();
+        float a = 0.2f * e.fout();
+        float r = Math.max(cw, ch) * 0.64f;
+        Draw.blend(arc.graphics.Blending.additive);
+        Draw.color(1f, 0.12f, 0.12f, a);
+        Fill.poly(cx - off, cy + off * 0.3f, 12, r, 0f);
+        Draw.color(0.12f, 0.3f, 1f, a);
+        Fill.poly(cx + off, cy - off * 0.3f, 12, r, 0f);
+        Draw.color(0.1f, 1f, 0.4f, a * 0.4f);
+        Fill.poly(cx, cy, 12, r, 0f);
+        Draw.blend(arc.graphics.Blending.normal);
+        Draw.reset();
+    }).layer(Layer.end + 0.02f);
 
     /** 齐射：炮口绿色数字环闪 */
     public static final Effect digitVolley = new Effect(22f, e -> {
@@ -136,13 +157,13 @@ public class MrMatrix {
             for(int i = 2; i >= 1; i--){
                 Draw.color(neon, 0.3f / i);
                 Draw.rect(reg, b.x - b.vel.x * i * 3.2f, b.y - b.vel.y * i * 3.2f,
-                        10f - i * 2f, 13f - i * 2.5f, rot);
+                        14f - i * 3f, 19f - i * 4f, rot);
             }
             // 本体
             Draw.color(neon);
-            Draw.rect(reg, b.x, b.y, 10f, 13f, rot);
+            Draw.rect(reg, b.x, b.y, 14f, 19f, rot);
             Draw.color(Color.white, 0.35f);
-            Draw.rect(reg, b.x, b.y, 5f, 6.5f, rot);
+            Draw.rect(reg, b.x, b.y, 7f, 9.5f, rot);
             Draw.reset();
         }
     }
@@ -156,6 +177,8 @@ public class MrMatrix {
         public float chargeTime = 95f;
         public float barrelY = 10.5f;
         public float[] barrelOffsets = {-6.6f, -2.2f, 2.2f, 6.6f};
+        /** 摄像头色差特效的生效半径：玩家镜头在此范围内才能看到 RGB 偏移 */
+        public float lensRange = 440f;
 
         public MatrixTurret(String name){
             super(name);
@@ -170,7 +193,7 @@ public class MrMatrix {
             inaccuracy = 1.5f;
             shake = 3f;
             shootSound = Sounds.beamPlasma;
-            shootType = new DigitBullet();
+            shootType = buildChain();
             consumePower(150f / 60f);
             requirements(Category.turret, BuildVisibility.shown,
                     with(MrItems.prismLens, 260, MrItems.echoChip, 180, MrItems.facetPlate, 120));
@@ -178,26 +201,93 @@ public class MrMatrix {
             limitRange(6f);
         }
 
+        /**
+         * 照分享数据（tape.json）抄的子弹链：
+         * 主数字弹(damage100/speed7) -> 1 发银弹(5,50) -> 1 发银弹(3,40) -> 5 发微弹(1,30)，
+         * 全链微量追踪 + 白/银配色 + 逐级分裂。
+         */
+        static DigitBullet buildChain(){
+            BasicBulletType f3 = new BasicBulletType(1f, 30f){{
+                lifetime = 30f;
+                width = 5f;
+                height = 10f;
+                hitSize = 4f;
+                homingPower = 0.5f;
+                frontColor = Color.valueOf("ffffff");
+                backColor = Color.valueOf("c0c0c0");
+                trailColor = Color.valueOf("d0d0d0");
+                trailWidth = 1f;
+                trailLength = 5;
+                lightOpacity = 0.7f;
+                hitEffect = digitBurst;
+                despawnEffect = digitBurst;
+            }};
+            BasicBulletType f2 = new BasicBulletType(3f, 40f){{
+                lifetime = 40f;
+                width = 10f;
+                height = 30f;
+                hitSize = 6f;
+                homingPower = 0.5f;
+                frontColor = Color.valueOf("ffffff");
+                backColor = Color.valueOf("c0c0c0");
+                trailColor = Color.valueOf("d0d0d0");
+                trailWidth = 1.3f;
+                trailLength = 8;
+                lightOpacity = 0.7f;
+                fragBullets = 5;
+                fragBullet = f3;
+                hitEffect = digitBurst;
+                despawnEffect = digitBurst;
+            }};
+            BasicBulletType f1 = new BasicBulletType(5f, 50f){{
+                lifetime = 50f;
+                width = 18f;
+                height = 40f;
+                hitSize = 8f;
+                homingPower = 0.5f;
+                frontColor = Color.valueOf("ffffff");
+                backColor = Color.valueOf("c0c0c0");
+                trailColor = Color.valueOf("d0d0d0");
+                trailWidth = 1.6f;
+                trailLength = 12;
+                lightOpacity = 0.7f;
+                fragBullets = 1;
+                fragBullet = f2;
+                hitEffect = digitBurst;
+                despawnEffect = digitBurst;
+            }};
+            DigitBullet main = new DigitBullet();
+            main.damage = 100f;
+            main.speed = 7f;
+            main.lifetime = 120f;
+            main.fragBullets = 1;
+            main.fragBullet = f1;
+            return main;
+        }
+
         public class Build extends PowerTurretBuild {
             float chargeFxT;
+            /** 炮身部件后坐动画计时（照 json RegionPart 的 moveX/moveY） */
+            float recoilT;
 
             @Override
             protected void updateShooting(){
                 MatrixTurret mt = (MatrixTurret)block;
+                recoilT = Math.max(0f, recoilT - Time.delta / 20f);
                 boolean ready = target != null && validateTarget()
                         && efficiency > 0.01f && reloadCounter >= reload;
 
                 if(ready){
-                    if(charge <= 0.001f){
-                        // 蓄力开始：镜头 RGB 偏移特效
-                        MrMatrix.rgbLens.at(x, y, rotation);
-                    }
                     charge = Math.min(1f, charge + Time.delta / mt.chargeTime);
 
                     chargeFxT += Time.delta;
                     if(chargeFxT >= 10f){
                         chargeFxT = 0f;
                         MrMatrix.digitRise.at(x, y, rotation);
+                        // 摄像头 RGB 色差：仅当镜头（玩家）在炮台一定范围内时触发
+                        if(Core.camera.position.within(x, y, mt.lensRange)){
+                            MrMatrix.lensCharge.at(x, y, rotation);
+                        }
                     }
 
                     if(charge >= 1f){
@@ -212,6 +302,7 @@ public class MrMatrix {
 
             void fireVolley(){
                 MatrixTurret mt = (MatrixTurret)block;
+                recoilT = 1f;
                 for(int i = 0; i < mt.barrelOffsets.length; i++){
                     float ox = mt.barrelOffsets[i];
                     float wx = x + Angles.trnsx(rotation - 90f, ox, mt.barrelY);
@@ -219,6 +310,11 @@ public class MrMatrix {
                     bullet(mt.shootType, wx, wy, rotation + Mathf.range(mt.inaccuracy), null);
                 }
                 MrMatrix.digitVolley.at(x, y, rotation);
+                // 开火瞬间：镜头 RGB 色差脉冲 + 震动（同样只在范围内）
+                if(Core.camera.position.within(x, y, mt.lensRange)){
+                    MrMatrix.lensFlash.at(x, y, rotation);
+                    Effect.shake(3f, 8f, x, y);
+                }
                 if(mt.shootSound != null) mt.shootSound.at(x, y, Mathf.random(0.9f, 1.1f));
             }
 
@@ -227,6 +323,18 @@ public class MrMatrix {
                 MatrixTurret mt = (MatrixTurret)block;
                 if(MrMatrix.baseRegion != null) Draw.rect(MrMatrix.baseRegion, x, y);
                 if(MrMatrix.topRegion != null) Draw.rect(MrMatrix.topRegion, x, y, rotation - 90f);
+
+                // 两侧炮身部件（照 json RegionPart -1/-2：射击时外推 + 后坐）
+                for(int s = -1; s <= 1; s += 2){
+                    float off = s * (7.5f + 4f * recoilT);
+                    float px = x + Angles.trnsx(rotation - 90f, off, mt.barrelY - 3f * recoilT);
+                    float py = y + Angles.trnsy(rotation - 90f, off, mt.barrelY - 3f * recoilT);
+                    Draw.color(0.09f, 0.13f, 0.19f, 0.92f);
+                    Fill.poly(px, py, 12, 8.5f, rotation);
+                    Draw.color(neon, (0.25f + 0.45f * recoilT));
+                    Lines.stroke(1.2f);
+                    Lines.poly(px, py, 12, 8.5f, rotation);
+                }
 
                 // 蓄力光环：绿色六边形随蓄力收缩发光
                 if(charge > 0.01f){

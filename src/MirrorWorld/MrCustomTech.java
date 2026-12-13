@@ -224,6 +224,9 @@ public class MrCustomTech {
             configurable = true;
             hasPower = true;
             outputsPower = true;
+            // Block 默认 consumesPower=true 且我们从未注册 ConsumePower 消费者，
+            // 电力图会在此类建筑落成时对 null consPower 解引用（PowerGraph.add -> NPE 崩溃）
+            consumesPower = false;
             requirements(Category.effect, BuildVisibility.shown,
                     with(MrItems.mirrorShard, 180,
                             MrItems.echoChip, 90,

@@ -446,19 +446,21 @@ public class MrMenu extends MenuRenderer {
                 my = h - 240f - bh;
                 bw = Math.min(bw, (w - 2f * mx - (cols - 1) * gap) / cols);
             }else if(!portrait){
-                // 手机横屏：照原版 mobile landscape（size 120），logo 下方居中
+                // 手机横屏：原版 mobile size 120 是逻辑单位，乘 Scl 换算成物理像素，否则高 DPI 屏上按钮过小
+                float u = Scl.scl(1f);
                 cols = 4;
-                bw = Math.min(118f, (w - 24f - 3f * 6f) / cols);
-                bh = 56f; gap = 6f;
+                bw = Math.min(118f * u, (w - 24f - (cols - 1) * 10f * u) / cols);
+                bh = 52f * u; gap = 10f * u;
                 mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
                 my = h - 240f - bh;
             }else{
-                // 手机竖屏：照原版 mobile portrait（size 120 两列），底部居中
+                // 手机竖屏：两列居中，按钮加大并抬离底部手势条
+                float u = Scl.scl(1f);
                 cols = 2;
-                bw = Math.min(118f, (w - 30f - 10f) / cols);
-                bh = 56f; gap = 10f;
+                bw = Math.min(118f * u, (w - 30f - 10f * u) / cols);
+                bh = 52f * u; gap = 10f * u;
                 mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
-                my = 40f;
+                my = 30f * u;
             }
             if(my < 30f) my = 30f;
 
