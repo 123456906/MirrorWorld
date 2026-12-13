@@ -25,11 +25,11 @@ public class RingMesh extends PlanetMesh{
     public static final float tilt = 20f;
     /** 环带圆周分段数 */
     public static final int segments = 180;
-    /** 环层定义：{rIn, rOut, 亮度峰值, 亮度边缘}——整体加大，且与行星拉开明显距离 */
+    /** 环层定义：{rIn, rOut, 亮度峰值, 亮度边缘}——内外缘与主菜单 2D 环带完全一致 */
     protected static final float[][] layers = {
-            {1.45f, 1.64f, 0.42f, 0.22f},   // 内尘环：暗
-            {1.64f, 2.22f, 1.00f, 0.30f,},  // 主环：亮
-            {2.30f, 2.58f, 0.30f, 0.10f}    // 外环：极淡
+            {1.28f, 1.46f, 0.42f, 0.22f},   // 内尘环：暗
+            {1.46f, 1.92f, 1.00f, 0.30f},   // 主环：亮
+            {2.00f, 2.24f, 0.30f, 0.10f}    // 外环：极淡
     };
 
     /** 每顶点基准数据：顶点缓冲 / 位置 / 基准颜色 / 基准自发光（背阳阴影与淡出逐帧重算用） */

@@ -1,18 +1,22 @@
 package MirrorWorld.content;
 
 import arc.graphics.Color;
+import arc.math.Angles;
 import arc.math.Mathf;
 import arc.math.Rand;
+import arc.math.geom.Vec2;
 import arc.math.geom.Vec3;
-import arc.struct.IntSeq;
+import arc.struct.FloatSeq;
 import arc.struct.IntSet;
 import arc.struct.ObjectSet;
 import arc.struct.Seq;
 import arc.util.Log;
 import arc.util.Nullable;
 import arc.util.Time;
+import arc.util.Tmp;
 import arc.util.noise.Ridged;
 import arc.util.noise.Simplex;
+import mindustry.ai.Astar;
 import mindustry.content.Blocks;
 import mindustry.game.Waves;
 import mindustry.game.Schematic;
@@ -49,21 +53,7 @@ public class AntichthonGenerator extends PlanetGenerator {
     public static final float ringGapRatio = 0.12f;
     public static final float subGapRatio = 0.08f;
 
-    /* ================= 新增：外观调参区（想改观感只动这里） ================= */
-
-    /** 墙壁生成 A：黑暗度阈值（针对 darkness() 噪声输出 0~1.4 的标度）。调高墙更少更成块 */
-    public static final float darkWallThreshold = 0.58f;
-
-    /** 墙壁生成 B：峰脊菌脉。threshold 越大墙脉越细越少（0.88~0.93 比较好看） */
-    public static final float veinScale = 52f;
-    public static final float veinThreshold = 0.905f;
-
-    /** 墙壁生成 C：团块菌室。阈值 0.78~0.84 */
-    public static final float blobScale = 34f;
-    public static final float blobThreshold = 0.8f;
-
-    /** 出生点留白半径，避免落地就被墙围死 */
-    public static final int spawnClearRadius = 22;
+    /* ================= 外观调参区（想改观感只动这里） ================= */
 
     /** 绯红白杆菌生物群系：覆盖率与边缘过渡 */
     public static final float crimsonScale = 1.9f;
@@ -140,16 +130,15 @@ public class AntichthonGenerator extends PlanetGenerator {
             if (f == null) f = Blocks.stone.asFloor();
 
             tile.floor = f;
-            tile.block = Blocks.air;
 
-            /* ===== 墙壁生成：照搬原版 SerpuloPlanetGenerator =====
-               tile.block = tile.floor.wall 全铺；
-               Ridged 噪声 > 0.31 挖空成 air（原版同款参数 2 octaves / 22 scale）。 */
-            if (f.liquidDrop == null && f.wall != null && f.wall != Blocks.air) {
-                tile.block = f.wall;
-                if (Ridged.noise3d(SEED + 1, pos.x, pos.y, pos.z, 2, 22) > 0.31f) {
-                    tile.block = Blocks.air;
-                }
+            /* ===== 墙壁生成：逐行照抄原版 SerpuloPlanetGenerator.genTile =====
+               1. tile.block = tile.floor.asFloor().wall —— 全铺地板墙；
+               2. Ridged.noise3d(seed + 1, ..., 2, 22) > 0.31 挖空成开阔地。
+               液体地板 wall 为 air，自然无墙；seed 为原版逐区块随机种子。 */
+            tile.block = f.wall;
+
+            if (Ridged.noise3d(seed + 1, pos.x, pos.y, pos.z, 2, 22) > 0.31f) {
+                tile.block = Blocks.air;
             }
         }catch(Throwable e){
             tile.floor = Blocks.stone.asFloor();
@@ -319,48 +308,162 @@ public class AntichthonGenerator extends PlanetGenerator {
         return 3200f;
     }
 
+    /* ============================================================
+     *  原版 Serpulo 结构：房间（Room）系统
+     *  墙壁除 genTile 的 Ridged 挖空外，还由以下步骤塑形（逐行照抄）：
+     *    cells(4) + distort → 随机房间 erase（挖出开阔地）→ 房间互通
+     *    （pathfind 刷出走廊）→ cells(1) + distort → trimDark → median
+     *    → inverseFloodFill（消除独立空腔）。
+     * ============================================================ */
+
+    /** generate() 阶段确定的出生点（原版在角落环上搜索开阔位置） */
+    protected int genSpawnX = -1, genSpawnY = -1;
+    /** 敌方房间（原版在出生点对面生成） */
+    protected final Seq<int[]> enemyRooms = new Seq<>();
+
+    /** 原版 SerpuloPlanetGenerator 的房间：位置 + 半径 + 连接记录 */
+    private class Room{
+        final int x, y, radius;
+        final ObjectSet<Room> connected = new ObjectSet<>();
+
+        Room(int x, int y, int radius){
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+            connected.add(this);
+        }
+
+        void join(int x1, int y1, int x2, int y2){
+            float nscl = rand.random(100f, 140f) * 6f;
+            int stroke = rand.random(3, 9);
+            brush(pathfind(x1, y1, x2, y2, tile -> (tile.solid() ? 50f : 0f) + noise(tile.x, tile.y, 2, 0.4f, 1f / nscl) * 500, Astar.manhattan), stroke);
+        }
+
+        void connect(Room to){
+            if(!connected.add(to) || to == this) return;
+
+            Vec2 midpoint = Tmp.v1.set(to.x, to.y).add(x, y).scl(0.5f);
+            rand.nextFloat();
+
+            //add randomized offset to avoid straight lines
+            midpoint.add(Tmp.v2.setToRandomDirection(rand).scl(Tmp.v1.dst(x, y)));
+            midpoint.sub(width/2f, height/2f).limit(width / 2f / Mathf.sqrt3).add(width/2f, height/2f);
+
+            int mx = (int)midpoint.x, my = (int)midpoint.y;
+
+            join(x, y, mx, my);
+            join(mx, my, to.x, to.y);
+        }
+    }
+
+    @Override
+    protected void generate(){
+        try{
+            // ===== 原版第一步：细胞自动机平滑墙体 + 噪声扭曲 =====
+            cells(4);
+            distort(10f, 12f);
+
+            float constraint = 1.3f;
+            float radius = width / 2f / Mathf.sqrt3;
+            int rooms = rand.random(2, 5);
+            Seq<Room> roomseq = new Seq<>();
+
+            for(int i = 0; i < rooms; i++){
+                Tmp.v1.trns(rand.random(360f), rand.random(radius / constraint));
+                float rx = (width/2f + Tmp.v1.x);
+                float ry = (height/2f + Tmp.v1.y);
+                float maxrad = radius - Tmp.v1.len();
+                float rrad = Math.min(rand.random(9f, maxrad / 2f), 30f);
+                roomseq.add(new Room((int)rx, (int)ry, (int)rrad));
+            }
+
+            // 出生点：原版在角落环上按角度搜索（检查水量），本星球改为检查墙面密度
+            Room spawn = null;
+            int enemySpawns = rand.random(1, Math.max((int)(sector.threat * 4), 1));
+            int offset = rand.nextInt(360);
+            float length = width/2.55f - rand.random(13, 23);
+            int angleStep = 5;
+            int waterCheckRad = 5;
+            enemyRooms.clear();
+            for(int i = 0; i < 360; i+= angleStep){
+                int angle = offset + i;
+                int cx = (int)(width/2 + Angles.trnsx(angle, length));
+                int cy = (int)(height/2 + Angles.trnsy(angle, length));
+
+                int solidTiles = 0;
+
+                //check for solid presence（原版检查水，这里检查墙与液体）
+                for(int rx = -waterCheckRad; rx <= waterCheckRad; rx++){
+                    for(int ry = -waterCheckRad; ry <= waterCheckRad; ry++){
+                        Tile tile = tiles.get(cx + rx, cy + ry);
+                        if(tile == null || tile.block() != Blocks.air || tile.floor().liquidDrop != null){
+                            solidTiles ++;
+                        }
+                    }
+                }
+
+                if(solidTiles <= 4 || (i + angleStep >= 360)){
+                    roomseq.add(spawn = new Room(cx, cy, rand.random(8, 15)));
+
+                    for(int j = 0; j < enemySpawns; j++){
+                        float enemyOffset = rand.range(60f);
+                        Tmp.v1.set(cx - width/2, cy - height/2).rotate(180f + enemyOffset).add(width/2, height/2);
+                        Room espawn = new Room((int)Tmp.v1.x, (int)Tmp.v1.y, rand.random(8, 16));
+                        roomseq.add(espawn);
+                        enemyRooms.add(new int[]{espawn.x, espawn.y});
+                    }
+
+                    break;
+                }
+            }
+
+            if(spawn == null){
+                roomseq.add(spawn = new Room(width / 2, height / 2, 12));
+            }
+
+            //clear radius around each room
+            for(Room room : roomseq){
+                erase(room.x, room.y, room.radius);
+            }
+
+            //randomly connect rooms together
+            int connections = rand.random(Math.max(rooms - 1, 1), rooms + 3);
+            for(int i = 0; i < connections; i++){
+                roomseq.random(rand).connect(roomseq.random(rand));
+            }
+
+            for(Room room : roomseq){
+                spawn.connect(room);
+            }
+
+            // ===== 原版第二步：再平滑 + 扭曲 =====
+            cells(1);
+            distort(10f, 6f);
+
+            genSpawnX = spawn.x;
+            genSpawnY = spawn.y;
+        }catch(Throwable e){
+            Log.err("AntichthonGenerator.generate (rooms) failed", e);
+            genSpawnX = -1;
+        }
+    }
+
     @Override
     public void postGenerate(Tiles tiles) {
         try{
         int w = tiles.width;
         int h = tiles.height;
-        int cx = w / 2;
-        int cy = h / 2;
 
-        int spawnX = cx;
-        int spawnY = cy;
-        boolean safeFound = false;
-
-        for (int attempt = 0; attempt < 1000; attempt++) {
-            int testX = 30 + rand.nextInt(w - 60);
-            int testY = 30 + rand.nextInt(h - 60);
-
-            boolean isSafe = true;
-            for (int dx = -8; dx <= 8; dx++) {
-                for (int dy = -8; dy <= 8; dy++) {
-                    int tx = testX + dx;
-                    int ty = testY + dy;
-                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
-                    Tile t = tiles.getn(tx, ty);
-                    if (t.block() != Blocks.air || (t.floor() instanceof Floor && ((Floor) t.floor()).liquidDrop != null)) {
-                        isSafe = false;
-                        break;
-                    }
-                }
-                if (!isSafe) break;
-            }
-
-            if (isSafe) {
-                spawnX = testX;
-                spawnY = testY;
-                safeFound = true;
-                break;
-            }
+        /* ===== 出生点：generate() 阶段已按原版结构挖好房间，直接使用 ===== */
+        int spawnX = genSpawnX;
+        int spawnY = genSpawnY;
+        if (spawnX < 2 || spawnY < 2 || spawnX >= w - 2 || spawnY >= h - 2) {
+            spawnX = w / 2;
+            spawnY = h / 2;
+            Log.info("Room spawn invalid, falling back to map center.");
         }
 
-        if (!safeFound) Log.info("Could not find a safe spawn location, using map center.");
-
-        /* 出生点净空：清除 loadout 区域及缓冲带内的墙/装饰，保证核心不嵌在墙里 */
+        /* 核心周围开阔：清除核心缓冲带内的墙/装饰，保证落地不嵌墙 */
         try {
             for (int dx = -16; dx <= 16; dx++) {
                 for (int dy = -16; dy <= 16; dy++) {
@@ -373,59 +476,40 @@ public class AntichthonGenerator extends PlanetGenerator {
             }
         } catch (Exception ignored) {}
 
-        Schematics.placeLaunchLoadout(spawnX, spawnY);
-
-        Block[] ores = new Block[]{Blocks.oreCopper, Blocks.oreLead};
-        if (Simplex.noise3d(SEED, 2, 0.5f, 1f, 0f, 0f, 0f) * 0.5f > 0.25f * 1.3f) {
-            ores = append(ores, Blocks.oreCoal);
+        /* ===== 矿物：原版 pass 结构；必要矿全部无条件参与生成 ===== */
+        Seq<Block> ores = Seq.with(
+                Blocks.oreCopper, Blocks.oreLead, Blocks.oreCoal, Blocks.oreTitanium, Blocks.oreThorium,
+                AntichthonBlocks.oreMirrorShard, AntichthonBlocks.oreRust, AntichthonBlocks.orePrismCrystal,
+                AntichthonBlocks.oreLumenCrystal, AntichthonBlocks.oreVoid, AntichthonBlocks.oreAbyss
+        );
+        float poles = Math.abs(sector.tile.v.y);
+        FloatSeq frequencies = new FloatSeq();
+        for(int i = 0; i < ores.size; i++){
+            frequencies.add(rand.random(-0.1f, 0.01f) - i * 0.01f + poles * 0.04f);
         }
-        if (Simplex.noise3d(SEED, 2, 0.5f, 1f, 1f, 0f, 0f) * 0.5f > 0.5f * 1.3f) {
-            ores = append(ores, Blocks.oreTitanium);
-        }
-        if (Simplex.noise3d(SEED, 2, 0.5f, 1f, 2f, 0f, 0f) * 0.5f > 0.7f * 1.3f) {
-            ores = append(ores, Blocks.oreThorium);
-        }
 
-        // ===== 镜潮矿物：接入生成器后才能在自然地图上刷出 =====
-        ores = append(ores, AntichthonBlocks.oreMirrorShard);
-        ores = append(ores, AntichthonBlocks.oreRust);
-        ores = append(ores, AntichthonBlocks.orePrismCrystal);
-        ores = append(ores, AntichthonBlocks.oreLumenCrystal);
-        ores = append(ores, AntichthonBlocks.oreVoid);
-        ores = append(ores, AntichthonBlocks.oreAbyss);
+        pass((x, y) -> {
+            if(!floor.asFloor().hasSurface()) return;
 
-        for (int j = 0; j < h; j++) {
-            for (int i = 0; i < w; i++) {
-                Tile tile = tiles.getn(i, j);
-                if (!tile.floor().hasSurface()) continue;
-                if (tile.block() != Blocks.air) continue;
-
-                // 提速预筛：一次廉价噪声先跳过大部分无矿区，矿层 noise 调用大幅减少
-                if (noise(i, j, 1, 0.9f, 55f, 1f) < 0.30f) continue;
-
-                int offsetX = i - 4;
-                int offsetY = j + 23;
-                for (int oi = ores.length - 1; oi >= 0; oi--) {
-                    Block entry = ores[oi];
-                    float freq = -0.1f - oi * 0.01f;
-                    if (Math.abs(0.5f - noise(offsetX, offsetY + oi * 999, 2, 0.7f, 40 + oi * 2f, 1f)) > 0.32f + oi * 0.01f &&
-                            Math.abs(0.5f - noise(offsetX, offsetY - oi * 999, 1, 1f, 30 + oi * 4f, 1f)) > 0.48f + freq) {
-                        tile.setOverlay(entry);
-                        break;
-                    }
+            int offsetX = x - 4, offsetY = y + 23;
+            for(int i = ores.size - 1; i >= 0; i--){
+                Block entry = ores.get(i);
+                float freq = frequencies.get(i);
+                if(Math.abs(0.5f - noise(offsetX, offsetY + i*999, 2, 0.7, (40 + i * 2))) > 0.22f + i*0.01 &&
+                        Math.abs(0.5f - noise(offsetX, offsetY - i*999, 1, 1, (30 + i * 4))) > 0.37f + freq){
+                    ore = entry;
+                    break;
                 }
             }
-        }
+        });
 
-        /* ===== 墙壁生成：已照搬原版（genTile 阶段 floor.wall + Ridged 挖空），此处不再重复 ===== */
+        /* ===== 原版收尾结构：边缘墙 trimDark → 平滑 median → 消除空腔 → 科技废墟 ===== */
+        trimDark();
+        median(2);
+        inverseFloodFill(tiles.getn(spawnX, spawnY));
+        tech();
 
-        /* ===== 任务 10：边界封闭 + 空腔填充 ===== */
-        try {
-            encloseBoundary(tiles);
-            fillIsolatedCavities(tiles, spawnX, spawnY);
-        } catch (Exception ignored) {}
-
-        /* ===== 装饰散布：蘑菇簇 / 石头 / 巨型蘑菇（新增） ===== */
+        /* ===== 装饰散布：蘑菇簇 / 石头 / 巨型蘑菇 ===== */
         try {
             for (int x = 0; x < w; x++) {
                 for (int y = 0; y < h; y++) {
@@ -452,16 +536,41 @@ public class AntichthonGenerator extends PlanetGenerator {
             }
         } catch (Exception ignored) {}
 
-        /* ===== 任务 10：敌方出生点 + 波次强度 ===== */
+        /* ===== 保证必要资源：每个区块每种矿都有裸露的存量 ===== */
         try {
+            ensureOres(tiles, ores, spawnX, spawnY);
+        } catch (Exception ignored) {}
+
+        /* ===== 移除非法矿覆盖（原版同款检查） ===== */
+        for(Tile tile : tiles){
+            if(tile.overlay().needsSurface && !tile.floor().hasSurface()){
+                tile.setOverlay(Blocks.air);
+            }
+        }
+
+        Schematics.placeLaunchLoadout(spawnX, spawnY);
+
+        /* ===== 敌方出生点：原版结构（敌方房间中心放 spawn 覆盖）+ 波次 ===== */
+        try {
+            Seq<Tile> enemySpawns = new Seq<>();
+            for(int[] r : enemyRooms){
+                Tile t = findOpenNear(tiles, r[0], r[1], 8);
+                if(t != null){
+                    t.setOverlay(Blocks.spawn);
+                    enemySpawns.add(t);
+                }
+            }
+
             int buildable = countBuildable(tiles);
             float richness = oreRichness(tiles, buildable);
-            Seq<Tile> enemySpawns = placeEnemySpawns(tiles, spawnX, spawnY, buildable);
+            if(enemySpawns.isEmpty()){
+                enemySpawns = placeEnemySpawns(tiles, spawnX, spawnY, buildable);
+            }
             setupWaves(buildable, richness, w, h);
 
             // 原版 BaseGenerator：在敌人出生点周围建造真正的哨站
             //（敌军核心、护墙、炮塔），让波次从有实际存在的据点涌出。
-            if(enemySpawns != null && enemySpawns.size > 0
+            if(enemySpawns.size > 0
                     && state.rules.sector != null && !state.isEditor()){
                 basegen.generate(tiles, enemySpawns, tiles.getn(spawnX, spawnY),
                         state.rules.waveTeam, state.rules.sector, state.rules.sector.threat);
@@ -469,7 +578,7 @@ public class AntichthonGenerator extends PlanetGenerator {
             }
 
             // 白队遗迹（硅基前体文明）：远离玩家出生点与敌军哨站的静默据点，剧情触发点
-            placePrecursorRuins(tiles, spawnX, spawnY, enemySpawns == null ? new Seq<>() : enemySpawns);
+            placePrecursorRuins(tiles, spawnX, spawnY, enemySpawns);
         } catch (Exception ignored) {}
 
         try {
@@ -481,101 +590,66 @@ public class AntichthonGenerator extends PlanetGenerator {
         }
     }
 
-    /* ================= 任务 10 辅助方法 ================= */
-
-    private boolean isPassable(Tile t){
-        return t != null && t.block() == Blocks.air && t.floor() != null;
-    }
-
-    /** 用墙体封住地图最外圈，保证扇区边界完整闭合。 */
-    private void encloseBoundary(Tiles tiles){
-        int w = tiles.width, h = tiles.height;
-        for(int x = 0; x < w; x++){
-            sealBoundary(tiles.getn(x, 0));
-            sealBoundary(tiles.getn(x, h - 1));
-        }
-        for(int y = 0; y < h; y++){
-            sealBoundary(tiles.getn(0, y));
-            sealBoundary(tiles.getn(w - 1, y));
-        }
-    }
-
-    private void sealBoundary(Tile t){
-        if(t == null || t.floor() == null || t.floor().isLiquid) return;
-        if(t.block() == Blocks.air){
-            Block wall = t.floor().wall;
-            t.setBlock(wall != null && wall != Blocks.air ? wall : Blocks.stoneWall);
-        }
-    }
+    /* ================= 资源保障与寻位辅助 ================= */
 
     /**
-     * 从出生点泛洪，标记与主腔体连通的可通行区域；
-     * 其余未连通的空地（非液体）用墙填死，避免核心被独立空腔“困住”。
+     * 必要资源保障：逐一清点每种矿的裸露存量（overlay 且无墙遮盖），
+     * 少于 minTiles 的矿在开阔地补放裸露矿簇，确保每个区块都齐备。
      */
-    private void fillIsolatedCavities(Tiles tiles, int spawnX, int spawnY){
+    private void ensureOres(Tiles tiles, Seq<Block> ores, int spawnX, int spawnY){
         int w = tiles.width, h = tiles.height;
-        IntSet visited = new IntSet();
-        IntSeq queue = new IntSeq();
+        for(Block need : ores){
+            if(need == null) continue;
 
-        /* 起点修正：spawn 中心已被 loadout 核心（建筑）占据，
-           从半径 4 内的任意可通行格（air 或建筑、非液体）开始泛洪 */
-        int startIdx = -1;
-        outer:
-        for (int r = 0; r <= 4 && startIdx < 0; r++) {
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dy = -r; dy <= r; dy++) {
-                    int tx = spawnX + dx, ty = spawnY + dy;
-                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
-                    Tile t = tiles.getn(tx, ty);
-                    if (t != null && floodPassable(t)) {
-                        startIdx = ty * w + tx;
-                        break outer;
+            int count = 0;
+            for(Tile t : tiles){
+                if(t.overlay() == need && t.block() == Blocks.air) count++;
+            }
+            if(count >= 10) continue;
+
+            int want = Math.min(16, 14 - count);
+            int placed = 0, attempts = 0;
+            while(placed < want && attempts < 1200){
+                attempts++;
+                int x = 6 + rand.nextInt(Math.max(1, w - 12));
+                int y = 6 + rand.nextInt(Math.max(1, h - 12));
+                Tile t = tiles.getn(x, y);
+                if(t == null || t.build != null || t.block() != Blocks.air) continue;
+                if(t.overlay() != Blocks.air) continue;
+                if(!t.floor().hasSurface() || t.floor().isLiquid) continue;
+                if(Mathf.within(x, y, spawnX, spawnY, 12f)) continue;
+                t.setOverlay(need);
+                placed++;
+            }
+        }
+    }
+
+    /** 在 (cx, cy) 附近找一片开阔地（无墙、非液体的表面格），找不到返回 null。 */
+    private Tile findOpenNear(Tiles tiles, int cx, int cy, int rad){
+        int w = tiles.width, h = tiles.height;
+        cx = Mathf.clamp(cx, 0, w - 1);
+        cy = Mathf.clamp(cy, 0, h - 1);
+        for(int r = 0; r <= rad; r++){
+            for(int dx = -r; dx <= r; dx++){
+                for(int dy = -r; dy <= r; dy++){
+                    if(Math.max(Math.abs(dx), Math.abs(dy)) != r) continue;
+                    int x = cx + dx, y = cy + dy;
+                    if(x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+                    Tile t = tiles.getn(x, y);
+                    if(t != null && t.block() == Blocks.air && t.build == null
+                            && t.floor() != null && t.floor().hasSurface() && !t.floor().isLiquid){
+                        return t;
                     }
                 }
             }
         }
-        if (startIdx < 0) return;
-
-        visited.add(startIdx);
-        queue.add(startIdx);
-
-        int head = 0;
-        int[] dxs = {1, -1, 0, 0};
-        int[] dys = {0, 0, 1, -1};
-
-        while(head < queue.size){
-            int idx = queue.get(head++);
-            int x = idx % w;
-            int y = idx / w;
-            for(int i = 0; i < 4; i++){
-                int nx = x + dxs[i];
-                int ny = y + dys[i];
-                if(nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                int nidx = ny * w + nx;
-                if(visited.contains(nidx)) continue;
-                if(!floodPassable(tiles.getn(nx, ny))) continue;
-                visited.add(nidx);
-                queue.add(nidx);
-            }
-        }
-
-        for(int y = 0; y < h; y++){
-            for(int x = 0; x < w; x++){
-                if(visited.contains(y * w + x)) continue;
-                Tile t = tiles.getn(x, y);
-                if(t == null || t.block() != Blocks.air || t.floor() == null) continue;
-                // 独立小湖不填死，保留景观与液体资源
-                if(t.floor().isLiquid) continue;
-                Block wall = t.floor().wall;
-                t.setBlock(wall != null && wall != Blocks.air ? wall : Blocks.stoneWall);
-            }
-        }
+        return null;
     }
 
-    /** 泛洪可通行判定：空地或建筑格（蓝图/核心不算屏障），液体不算。 */
-    private boolean floodPassable(Tile t){
-        if (t == null || t.floor() == null || t.floor().isLiquid) return false;
-        return t.block() == Blocks.air || t.build != null;
+    /* ================= 辅助方法 ================= */
+
+    private boolean isPassable(Tile t){
+        return t != null && t.block() == Blocks.air && t.floor() != null;
     }
 
     private int countBuildable(Tiles tiles){
@@ -774,23 +848,19 @@ public class AntichthonGenerator extends PlanetGenerator {
                 false);
     }
 
-    private Block[] append(Block[] arr, Block b) {
-        Block[] res = new Block[arr.length + 1];
-        System.arraycopy(arr, 0, res, 0, arr.length);
-        res[arr.length] = b;
-        return res;
-    }
-
-    private float noise(float x, float y, int octaves, float falloff, float scl, float mag) {
+    /** 噪声：照抄原版 SerpuloPlanetGenerator（sector.rect 投影到星球表面 + 逐区块 seed）。 */
+    @Override
+    protected float noise(float x, float y, double octaves, double falloff, double scl, double mag) {
         try {
             Vec3 v = sector.rect.project(x, y).scl(5f);
-            return Simplex.noise3d(SEED, octaves, falloff, 1f / scl, v.x, v.y, v.z) * mag;
+            return Simplex.noise3d(seed, octaves, falloff, 1f / scl, v.x, v.y, v.z) * (float) mag;
         } catch (Exception e) {
             return 0f;
         }
     }
 
-    /** 黑暗度生成：模仿原版生成器，用多层噪声叠加出暗区；值越大越暗，越容易在暗区边缘起墙 */
+    /** 黑暗度生成：多层噪声叠加的暗区（保留给想加回暗墙机制时使用）。 */
+    @SuppressWarnings("unused")
     private float darkness(float x, float y) {
         float base = Math.abs(noise(x, y, 4, 0.55f, 16f, 1f));
         float detail = Math.abs(noise(x, y, 2, 0.6f, 34f, 1f));

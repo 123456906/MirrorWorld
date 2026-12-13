@@ -5,6 +5,7 @@ import MirrorWorld.content.AntichthonGenerator;
 import MirrorWorld.content.CoreLaunchers;
 import MirrorWorld.content.CoreLauncher;
 import MirrorWorld.content.MrBlocks;
+import MirrorWorld.content.MrFx;
 import MirrorWorld.content.MrTechTree;
 import MirrorWorld.content.MrUnits;
 import MirrorWorld.content.MirrorSystemPlanets;
@@ -70,6 +71,16 @@ public class MirrorWorld extends Mod {
         swapLoadingScreen();
 
         Events.on(WorldLoadEvent.class, e -> spawnPendingWarp());
+
+        // 点击屏幕特效：桌面 / 手机端在世界中点击时，于点击点绽开镜潮几何涟漪
+        Events.on(TapEvent.class, e -> {
+            try {
+                if (e.tile == null || !Vars.state.isPlaying()) return;
+                MrFx.tapPulse.at(e.tile.worldx(), e.tile.worldy());
+            } catch (Throwable t) {
+                // 特效失败不影响交互
+            }
+        });
 
         Events.on(ClientLoadEvent.class, e -> {
             MrUI.init();

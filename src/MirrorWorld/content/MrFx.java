@@ -387,6 +387,25 @@ public class MrFx {
             Lines.lineAngle(e.x, e.y, rot + 180f, r);
             Lines.lineAngle(e.x, e.y, rot + 270f, r);
             Draw.reset();
+        }).layer(Layer.effect),
+
+        /** 点击涟漪：屏幕任意点击处绽开的小菱形，镜潮几何风格 */
+        tapPulse = new Effect(16f, e -> {
+            float p = e.finpow();
+            float rot = Time.time * 4f;
+            float r = 6f + 16f * p;
+
+            blurUnderlay(e.x, e.y, 4, r * 0.6f, rot, darkYellow);
+
+            Draw.color(Color.white, 0.75f * e.fout());
+            Lines.stroke(1.6f * e.fout() + 0.2f);
+            Lines.poly(e.x, e.y, 4, r, rot);
+
+            Draw.color(darkYellow, 0.5f * e.fout());
+            Lines.stroke(1f * e.fout());
+            Lines.poly(e.x, e.y, 4, r * 0.55f, -rot + 45f);
+
+            Draw.reset();
         }).layer(Layer.effect);
 
     /** 全息投影·放置：六边形从内向外绽放 + 上层冻结菱形 */

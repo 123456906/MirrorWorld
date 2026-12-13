@@ -220,13 +220,16 @@ public class MrBlocks {
             squareSprite = false;
         }};
 
-        coreMirror = new CoreBlock("core-mirror") {{
+        coreMirror = new CoreMirrorBlock("core-mirror") {{
             size = 6;
             health = 9600;
             itemCapacity = 13000;
             requirements(Category.effect, with(prismCrystal, 2200, mirrorAlloy, 1200, resonanceCell, 300));
             unitType = UnitTypes.gamma;
             squareSprite = false;
+            // 缝合原版单位工厂：周期打印一个辅助空中单位（货舱蜂），没了自动重新打印
+            supportUnit = MrUnits.cargo;
+            printTime = 60f * 12f;
         }};
 
         /* ============================================================

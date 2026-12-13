@@ -451,33 +451,40 @@ public class MrMenu extends MenuRenderer {
                 my = h - 240f - bh;
                 bw = Math.min(bw, (w - 2f * mx - (cols - 1) * gap) / cols);
             }else if(!portrait){
-                // 手机横屏：整体左移（贴左侧）、下移并放大按钮
+                // 手机横屏：整体左移（贴左侧）、放大按钮，并整体上移一点
                 float u = Scl.scl(1f);
                 cols = 4;
                 bw = Math.min(150f * u, (w - 2f * 30f * u - (cols - 1) * 12f * u) / cols);
                 bh = 66f * u; gap = 12f * u;
-                mx = 30f * u;                   // 左移：由居中改为贴左侧
-                my = h - 240f * u - bh;         // 下移：顶部锚点由 240 物理像素改为 240 逻辑像素
+                mx = 30f * u;
+                my = h - 200f * u - bh;         // 上移：顶部锚点由 240 改为 200 逻辑像素
             }else{
-                // 手机竖屏：两列贴左下，按钮加大；首行保持原位，其余行自下而上排在正上方
+                // 手机竖屏：两列网格，按钮加大、整体上移、向右微移
+                // 左边距随屏幕宽度自适应，保证小屏上按钮不被裁剪
                 float u = Scl.scl(1f);
                 cols = 2;
-                bw = Math.min(150f * u, (w - 2f * 30f * u - 12f * u) / cols);
-                bh = 66f * u; gap = 12f * u;
-                mx = 30f * u;
-                my = 30f * u;
+                bh = 74f * u; gap = 8f * u;
+                mx = Math.min(32f * u, w * 0.12f);
+                bw = Math.min(160f * u, (w - 2f * mx - gap) / cols);
+                my = 90f * u;
             }
             if(my < 30f) my = 30f;
 
-            // 竖屏：行自下而上堆叠（首行在原位置，后续行排在正上方）
+            // 竖屏：行自下而上堆叠；放不下时按比例收缩间距与按钮高度，保证全部按钮可见
             boolean stackUp = mobile && portrait;
             int rows = (actions.size + cols - 1) / cols;
             if(stackUp){
-                // 最顶行不越出屏幕上缘（小屏放不下时保底 30，超出部分由下方裁剪）
-                my = Math.max(30f, Math.min(my, h - 10f - (rows - 1) * (bh + gap) - bh));
+                float needed = (rows - 1) * (bh + gap) + bh;
+                if(needed > h - 40f){
+                    float k = (h - 40f) / needed;
+                    gap = Math.max(4f, gap * k);
+                    bh = Math.max(40f, bh * k);
+                    needed = (rows - 1) * (bh + gap) + bh;
+                }
+                my = Math.max(30f, Math.min(my, h - 10f - needed));
             }else if(mobile){
-                // 手机横屏：最底行不越出屏幕下缘
-                my = Math.max(my, 30f + (rows - 1) * (bh + gap));
+                // 手机横屏：最底行不越出屏幕下缘（上移一点：30 → 70）
+                my = Math.max(my, 70f + (rows - 1) * (bh + gap));
             }
 
             rects.clear();
