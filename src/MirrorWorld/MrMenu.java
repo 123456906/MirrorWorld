@@ -484,16 +484,16 @@ public class MrMenu extends MenuRenderer {
                 mx = 30f * u;
                 my = h - 200f * u - bh;         // 上移：顶部锚点由 240 改为 200 逻辑像素
             }else{
-                // 手机竖屏：两列网格，整体右移更多（32→48→64），宽度自适应不裁剪
+                // 手机竖屏：两列网格，位置回调（块底 150、左边距 48，撤销上一轮的上移右移）
                 float u = Scl.scl(1f);
                 cols = 2;
                 bh = 74f * u; gap = 8f * u;
-                mx = Math.min(64f * u, w * 0.22f);
+                mx = Math.min(48f * u, w * 0.18f);
                 bw = Math.min(160f * u, (w - 2f * mx - gap) / cols);
             }
             if(my < 30f) my = 30f;
 
-            // 竖屏：顶部锚定，视觉顺序反转（重要按键排在最上面）；放不下时按比例收缩间距与按钮高度
+            // 竖屏：顶部锚定（重要按键排在最上面）；放不下时按比例收缩间距与按钮高度
             boolean stackUp = mobile && portrait;
             int rows = (actions.size + cols - 1) / cols;
             float needed = (rows - 1) * (bh + gap) + bh;
@@ -504,8 +504,8 @@ public class MrMenu extends MenuRenderer {
                     bh = Math.max(40f, bh * k);
                     needed = (rows - 1) * (bh + gap) + bh;
                 }
-                // 整体上移大点：顶部余量 80 逻辑像素（原来是块底 150，块顶距屏幕顶部更远）
-                my = Math.max(30f, h - 80f * s - needed);
+                // 位置回调：块底回到 150 逻辑像素（上一轮贴顶 80 撤销）
+                my = Math.max(30f, Math.min(150f * s, h - 10f - needed));
             }else if(mobile){
                 // 手机横屏：最底行不越出屏幕下缘（上移一点：30 → 70）
                 my = Math.max(my, 70f + (rows - 1) * (bh + gap));

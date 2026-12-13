@@ -26,7 +26,7 @@ public class MirrorSystemPlanets {
         // ========== 对地星 (Antichthon) ==========
         antichthon = new Planet("antichthon", Planets.sun, 1f, 3);
         antichthon.generator = new MirrorWorld.content.AntichthonGenerator(); // 当前包直接调用即可
-        antichthon.localizedName = "Antichthon";
+        // 名称走 bundle（planet.mirror-world-antichthon.name），不再硬编码内部名
         antichthon.visible = true;
         antichthon.accessible = true;
         antichthon.alwaysUnlocked = true;
