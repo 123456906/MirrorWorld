@@ -163,16 +163,6 @@ public class MrResearchDialog extends ResearchDialog {
                 n.y += shiftY;
             }
 
-            // 用户截图精确校准（原版视图内上下左右反向）：节点层整体向左移 11 个、向下移 4 个「自身高度单位」
-            // 单位 = 菱形两条斜边的高度之和 = 菱形总高 = nodeSize * 0.84
-            float unit = nodeSize * 0.84f;
-            float shiftX = -11f * unit;
-            float shiftUp = -4f * unit;
-            for(ResearchDialog.TechTreeNode n : nodes){
-                n.x += shiftX;
-                n.y += shiftUp;
-            }
-
             // 重新计算可视范围（供视图拖拽 clamp 使用）
             float minx = 0f, maxx = 0f;
             miny = 0f; maxy = 0f;
@@ -273,7 +263,35 @@ public class MrResearchDialog extends ResearchDialog {
         @Override
         public void drawChildren(){
             clamp();
-            super.drawChildren(); // 原版连线 + 自绘节点按钮
+
+            // 自绘连线：与按钮完全相同的坐标推导（布局坐标 + pan + 视图中心偏移），
+            // 从当前节点排列实时重画，彻底保证连线与图标对齐；原版连线不再调用
+            float offsetX = panX + width / 2f, offsetY = panY + height / 2f;
+            Draw.sort(true);
+            for(ResearchDialog.TechTreeNode node : nodes){
+                if(!node.visible) continue;
+                for(ResearchDialog.TechTreeNode child : node.children){
+                    if(!child.visible) continue;
+                    boolean lock = myLocked(node.node) || myLocked(child.node);
+                    Draw.z(lock ? 1f : 2f);
+                    Lines.stroke(Scl.scl(4f), lock ? Pal.gray : Pal.accent);
+                    Draw.alpha(parentAlpha);
+                    if(Mathf.equal(Math.abs(node.y - child.y), Math.abs(node.x - child.x), 1f)
+                            && Mathf.dstm(node.x, node.y, child.x, child.y) <= node.width * 3){
+                        Lines.line(node.x + offsetX, node.y + offsetY, child.x + offsetX, child.y + offsetY);
+                    }else{
+                        Lines.line(node.x + offsetX, node.y + offsetY, child.x + offsetX, node.y + offsetY);
+                        Lines.line(child.x + offsetX, node.y + offsetY, child.x + offsetX, child.y + offsetY);
+                    }
+                }
+            }
+            Draw.sort(false);
+            Draw.reset();
+
+            // 直接绘制子元素（节点按钮、信息面板），绕过原版 View.drawChildren 的连线
+            for(Element child : getChildren()){
+                if(child.visible) child.draw();
+            }
         }
 
         /** 视图拖拽范围约束（照抄原版 View.clamp）。 */
@@ -562,7 +580,10 @@ public class MrResearchDialog extends ResearchDialog {
                     setDisabled(net.client() && !mobile);
                     visible = tnode.visible;
                     float offset = (Core.graphics.getHeight() % 2) / 2f;
-                    setPosition(node.x + panX + width / 2f, node.y + panY + height / 2f + offset, Align.center);
+                    // 关键修复：布局坐标以视图中心为原点，偏移必须取「视图」尺寸的一半
+                    // （此前误用按钮自身尺寸，导致图标整体错位、与连线对不上）
+                    setPosition(node.x + panX + MrView.this.width / 2f,
+                            node.y + panY + MrView.this.height / 2f + offset, Align.center);
                 });
 
                 if(!net.client()){
