@@ -214,11 +214,11 @@ public class MrMenu extends MenuRenderer {
 
     /** 木星式立体环带：内尘环 / 主环 / 外环三层 + 高光缘线，far=true 画远半环。 */
     private void ringBand(float px, float py, float pr, float cosR, float sinR, float s, boolean far){
-        // 层定义：{内半径系数, 外半径系数, 亮度}
+        // 层定义：{内半径系数, 外半径系数, 亮度}——整体加大，且与行星拉开明显距离
         float[][] bands = {
-                {0.62f, 0.76f, 0.30f},   // 内尘环
-                {0.76f, 1.00f, 0.85f},   // 主环
-                {1.04f, 1.18f, 0.22f}    // 外环
+                {1.28f, 1.46f, 0.30f},   // 内尘环
+                {1.46f, 1.92f, 0.85f},   // 主环
+                {2.00f, 2.24f, 0.22f}    // 外环
         };
         int segs = 64;
         Lines.stroke(1f * s);
@@ -229,16 +229,21 @@ public class MrMenu extends MenuRenderer {
 
             for(int i = 0; i < segs; i++){
                 float a0 = i / (float)segs * 360f, a1 = (i + 1) / (float)segs * 360f;
-                boolean upper = Mathf.sinDeg((a0 + a1) / 2f) < 0f;
+                float am = (a0 + a1) / 2f;
+                boolean upper = Mathf.sinDeg(am) < 0f;
                 if(upper != far) continue;
 
                 int seed = Mathf.randomSeed(Pack2(i, 7, 3), 0, 1000);
                 if(seed % 11 == 0) continue; // 人造环的空缺段
 
-                float depth = Mathf.clamp(0.35f + 0.65f * Math.abs(Mathf.sinDeg((a0 + a1) / 2f)));
+                float depth = Mathf.clamp(0.35f + 0.65f * Math.abs(Mathf.sinDeg(am)));
+                // 背阳阴影：光源在右上（方位 35°），阴影弧带位于对侧 215° 方位，±85° 平滑过渡
+                float da = Angles.angleDist(am, 215f);
+                float st = Mathf.clamp(da / 85f, 0f, 1f);
+                float shadow = 0.20f + 0.80f * st * st * (3f - 2f * st);
                 // 主环段偶发琥珀面板，配合淡黄主题
                 Color col = (band[2] > 0.5f && seed % 13 == 5) ? amber : accent;
-                Draw.color(col, bright * depth * (far ? 0.4f : 0.85f));
+                Draw.color(col, bright * depth * (far ? 0.4f : 0.85f) * shadow);
 
                 float ix0 = Mathf.cosDeg(a0) * rin, iy0 = Mathf.sinDeg(a0) * rin * 0.42f;
                 float ix1 = Mathf.cosDeg(a1) * rin, iy1 = Mathf.sinDeg(a1) * rin * 0.42f;
@@ -446,23 +451,34 @@ public class MrMenu extends MenuRenderer {
                 my = h - 240f - bh;
                 bw = Math.min(bw, (w - 2f * mx - (cols - 1) * gap) / cols);
             }else if(!portrait){
-                // 手机横屏：原版 mobile size 120 是逻辑单位，乘 Scl 换算成物理像素，否则高 DPI 屏上按钮过小
+                // 手机横屏：整体左移（贴左侧）、下移并放大按钮
                 float u = Scl.scl(1f);
                 cols = 4;
-                bw = Math.min(118f * u, (w - 24f - (cols - 1) * 10f * u) / cols);
-                bh = 52f * u; gap = 10f * u;
-                mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
-                my = h - 240f - bh;
+                bw = Math.min(150f * u, (w - 2f * 30f * u - (cols - 1) * 12f * u) / cols);
+                bh = 66f * u; gap = 12f * u;
+                mx = 30f * u;                   // 左移：由居中改为贴左侧
+                my = h - 240f * u - bh;         // 下移：顶部锚点由 240 物理像素改为 240 逻辑像素
             }else{
-                // 手机竖屏：两列居中，按钮加大并抬离底部手势条
+                // 手机竖屏：两列贴左下，按钮加大；首行保持原位，其余行自下而上排在正上方
                 float u = Scl.scl(1f);
                 cols = 2;
-                bw = Math.min(118f * u, (w - 30f - 10f * u) / cols);
-                bh = 52f * u; gap = 10f * u;
-                mx = (w - (cols * bw + (cols - 1) * gap)) / 2f;
+                bw = Math.min(150f * u, (w - 2f * 30f * u - 12f * u) / cols);
+                bh = 66f * u; gap = 12f * u;
+                mx = 30f * u;
                 my = 30f * u;
             }
             if(my < 30f) my = 30f;
+
+            // 竖屏：行自下而上堆叠（首行在原位置，后续行排在正上方）
+            boolean stackUp = mobile && portrait;
+            int rows = (actions.size + cols - 1) / cols;
+            if(stackUp){
+                // 最顶行不越出屏幕上缘（小屏放不下时保底 30，超出部分由下方裁剪）
+                my = Math.max(30f, Math.min(my, h - 10f - (rows - 1) * (bh + gap) - bh));
+            }else if(mobile){
+                // 手机横屏：最底行不越出屏幕下缘
+                my = Math.max(my, 30f + (rows - 1) * (bh + gap));
+            }
 
             rects.clear();
             rectMap.clear();
@@ -474,8 +490,8 @@ public class MrMenu extends MenuRenderer {
                 try{
                     int row = i / cols, col = i % cols;
                     float bx = mx + col * (bw + gap);
-                    float by = my - row * (bh + gap);
-                    if(by < 30f) continue; // 超出屏幕的行不画
+                    float by = stackUp ? my + row * (bh + gap) : my - row * (bh + gap);
+                    if(stackUp ? (by + bh > h) : (by < 30f)) continue; // 超出屏幕的行不画
                     int ri = rects.size / 4;
                     rects.add(bx, by, bw, bh);
                     rectMap.add(i);

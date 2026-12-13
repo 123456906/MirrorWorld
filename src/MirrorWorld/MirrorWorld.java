@@ -25,7 +25,6 @@ import arc.scene.ui.Dialog;
 import arc.scene.ui.Image;
 import arc.scene.ui.Label;
 import arc.scene.ui.ScrollPane;
-import arc.scene.ui.TextButton;
 import arc.scene.ui.layout.Table;
 import arc.struct.ObjectSet;
 import arc.struct.Seq;
@@ -47,11 +46,6 @@ import mindustry.world.Tile;
 
 public class MirrorWorld extends Mod {
 
-    private Table linearFilterToggle;
-    private TextButton linearToggleBtn;
-    private static final float TOGGLE_W = 220f;
-    private static final float TOGGLE_H = 48f;
-
     // 航母舰载机面板（任务 3）
     private Table carrierHud;
     private static final float CARRIER_W = 210f;
@@ -63,6 +57,7 @@ public class MirrorWorld extends Mod {
     private static final float MIRROR_H = 46f;
 
     private static final String SETTING_SHOW_LAUNCHER = "mirrorworld-showlauncher";
+    private static final String SETTING_ANTIALIAS = "mirrorworld-antialias";
 
     // 迁越目标区块加载完成后，在新区块核心旁重新生成迁越单位
     private UnitType pendingWarpType;
@@ -85,7 +80,6 @@ public class MirrorWorld extends Mod {
             MrTrans.init();
             MrStory.install();
             introHook = this::showLauncherDialog;
-            createLinearFilterToggle();
             createCarrierHud();
             createMirrorHud();
             setupSettings();
@@ -131,6 +125,20 @@ public class MirrorWorld extends Mod {
             Vars.ui.settings.game.checkPref(SETTING_SHOW_LAUNCHER, true);
         } catch (Exception ex) {
             Log.err("Failed to add settings pref: " + ex);
+        }
+
+        try {
+            // 抗锯齿开关：由主菜单右下角悬浮按钮移入 设置 → 图形；
+            // 默认值迁移旧的 "linear" 键，避免老玩家设置丢失
+            boolean migrated = Core.settings.getBool("linear", false);
+            Vars.ui.settings.graphics.checkPref(SETTING_ANTIALIAS, migrated, v -> {
+                Core.settings.put("linear", v);
+                applyLinearFilter(v);
+            });
+            // 启动时应用已保存的状态
+            applyLinearFilter(Core.settings.getBool(SETTING_ANTIALIAS, migrated));
+        } catch (Exception ex) {
+            Log.err("Failed to add antialiasing setting: " + ex);
         }
     }
 
@@ -308,55 +316,7 @@ public class MirrorWorld extends Mod {
         detail.addAction(Actions.fadeIn(0.16f));
     }
 
-    // ================= 抗锯齿开关（主菜单右下角） =================
-    private void createLinearFilterToggle() {
-        linearFilterToggle = new Table();
-        linearFilterToggle.name = "linearFilterToggle";
-
-        boolean current = Core.settings.getBool("linear", false);
-        linearToggleBtn = new TextButton("", Styles.flatt);
-        linearToggleBtn.clicked(() -> {
-            boolean next = !Core.settings.getBool("linear", false);
-            Core.settings.put("linear", next);
-            applyLinearFilter(next);
-            updateToggleText(next);
-            Log.info("Anti-aliasing (linear filter) toggled: " + next);
-        });
-        updateToggleText(current);
-
-        linearFilterToggle.add(linearToggleBtn).size(TOGGLE_W, TOGGLE_H);
-        linearFilterToggle.setSize(TOGGLE_W, TOGGLE_H);
-        linearFilterToggle.visible = false;
-
-        applyLinearFilter(current);
-
-        Events.run(Trigger.update, () -> {
-            if (linearFilterToggle == null) return;
-            if (Core.scene == null || Core.scene.root == null) return;
-
-            boolean inMenu = Vars.state.isMenu();
-            linearFilterToggle.visible = inMenu;
-
-            if (linearFilterToggle.parent == null) {
-                Core.scene.root.addChild(linearFilterToggle);
-            }
-
-            if (inMenu && linearFilterToggle.parent != null) {
-                linearFilterToggle.toFront();
-                float pad = 24f;
-                float x = Core.scene.getWidth() - TOGGLE_W - pad;
-                float y = pad;
-                linearFilterToggle.setPosition(x, y);
-            }
-        });
-    }
-
-    private void updateToggleText(boolean on) {
-        if (linearToggleBtn != null) {
-            linearToggleBtn.setText("抗锯齿: " + (on ? "开" : "关"));
-        }
-    }
-
+    // ================= 抗锯齿（线性过滤）应用 =================
     private void applyLinearFilter(boolean linear) {
         TextureFilter filter = linear ? TextureFilter.linear : TextureFilter.nearest;
         try {

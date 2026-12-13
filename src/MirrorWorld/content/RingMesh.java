@@ -25,12 +25,17 @@ public class RingMesh extends PlanetMesh{
     public static final float tilt = 20f;
     /** 环带圆周分段数 */
     public static final int segments = 180;
-    /** 环层定义：{rIn, rOut, 亮度峰值, 亮度边缘} */
+    /** 环层定义：{rIn, rOut, 亮度峰值, 亮度边缘}——整体加大，且与行星拉开明显距离 */
     protected static final float[][] layers = {
-            {1.18f, 1.34f, 0.42f, 0.22f},   // 内尘环：暗
-            {1.34f, 1.74f, 1.00f, 0.30f,},  // 主环：亮
-            {1.78f, 1.96f, 0.30f, 0.10f}    // 外环：极淡
+            {1.45f, 1.64f, 0.42f, 0.22f},   // 内尘环：暗
+            {1.64f, 2.22f, 1.00f, 0.30f,},  // 主环：亮
+            {2.30f, 2.58f, 0.30f, 0.10f}    // 外环：极淡
     };
+
+    /** 每顶点基准数据：顶点缓冲 / 位置 / 基准颜色 / 基准自发光（背阳阴影与淡出逐帧重算用） */
+    private static float[] verts, basePos, baseCol, baseEmi;
+    private static int recCount;
+    private static final Color shade = new Color();
 
     public RingMesh(Planet planet){
         this(planet, Color.valueOf("ffe9b0"), Color.valueOf("d9c48f"));
@@ -47,6 +52,13 @@ public class RingMesh extends PlanetMesh{
         int vertsPerLayer = segments * 6;
         float[] buf = new float[layers.length * 2 * vertsPerLayer * 8];
         Color c = new Color();
+
+        // 记录基准顶点数据，供每帧的背阳阴影 / 淡出重算
+        verts = buf;
+        basePos = new float[layers.length * 2 * vertsPerLayer * 3];
+        baseCol = new float[layers.length * 2 * vertsPerLayer * 4];
+        baseEmi = new float[layers.length * 2 * vertsPerLayer * 4];
+        recCount = 0;
 
         float cosT = Mathf.cosDeg(tilt), sinT = Mathf.sinDeg(tilt);
         int p = 0;
@@ -78,17 +90,21 @@ public class RingMesh extends PlanetMesh{
                     float ox1 = cos1 * rOut, oz1 = sin1 * rOut;
 
                     float ci0 = color(c, inner, outer, 0f, peak, edge, wobble, face);
+                    Color cin = new Color(c);
                     float co0 = color(c, inner, outer, 1f, edge, edge, wobble, face);
+                    Color cout = new Color(c);
                     float co1 = co0, ci1 = ci0;
                     float ei0 = emissive(c, face), eo0 = ei0, ei1 = ei0, eo1 = ei0;
+                    // 自发光基准：rgb 与外缘色一致（保持原实现），alpha 按面区分
+                    Color cemi = new Color(c);
 
                     // 绕 X 轴倾斜 20°：(y, z) -> (y·cos - z·sin, y·sin + z·cos)
-                    p = put(buf, p, ix0, yOff, iz0, ci0, ei0, cosT, sinT);
-                    p = put(buf, p, ix1, yOff, iz1, ci1, ei1, cosT, sinT);
-                    p = put(buf, p, ox0, yOff, oz0, co0, eo0, cosT, sinT);
-                    p = put(buf, p, ix1, yOff, iz1, ci1, ei1, cosT, sinT);
-                    p = put(buf, p, ox1, yOff, oz1, co1, eo1, cosT, sinT);
-                    p = put(buf, p, ox0, yOff, oz0, co0, eo0, cosT, sinT);
+                    p = put(buf, p, ix0, yOff, iz0, ci0, ei0, cosT, sinT); rec(ix0, yOff, iz0, cin, cemi, cosT, sinT);
+                    p = put(buf, p, ix1, yOff, iz1, ci1, ei1, cosT, sinT); rec(ix1, yOff, iz1, cin, cemi, cosT, sinT);
+                    p = put(buf, p, ox0, yOff, oz0, co0, eo0, cosT, sinT); rec(ox0, yOff, oz0, cout, cemi, cosT, sinT);
+                    p = put(buf, p, ix1, yOff, iz1, ci1, ei1, cosT, sinT); rec(ix1, yOff, iz1, cin, cemi, cosT, sinT);
+                    p = put(buf, p, ox1, yOff, oz1, co1, eo1, cosT, sinT); rec(ox1, yOff, oz1, cout, cemi, cosT, sinT);
+                    p = put(buf, p, ox0, yOff, oz0, co0, eo0, cosT, sinT); rec(ox0, yOff, oz0, cout, cemi, cosT, sinT);
                 }
             }
         }
@@ -133,6 +149,22 @@ public class RingMesh extends PlanetMesh{
         return p + 8;
     }
 
+    /** 记录顶点基准数据（位置做与 put 相同的倾斜变换 + 基准色 + 基准自发光），供 applyShading 逐帧重算明暗。 */
+    private static void rec(float x, float y, float z, Color col, Color emi, float cosT, float sinT){
+        int i = recCount++;
+        basePos[i * 3] = x;
+        basePos[i * 3 + 1] = y * cosT - z * sinT;
+        basePos[i * 3 + 2] = y * sinT + z * cosT;
+        baseCol[i * 4] = col.r;
+        baseCol[i * 4 + 1] = col.g;
+        baseCol[i * 4 + 2] = col.b;
+        baseCol[i * 4 + 3] = col.a;
+        baseEmi[i * 4] = emi.r;
+        baseEmi[i * 4 + 1] = emi.g;
+        baseEmi[i * 4 + 2] = emi.b;
+        baseEmi[i * 4 + 3] = emi.a;
+    }
+
     @Override
     public void preRender(PlanetParams params){
         Shaders.planet.planet = planet;
@@ -140,6 +172,50 @@ public class RingMesh extends PlanetMesh{
         Shaders.planet.emissive = true;
         Shaders.planet.lightDir.set(planet.solarSystem.position).sub(planet.position).rotate(Vec3.Y, planet.getRotation()).nor();
         Shaders.planet.ambientColor.set(planet.solarSystem.lightColor);
+
+        applyShading(params);
+    }
+
+    /**
+     * 逐帧逐顶点重算明暗：
+     *   1. 背阳阴影：行星在环带上投下的圆柱形阴影——顶点位于背阳侧（与光向点积为负）
+     *      且到光轴的垂距小于行星半径时进入阴影，边缘平滑过渡（半影）；
+     *   2. 放大淡出：行星对话框放大查看（zoom 越小越近，区块可见）时，环带亮度
+     *      压暗至 35%，模拟降低不透明度（原版 planet 着色器恒定输出 alpha=1，不支持真透明）。
+     */
+    private void applyShading(PlanetParams params){
+        if(verts == null || basePos == null || mesh == null || mesh.isDisposed()) return;
+
+        // 太阳方向（局部空间：原版 planet.vert 用局部法线直接点乘 u_lightdir）
+        float lx = Shaders.planet.lightDir.x, ly = Shaders.planet.lightDir.y, lz = Shaders.planet.lightDir.z;
+        float r = planet.radius, r2 = r * r;
+
+        // 放大查看时淡出：zoom >= 1.9（星系远景）不衰减；zoom <= 1.3（近景，区块可见）衰减至 35%
+        float fade = Mathf.lerp(0.35f, 1f, Mathf.clamp((params.zoom - 1.3f) / 0.6f, 0f, 1f));
+
+        for(int i = 0; i < recCount; i++){
+            float x = basePos[i * 3], y = basePos[i * 3 + 1], z = basePos[i * 3 + 2];
+
+            // 圆柱阴影测试
+            float f = 1f;
+            float d = x * lx + y * ly + z * lz;
+            if(d < 0f){
+                float perp2 = x * x + y * y + z * z - d * d;
+                if(perp2 < r2){
+                    float perp = (float)Math.sqrt(Math.max(perp2, 0f));
+                    float t = Mathf.clamp((perp - r * 0.9f) / (r * 0.2f), 0f, 1f);
+                    f = 0.15f + 0.85f * t * t * (3f - 2f * t);
+                }
+            }
+            f *= fade;
+
+            shade.set(baseCol[i * 4], baseCol[i * 4 + 1], baseCol[i * 4 + 2], baseCol[i * 4 + 3]).mul(f);
+            verts[i * 8 + 6] = shade.toFloatBits();
+            shade.set(baseEmi[i * 4], baseEmi[i * 4 + 1], baseEmi[i * 4 + 2], baseEmi[i * 4 + 3]).mul(f);
+            verts[i * 8 + 7] = shade.toFloatBits();
+        }
+
+        mesh.setVertices(verts, 0, verts.length);
     }
 
     @Override
