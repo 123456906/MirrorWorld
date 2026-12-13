@@ -293,7 +293,8 @@ public class MirrorWorld extends Mod {
         bottom.button("进入游戏", Styles.defaultt, dialog::hide).size(180f, 48f).pad(8f);
         bottom.button("加入 QQ 群 / 反馈", Styles.defaultt, () -> {
             try {
-                Core.app.openURI("https://qm.qq.com/q/D9Z6lG8Urm");
+                // 群号 1127248641：mqqapi 直跳群名片（手机端 QQ 一键加群）
+                Core.app.openURI("mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1127248641&card_type=group&source=qrcode");
             } catch (Exception e) {
                 Log.err("Failed to open URL: " + e);
             }
