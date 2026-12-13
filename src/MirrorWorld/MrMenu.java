@@ -35,6 +35,7 @@ import mindustry.ui.fragments.MenuFragment;
 import mindustry.ui.fragments.MenuFragment.MenuButton;
 
 import MirrorWorld.content.MirrorSystemPlanets;
+import MirrorWorld.content.MrFx;
 
 import java.lang.reflect.Field;
 
@@ -335,10 +336,14 @@ public class MrMenu extends MenuRenderer {
         Drawable icon;
         Runnable run;
 
-        GlassAction(String text, Drawable icon, Runnable run){
-            this.text = text;
+        GlassAction(String key, Drawable icon, Runnable run){
             this.icon = icon;
             this.run = run;
+            // 解析 bundle key（@ 前缀 = 原版词条，其余 = 模组词条）；
+            // 自绘文字不经过 scene2d，必须手动取翻译，否则按键上全是内部名
+            this.text = key.startsWith("@")
+                    ? Core.bundle.get(key.substring(1), key)
+                    : Core.bundle.get(key, key);
         }
     }
 
@@ -348,22 +353,27 @@ public class MrMenu extends MenuRenderer {
     static final IntSeq rectMap = new IntSeq();   // rect 序号 -> action 序号（跳过 null 项）
     static int pressedIdx = -1;
     static final float[] mouse = { -999f, -999f };
+    /** 主界面点击涟漪：每 3 个一组 {x, y, 计时}，与游戏内 tapPulse 同风格 */
+    static final FloatSeq ripples = new FloatSeq();
+    static final float rippleLife = 16f;
 
     static void installButtons(){
         try{
             if(actions.isEmpty()){
                 actions.addAll(
-                        new GlassAction("@campaign", Icon.play, () -> guarded(() -> ui.planet.show())),
-                        new GlassAction("@joingame", Icon.add, () -> guarded(() -> ui.join.show())),
-                        new GlassAction("@customgame", Icon.terrain, () -> guarded(() -> ui.custom.show())),
+                        // 按重要程度从上到下排列：继续游戏 → 战役 → 新游戏 → 多人 → 编辑器
+                        // → 蓝图 → 数据库 → 模组 → 创意工坊 → 导览 → 设置 → 退出
                         new GlassAction("@loadgame", Icon.download, () -> guarded(() -> ui.load.show())),
+                        new GlassAction("@campaign", Icon.play, () -> guarded(() -> ui.planet.show())),
+                        new GlassAction("@customgame", Icon.terrain, () -> guarded(() -> ui.custom.show())),
+                        new GlassAction("@joingame", Icon.add, () -> guarded(() -> ui.join.show())),
+                        new GlassAction("@editor", Icon.terrain, () -> guarded(() -> ui.maps.show())),
                         new GlassAction("@schematics", Icon.paste, () -> ui.schematics.show()),
                         new GlassAction("@database.button", Icon.book, () -> ui.database.show()),
-                        new GlassAction("@editor", Icon.terrain, () -> guarded(() -> ui.maps.show())),
-                        steam ? new GlassAction("@workshop", Icon.steam, () -> platform.openWorkshop()) : null,
                         new GlassAction("@mods", Icon.book, () -> ui.mods.show()),
+                        steam ? new GlassAction("@workshop", Icon.steam, () -> platform.openWorkshop()) : null,
+                        new GlassAction("mirror-world.menu.button", Icon.star, MirrorWorld::openIntro),
                         new GlassAction("@settings", Icon.settings, () -> ui.settings.show()),
-                        new GlassAction(Core.bundle.get("mirror-world.menu.button", "Mirror World"), Icon.star, MirrorWorld::openIntro),
                         new GlassAction("@quit", Icon.exit, Core.app::exit)
                 );
                 for(int i = 0; i < actions.size; i++) offsets.add(0f);
@@ -375,6 +385,8 @@ public class MrMenu extends MenuRenderer {
             btnLayer.addListener(new InputListener(){
                 @Override
                 public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
+                    // 主界面点击特效：与游戏内 tapPulse 一致的菱形涟漪
+                    ripples.add(x, y, 0f);
                     pressedIdx = hitButton(x, y);
                     return pressedIdx >= 0;
                 }
@@ -459,14 +471,14 @@ public class MrMenu extends MenuRenderer {
                 mx = 30f * u;
                 my = h - 200f * u - bh;         // 上移：顶部锚点由 240 改为 200 逻辑像素
             }else{
-                // 手机竖屏：两列网格，按钮加大、整体上移、向右微移
+                // 手机竖屏：两列网格，按钮整体再上移更多（90→150）、右移（32→48）
                 // 左边距随屏幕宽度自适应，保证小屏上按钮不被裁剪
                 float u = Scl.scl(1f);
                 cols = 2;
                 bh = 74f * u; gap = 8f * u;
-                mx = Math.min(32f * u, w * 0.12f);
+                mx = Math.min(48f * u, w * 0.18f);
                 bw = Math.min(160f * u, (w - 2f * mx - gap) / cols);
-                my = 90f * u;
+                my = 150f * u;
             }
             if(my < 30f) my = 30f;
 
@@ -548,9 +560,49 @@ public class MrMenu extends MenuRenderer {
                     Log.err("[MirrorWorld] button draw failed #" + i + ": " + t);
                 }
             }
+
+            drawRipples(s);
             Draw.reset();
         }catch(Throwable t){
             // 按钮层异常不干扰主菜单
+        }
+    }
+
+    /** 主界面点击涟漪：旋转菱形 + 黄晕，与游戏内 MrFx.tapPulse 同款。 */
+    static void drawRipples(float s){
+        for(int i = ripples.size / 3 - 1; i >= 0; i--){
+            float t = ripples.get(i * 3 + 2) + Time.delta;
+            if(t > rippleLife){
+                ripples.removeRange(i * 3, i * 3 + 2);
+                continue;
+            }
+            ripples.set(i * 3 + 2, t);
+
+            float rx = ripples.get(i * 3), ry = ripples.get(i * 3 + 1);
+            float p = t / rippleLife;
+            float fp = 1f - (1f - p) * (1f - p); // finpow
+            float rot = Time.time * 4f;
+            float r = (6f + 16f * fp) * s;
+
+            try{
+                // 黄色软光晕（模糊层）
+                for(int k = 1; k <= 4; k++){
+                    Draw.color(MrFx.darkYellow, 0.055f / k);
+                    Fill.poly(rx, ry, 4, r * 0.6f + k * 2.6f * s, rot + k * 3f);
+                }
+
+                // 亮层：白色菱形描边
+                Draw.color(Color.white, 0.75f * (1f - p));
+                Lines.stroke((1.6f * (1f - p) + 0.2f) * s);
+                Lines.poly(rx, ry, 4, r, rot);
+
+                // 内层：反向旋转的黄菱形
+                Draw.color(MrFx.darkYellow, 0.5f * (1f - p));
+                Lines.stroke(1f * (1f - p) * s);
+                Lines.poly(rx, ry, 4, r * 0.55f, -rot + 45f);
+            }catch(Throwable ignored){
+            }
+            Draw.reset();
         }
     }
 

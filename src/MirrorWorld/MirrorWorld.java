@@ -72,10 +72,12 @@ public class MirrorWorld extends Mod {
 
         Events.on(WorldLoadEvent.class, e -> spawnPendingWarp());
 
-        // 点击屏幕特效：桌面 / 手机端在世界中点击时，于点击点绽开镜潮几何涟漪
+        // 点击屏幕特效：桌面 / 手机端在世界中点击时，于点击点绽开镜潮几何涟漪；
+        // 多人时过滤他人点击（TapEvent 两端都会触发），游戏内只有自己能看到自己的特效
         Events.on(TapEvent.class, e -> {
             try {
                 if (e.tile == null || !Vars.state.isPlaying()) return;
+                if (e.player != null && e.player != Vars.player) return;
                 MrFx.tapPulse.at(e.tile.worldx(), e.tile.worldy());
             } catch (Throwable t) {
                 // 特效失败不影响交互
@@ -88,6 +90,7 @@ public class MirrorWorld extends Mod {
             MrCustomTech.initGfx();
             MrMenu.install();
             MrMenu.installDeco();
+            installResearchDialog();
             MrTrans.init();
             MrStory.install();
             introHook = this::showLauncherDialog;
@@ -109,6 +112,18 @@ public class MirrorWorld extends Mod {
             } catch (Throwable t) {
                 Log.err("Failed to open intro: " + t);
             }
+        }
+    }
+
+    /** 用美化版科技树对话框替换原版 ResearchDialog（解锁逻辑不变，仅排列与样式更美观）。 */
+    private void installResearchDialog() {
+        try {
+            if (!(Vars.ui.research instanceof MrResearchDialog)) {
+                Vars.ui.research = new MrResearchDialog();
+                Log.info("[MirrorWorld] custom research dialog installed");
+            }
+        } catch (Throwable t) {
+            Log.err("[MirrorWorld] research dialog replacement failed: " + t);
         }
     }
 

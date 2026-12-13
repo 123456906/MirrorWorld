@@ -17,20 +17,22 @@ import java.nio.ByteBuffer;
 
 /**
  * 镜潮 UI 主题：
- *   - 运行时生成“玻璃圆角”九宫格贴图（半透明深色填充 + 冰蓝描边），
+ *   - 运行时生成「八角切角」九宫格贴图（白色外框 + 45° 斜切四角 + 深炭灰面板），
  *     桌面与安卓均安全（ClientLoadEvent 位于 GL 线程，Pixmap/CPU 侧生成）；
- *   - 将全局 Styles 的黑底面板替换为玻璃面板，按钮替换为玻璃按钮，
- *     并把全局强调色改为镜潮冰蓝，让整个游戏 UI 统一换成科幻风格；
+ *   - 将全局 Styles 的黑底面板替换为切角面板，按钮替换为切角按钮，
+ *     并把全局强调色改为镜潮淡黄，让整个游戏 UI 统一风格；
  *   - 全部带异常保护，生成失败时自动回退原版样式。
  */
 public final class MrUI {
 
     /** 镜潮强调色 */
     public static final Color mirrorAccent = Color.valueOf("ffd37f");
-    /** 玻璃面板填充色 */
-    public static final Color glassFill = Color.valueOf("0d1117");
-    /** 玻璃面板亮层填充色 */
-    public static final Color glassFillOver = Color.valueOf("1a2230");
+    /** 面板填充色（深炭灰） */
+    public static final Color glassFill = Color.valueOf("20242b");
+    /** 面板亮层填充色 */
+    public static final Color glassFillOver = Color.valueOf("2b3038");
+    /** 边框白 */
+    public static final Color frameWhite = Color.valueOf("f2f2f2");
 
     public static Drawable panelGlass;
     public static Drawable panelGlassDim;
@@ -49,15 +51,21 @@ public final class MrUI {
 
         boolean ok = false;
         try {
-            panelGlass = rounded(glassFill.cpy().a(0.86f), mirrorAccent.cpy().a(0.72f), 12);
-            panelGlassDim = rounded(glassFill.cpy().a(0.62f), mirrorAccent.cpy().a(0.38f), 12);
-            // 按钮三态：默认白边、悬停/点击黄边（用户要求：平时白色，点击变黄）
-            btnGlass = rounded(Color.valueOf("161d2a").cpy().a(0.88f), Color.white.cpy().a(0.85f), 10);
-            btnGlassOver = rounded(glassFillOver.cpy().a(0.9f), mirrorAccent.cpy().a(0.95f), 10);
-            btnGlassDown = rounded(Color.valueOf("070a10").cpy().a(0.92f), mirrorAccent.cpy(), 10);
+            // 面板：白色外框 + 45° 切角 + 深炭灰内芯
+            panelGlass = octPanel(glassFill.cpy().a(0.94f), frameWhite.cpy().a(0.92f),
+                    192, 96, 22, 28, 20);
+            panelGlassDim = octPanel(glassFill.cpy().a(0.82f), frameWhite.cpy().a(0.55f),
+                    192, 96, 22, 28, 20);
+            // 按钮三态：默认白边 / 悬停黄边亮面 / 按下黄边深面
+            btnGlass = octPanel(Color.valueOf("24262c").cpy().a(0.94f), frameWhite.cpy().a(0.92f),
+                    96, 72, 18, 24, 20);
+            btnGlassOver = octPanel(glassFillOver.cpy().a(0.95f), mirrorAccent.cpy().a(0.98f),
+                    96, 72, 18, 24, 20);
+            btnGlassDown = octPanel(Color.valueOf("101318").cpy().a(0.96f), mirrorAccent.cpy(),
+                    96, 72, 18, 24, 20);
             ok = true;
         }catch(Throwable t){
-            Log.err("[MirrorWorld] glass texture generation failed, falling back to vanilla styles", t);
+            Log.err("[MirrorWorld] cut-corner texture generation failed, falling back to vanilla styles", t);
         }
 
         if(!ok){
@@ -71,16 +79,16 @@ public final class MrUI {
         applyTheme();
     }
 
-    /** 把全局样式替换为玻璃风格。全部 try/catch，失败不影响游戏启动。 */
+    /** 把全局样式替换为切角风格。全部 try/catch，失败不影响游戏启动。 */
     private static void applyTheme(){
-        // 全局强调色：冰蓝
+        // 全局强调色：淡黄
         try {
             Pal.accent.set(mirrorAccent);
         }catch(Throwable t){
             Log.err("[MirrorWorld] accent theme failed: " + t);
         }
 
-        // 全局面板底：玻璃化（对话框、tooltip、HUD 面板等所有引用处生效）
+        // 全局面板底：切角化（对话框、tooltip、HUD 面板等所有引用处生效）
         if(ok()){
             try {
                 Styles.black6 = panelGlass;
@@ -91,7 +99,7 @@ public final class MrUI {
             }
         }
 
-        // 全局默认按钮：玻璃化
+        // 全局默认按钮：切角化
         if(ok()){
             try {
                 Styles.defaultt.up = btnGlass;
@@ -109,17 +117,21 @@ public final class MrUI {
     }
 
     /**
-     * 生成带描边的 45° 斜切面板贴图并包装为九宫格。
-     * 形状：上下直边 + 左右两条互相平行的 45° 贯通斜边（平行四边形轮廓）——
-     * 左右竖边完全去除，且两条斜边永不相接。
+     * 生成八角切角面板贴图并包装为九宫格。
+     * 形状：矩形四角各切一个 45° 斜角（八角形轮廓），
+     * 白色外框包住深色内芯，切角处完全透明。
+     *
+     * @param W, H    贴图像素尺寸
+     * @param cut     四角 45° 切角的直角边长（像素）
+     * @param padX/padY 九宫格左右 / 上下 pad，须 ≥ cut 以保证切角不被拉伸
      */
-    private static Drawable rounded(Color fill, Color border, int radius){
-        int W = 192, H = 64;
-        int borderW = 2;
-        float halfH = H / 2f - 1f - borderW;              // 半高 ≈29
-        float span = 2f * halfH;                          // 45° 斜边水平跨度 = 高度
-        float x0 = -(W / 2f - 1f - borderW);              // 顶边左端 ≈-93
-        float x1 = W / 2f - 1f - borderW - span;          // 顶边右端 ≈35（保证底边不越界）
+    private static Drawable octPanel(Color fill, Color border, int W, int H, int cut, int padX, int padY){
+        int borderW = 3;
+        float hx = W / 2f - 0.5f;
+        float hy = H / 2f - 0.5f;
+        float k = cut;
+        // 45° 切角约束的边界值：|px|+|py| <= hx+hy-k，换算成近似欧氏距离需乘 √2/2
+        float cLim = hx + hy - k;
 
         Pixmap pm = new Pixmap(W, H);
         ByteBuffer buf = pm.pixels;
@@ -128,16 +140,13 @@ public final class MrUI {
 
         for(int y = 0; y < H; y++){
             for(int x = 0; x < W; x++){
-                float px = x - W / 2f + 0.5f;
-                float py = y - H / 2f + 0.5f;
+                float px = Math.abs(x - W / 2f + 0.5f);
+                float py = Math.abs(y - H / 2f + 0.5f);
 
-                // 上下直边
-                float dY = Math.abs(py) - halfH;
-                // 左斜边：x = x0 + (halfH - py)，向内为正
-                float dL = px - (x0 + halfH - py);
-                // 右斜边：与左斜边平行，宽度 = (x1 - x0)
-                float dR = (x0 + halfH - py + (x1 - x0)) - px;
-                float d = Math.max(dY, Math.min(dL, dR) * 0.70710678f);
+                float dX = px - hx;
+                float dY = py - hy;
+                float dC = (px + py - cLim) * 0.70710678f;
+                float d = Math.max(dX, Math.max(dY, dC));
 
                 int rgba8888;
                 if(d < -borderW){
@@ -145,7 +154,7 @@ public final class MrUI {
                 }else if(d < 0f){
                     rgba8888 = borderRgba;
                 }else if(d < 1f){
-                    rgba8888 = border.cpy().a(1f - d).rgba8888();
+                    rgba8888 = border.cpy().a(border.a * (1f - d)).rgba8888();
                 }else{
                     rgba8888 = 0;
                 }
@@ -165,10 +174,8 @@ public final class MrUI {
         tex.setFilter(TextureFilter.linear, TextureFilter.linear);
         pm.dispose();
 
-        // 左右 pad 覆盖贯通斜边区（跨度 = 高度 ≈58px），中心 64px 可拉伸；
-        // 上下 pad 覆盖直边框与抗锯齿。
         NinePatchDrawable d = new NinePatchDrawable(
-                new NinePatch(new TextureRegion(tex), 64, 64, 6, 6));
+                new NinePatch(new TextureRegion(tex), padX, padX, padY, padY));
         d.setMinWidth(0f);
         d.setMinHeight(0f);
         return d;
