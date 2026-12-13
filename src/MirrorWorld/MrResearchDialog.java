@@ -523,8 +523,9 @@ public class MrResearchDialog extends ResearchDialog {
 
             infoTable.row();
             if(node.content.description != null && node.content.inlineDescription && selectable){
+                // 介绍文字自动换行：maxWidth 限制换行宽度，避免长介绍撑出屏幕
                 infoTable.table(t -> t.margin(3f).left().labelWrap(node.content.displayDescription()).color(Color.lightGray)
-                .minWidth(node.content.displayDescription().length() > 20 ? 270f : 0f).growX()).fillX();
+                .minWidth(node.content.displayDescription().length() > 20 ? 270f : 0f).maxWidth(300f).growX()).fillX();
             }
 
             addChild(infoTable);
@@ -536,7 +537,7 @@ public class MrResearchDialog extends ResearchDialog {
             infoTable.act(Core.graphics.getDeltaTime());
         }
 
-        /** 科技节点按钮：菱形背景，选中时图标放大、背景变为白色正方形。 */
+            /** 科技节点按钮：菱形背景，选中时图标放大、背景变为白色正方形。 */
         class NodeBtn extends ImageButton {
             final ResearchDialog.TechTreeNode tnode;
             float iconScale;
@@ -544,7 +545,7 @@ public class MrResearchDialog extends ResearchDialog {
             NodeBtn(ResearchDialog.TechTreeNode node){
                 super(node.node.content.uiIcon, Styles.nodei);
                 this.tnode = node;
-                this.iconScale = nodeSize * 0.42f;
+                this.iconScale = 32f;
                 setSize(nodeSize);
 
                 update(() -> {
@@ -604,22 +605,23 @@ public class MrResearchDialog extends ResearchDialog {
                 boolean sel = mySelectable(tnode.node) || net.client();
 
                 float cx = x + width / 2f, cy = y + height / 2f;
-                float r = nodeSize * 0.40f;
+                float r = nodeSize * 0.42f;
+                float sq = r * 1.4142f; // 正方形半径：视觉宽度与菱形一致
 
                 if(selected){
                     // 白色正方形：深色内芯 + 纯白描边
                     Draw.color(Color.valueOf("161a20"), 0.94f);
-                    Fill.square(cx, cy, r + 2f, 45f);
+                    Fill.square(cx, cy, sq, 45f);
                     Draw.color(Color.white, 0.95f);
-                    Lines.stroke(2f);
-                    Lines.poly(cx, cy, 4, r + 2f, 45f);
+                    Lines.stroke(2.2f);
+                    Lines.poly(cx, cy, 4, sq, 45f);
                 }else{
                     // 菱形：已解锁 = 淡黄描边，可选 = 灰白，不可选 = 暗红
                     Color line = unlocked ? Pal.accent : (sel ? Color.lightGray : Pal.remove);
                     Draw.color(Color.valueOf("10141a"), 0.9f);
                     Fill.poly(cx, cy, 4, r, 0f);
                     Draw.color(line, unlocked ? 0.95f : 0.7f);
-                    Lines.stroke(1.8f);
+                    Lines.stroke(3.2f); // 加宽的菱形边框
                     Lines.poly(cx, cy, 4, r, 0f);
                     // 内部小菱形装饰
                     Draw.color(line, 0.28f);
@@ -627,14 +629,18 @@ public class MrResearchDialog extends ResearchDialog {
                     Lines.poly(cx, cy, 4, r * 0.55f, 0f);
                 }
 
-                // 图标：选中时平滑放大
-                float target = selected ? nodeSize * 0.58f : nodeSize * 0.42f;
+                // 图标：等比缩放（与原版 resizeImage 的 fit 逻辑一致，方形拉伸会压歪非方形贴图），
+                // 默认 32px 与原版相同，选中时平滑放大
+                float target = selected ? 44f : 32f;
                 iconScale += (target - iconScale) * Mathf.clamp(0.22f * Time.delta);
                 arc.graphics.g2d.TextureRegion icon = tnode.selectable
                         ? tnode.node.content.uiIcon
                         : Icon.lock.getRegion();
+                float max = Math.max(icon.width, icon.height);
+                float iw = icon.width / max * iconScale;
+                float ih = icon.height / max * iconScale;
                 Draw.color(unlocked ? Color.white : sel ? Color.gray : Pal.gray);
-                Draw.rect(icon, cx, cy, iconScale, iconScale);
+                Draw.rect(icon, cx, cy, iw, ih);
                 Draw.reset();
             }
         }
