@@ -6,14 +6,35 @@ import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
+import arc.input.KeyCode;
+import arc.math.Interp;
 import arc.math.Mathf;
+import arc.math.geom.Rect;
 import arc.scene.Element;
-import arc.scene.ui.layout.Stack;
+import arc.scene.actions.RelativeTemporalAction;
+import arc.scene.event.InputEvent;
+import arc.scene.event.InputListener;
+import arc.scene.event.Touchable;
+import arc.scene.ui.ImageButton;
+import arc.scene.ui.TextButton.TextButtonStyle;
 import arc.scene.ui.layout.Scl;
+import arc.scene.ui.layout.Stack;
+import arc.util.Align;
 import arc.util.Log;
+import arc.util.Time;
 import arc.util.Tmp;
+import arc.util.Nullable;
+import mindustry.content.TechTree;
 import mindustry.content.TechTree.TechNode;
 import mindustry.game.EventType.ResearchEvent;
+import mindustry.gen.Icon;
+import mindustry.gen.Sounds;
+import mindustry.gen.Tex;
+import mindustry.graphics.Pal;
+import mindustry.type.ItemStack;
+import mindustry.ui.Fonts;
+import mindustry.ui.Styles;
+import mindustry.core.UI;
 import mindustry.ui.dialogs.ResearchDialog;
 import mindustry.ui.layout.BranchTreeLayout;
 import mindustry.ui.layout.BranchTreeLayout.TreeLocation;
@@ -21,17 +42,21 @@ import mindustry.ui.layout.TreeLayout.TreeNode;
 
 import java.util.Arrays;
 
+import static mindustry.Vars.*;
+import static mindustry.gen.Tex.*;
+
 /**
  * 原版科技树美化版（整体替换 ui.research）。
  *
  * 排列方式：
  *   - 沿用原版「根居中、左右两半分治」的 BranchTreeLayout 结构，
- *     但把节点间距 / 层间距放大（原版 20px 固定 → 按节点尺寸比例放大），
- *     整棵树垂直居中，打开 / 切换科技树时自动对准根节点；
+ *     间距与原版一致（20px），整棵树垂直居中，打开时自动对准根节点；
  *
  * 样子：
- *   - 科技树视图底层加 45° 几何网格 + 中央柔光（与主菜单风格统一）；
- *   - 全局强调色已由 MrUI 换为镜潮淡黄，连线随主题变色；
+ *   - 节点背景为菱形（镜潮几何风格）：已解锁 = 淡黄描边、可选 = 灰白、
+ *     不可选 = 暗红；
+ *   - 点击节点后：建筑图标平滑放大，菱形变为白色正方形；
+ *   - 视图底层加 45° 几何网格 + 中央柔光（与主菜单风格统一）；
  *
  * 解锁逻辑、多人同步、行星科技树切换等行为全部沿用原版 ResearchDialog。
  */
@@ -43,7 +68,7 @@ public class MrResearchDialog extends ResearchDialog {
     public MrResearchDialog(){
         super();
 
-        // 在科技树视图下面垫一层装饰背景（45° 网格 + 柔光）
+        // 替换视图为自绘版（菱形节点），并在底层垫装饰背景
         try{
             Element bg = new Element(){
                 @Override
@@ -51,6 +76,7 @@ public class MrResearchDialog extends ResearchDialog {
                     drawTreeBg();
                 }
             };
+            view = new MrView();
             if(cont.getCells().size > 0 && cont.getCells().first().get() instanceof Stack){
                 cont.clear();
                 cont.stack(bg, titleTable, view, itemDisplay).grow();
@@ -64,11 +90,14 @@ public class MrResearchDialog extends ResearchDialog {
                 titleTable.toFront();
             }catch(Throwable ignored){
             }
-            Log.err("[MirrorWorld] tech tree background install failed: " + t);
+            Log.err("[MirrorWorld] tech tree view install failed: " + t);
         }
 
         // 原版 shown 回调（treeLayout）先执行，此处紧随其后覆盖为美化布局
         shown(() -> {
+            if(view instanceof MrView mv){
+                mv.selBtn = null;
+            }
             pendingPan = true;
             beautifyLayout();
         });
@@ -98,9 +127,9 @@ public class MrResearchDialog extends ResearchDialog {
             LNode[] leftHalf = Arrays.copyOfRange(children, 0, Mathf.ceil(children.length / 2f));
             LNode[] rightHalf = Arrays.copyOfRange(children, Mathf.ceil(children.length / 2f), children.length);
 
-            // 间距：节点间隙 / 层间隙都按节点尺寸比例放大（原版固定 20px）
-            float nodeGap = nodeSize * 0.85f;
-            float levelGap = nodeSize * 1.0f;
+            // 间距与原版一致（原版固定 20px）
+            float nodeGap = 20f;
+            float levelGap = 20f;
 
             node.children = leftHalf;
             new BranchTreeLayout(){{
@@ -144,7 +173,7 @@ public class MrResearchDialog extends ResearchDialog {
                 miny = Math.min(n.y - n.height / 2f, miny);
                 maxy = Math.max(n.y + n.height / 2f, maxy);
             }
-            bounds = new arc.math.geom.Rect(minx, miny, maxx - minx, maxy - miny);
+            bounds = new Rect(minx, miny, maxx - minx, maxy - miny);
             bounds.y += nodeSize * 1.5f;
 
             if(pendingPan){
@@ -175,16 +204,438 @@ public class MrResearchDialog extends ResearchDialog {
         }
     }
 
-    /** 布局包装节点：比原版 LayoutNode 更大，拉开间距。 */
+    /** 布局包装节点（与原版 LayoutNode 一致）。 */
     class LNode extends TreeNode<LNode>{
         final ResearchDialog.TechTreeNode node;
 
         LNode(ResearchDialog.TechTreeNode node, LNode parent){
             this.node = node;
             this.parent = parent;
-            this.width = this.height = nodeSize * 1.3f;
+            this.width = this.height = nodeSize;
             if(node.children != null && node.children.length > 0){
                 children = arc.struct.Seq.with(node.children).map(t -> new LNode(t, this)).toArray(LNode.class);
+            }
+        }
+    }
+
+    /* ============================================================
+     *  自绘视图：菱形节点，点击后图标放大并变为白色正方形
+     * ============================================================ */
+
+    public class MrView extends View {
+        /** 当前选中（桌面悬停 / 手机点按）的节点 */
+        public NodeBtn selBtn;
+
+        @Override
+        public void rebuildAll(){
+            clear();
+            selBtn = null;
+            hoverNode = null;
+            infoTable.remove();
+            infoTable.clear();
+            infoTable.touchable = Touchable.enabled;
+
+            for(ResearchDialog.TechTreeNode node : nodes){
+                addChild(new NodeBtn(node));
+            }
+
+            // 手机端：点空白处取消选中
+            if(mobile){
+                addListener(new InputListener(){
+                    @Override
+                    public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
+                        if(pointer == -1) return false;
+                        Element e = Core.scene.hit(Core.input.mouseX(pointer), Core.input.mouseY(pointer), true);
+                        if(e == MrView.this){
+                            selBtn = null;
+                            rebuildInfo();
+                        }
+                        return false;
+                    }
+                });
+            }
+
+            setOrigin(Align.center);
+            setTransform(true);
+            released(() -> moved = false);
+        }
+
+        @Override
+        public void drawChildren(){
+            clamp();
+            super.drawChildren(); // 原版连线 + 自绘节点按钮
+        }
+
+        /** 视图拖拽范围约束（照抄原版 View.clamp）。 */
+        void clamp(){
+            float pad = nodeSize;
+
+            float ox = width / 2f, oy = height / 2f;
+            float rx = bounds.x + panX + ox, ry = panY + oy + bounds.y;
+            float rw = bounds.width, rh = bounds.height;
+            rx = Mathf.clamp(rx, -rw + pad, Core.graphics.getWidth() - pad);
+            ry = Mathf.clamp(ry, -rh + pad, Core.graphics.getHeight() - pad);
+            panX = rx - bounds.x - ox;
+            panY = ry - bounds.y - oy;
+        }
+
+        boolean myLocked(TechNode node){
+            return !node.content.unlockedHost();
+        }
+
+        boolean mySelectable(TechNode node){
+            return node.content.unlockedHost() || !node.objectives.contains(i -> !i.complete());
+        }
+
+        boolean myCanSpend(TechNode node){
+            if(!mySelectable(node) || net.client()) return false;
+
+            if(node.requirements.length == 0) return true;
+
+            for(int i = 0; i < node.requirements.length; i++){
+                if(node.finishedRequirements[i].amount < node.requirements[i].amount && items.has(node.requirements[i].item)){
+                    return true;
+                }
+            }
+
+            return node.content.locked();
+        }
+
+        void myCheckNodes(ResearchDialog.TechTreeNode node){
+            boolean locked = myLocked(node.node);
+            if(!locked && (node.parent == null || node.parent.visible)) node.visible = true;
+            node.selectable = mySelectable(node.node);
+            for(ResearchDialog.TechTreeNode l : node.children){
+                l.visible = !locked && l.parent.visible;
+                myCheckNodes(l);
+            }
+            itemDisplay.rebuild(items);
+        }
+
+        void myCheckMargin(){
+            boolean showSelect = TechTree.roots.count(node -> !(node.requiresUnlock && !node.content.unlockedHost())) > 1;
+            if(Core.graphics.isPortrait() && showSelect){
+                itemDisplay.marginTop(60f);
+            }else{
+                itemDisplay.marginTop(0f);
+            }
+            itemDisplay.invalidate();
+            itemDisplay.layout();
+        }
+
+        void spend(TechNode node){
+            if(net.client()) return;
+
+            boolean complete = true;
+
+            boolean[] shine = new boolean[node.requirements.length];
+            boolean[] usedShine = new boolean[content.items().size];
+
+            for(int i = 0; i < node.requirements.length; i++){
+                ItemStack req = node.requirements[i];
+                ItemStack completed = node.finishedRequirements[i];
+
+                int used = Math.max(Math.min(req.amount - completed.amount, items.get(req.item)), 0);
+                items.remove(req.item, used);
+                completed.amount += used;
+
+                if(used > 0){
+                    shine[i] = true;
+                    usedShine[req.item.id] = true;
+                }
+
+                if(completed.amount < req.amount){
+                    complete = false;
+                }
+            }
+
+            if(complete){
+                unlock(node);
+            }
+
+            node.save();
+
+            Core.scene.act();
+            rebuildInfo(shine);
+            itemDisplay.rebuild(items, usedShine);
+            myCheckMargin();
+        }
+
+        void unlock(TechNode node){
+            node.content.unlock();
+
+            TechNode parent = node.parent;
+            while(parent != null){
+                parent.content.unlock();
+                parent = parent.parent;
+            }
+
+            myCheckNodes(root);
+            selBtn = null;
+            beautifyLayout();
+            rebuildInfo();
+            Core.scene.act();
+            Sounds.uiUnlock.play();
+            Events.fire(new ResearchEvent(node.content));
+        }
+
+        void rebuildInfo(){
+            rebuildInfo(null);
+        }
+
+        /** 信息面板（照抄原版 View.rebuild，样式微调）。 */
+        void rebuildInfo(@Nullable boolean[] shine){
+            NodeBtn button = selBtn;
+
+            infoTable.remove();
+            infoTable.clear();
+            infoTable.update(null);
+            infoTable.touchable = Touchable.enabled;
+
+            if(button == null) return;
+
+            TechNode node = button.tnode.node;
+
+            infoTable.addListener(new InputListener(){
+                @Override
+                public void exit(InputEvent event, float x, float y, int pointer, Element fromActor){
+                    Element e = Core.scene.hit(Core.input.mouseX(pointer == -1 ? 0 : pointer), Core.input.mouseY(pointer == -1 ? 0 : pointer), true);
+
+                    if(selBtn == button && !(e != null && (e == infoTable || e.isDescendantOf(infoTable) || e == button || e.isDescendantOf(button))) && (Core.app.isDesktop() || pointer == 0)){
+                        selBtn = null;
+                        rebuildInfo();
+                    }
+                }
+            });
+
+            infoTable.update(() -> infoTable.setPosition(button.x + button.getWidth(), button.y + button.getHeight(), Align.topLeft));
+
+            infoTable.left();
+            infoTable.background(Tex.button).margin(8f);
+
+            boolean selectable = mySelectable(node);
+
+            infoTable.table(b -> {
+                b.left();
+                b.margin(0).left().defaults().left();
+
+                if(selectable){
+                    b.button(Icon.info, Styles.flati, () -> ui.content.show(node.content)).growY().width(50f);
+                }
+                b.add().grow();
+                b.table(desc -> {
+                    desc.left().defaults().left();
+                    desc.add(selectable ? node.content.localizedName : "[accent]???");
+                    desc.row();
+                    if(myLocked(node)){
+
+                        if(net.client()){
+                            desc.add("@locked").color(Pal.remove);
+                        }else{
+                            desc.table(t -> {
+                                t.left();
+                                if(selectable){
+
+                                    if(arc.util.Structs.contains(node.finishedRequirements, s -> s.amount > 0)){
+                                        float sum = 0f, used = 0f;
+                                        boolean shiny = false;
+
+                                        for(int i = 0; i < node.requirements.length; i++){
+                                            sum += node.requirements[i].item.cost * node.requirements[i].amount;
+                                            used += node.finishedRequirements[i].item.cost * node.finishedRequirements[i].amount;
+                                            if(shine != null) shiny |= shine[i];
+                                        }
+
+                                        var label = t.add(Core.bundle.format("research.progress", Math.min((int)(used / sum * 100), 99))).left().get();
+
+                                        if(shiny){
+                                            label.setColor(Pal.accent);
+                                            label.actions(arc.scene.actions.Actions.color(Color.lightGray, 0.75f, Interp.fade));
+                                        }else{
+                                            label.setColor(Color.lightGray);
+                                        }
+
+                                        t.row();
+                                    }
+
+                                    for(int i = 0; i < node.requirements.length; i++){
+                                        ItemStack req = node.requirements[i];
+                                        ItemStack completed = node.finishedRequirements[i];
+
+                                        if(req.amount <= completed.amount) continue;
+                                        boolean shiny = shine != null && shine[i];
+
+                                        t.table(list -> {
+                                            int reqAmount = req.amount - completed.amount;
+
+                                            list.left();
+                                            list.image(req.item.uiIcon).size(8 * 3).padRight(3);
+                                            list.add(req.item.localizedName).color(Color.lightGray);
+                                            var label = list.label(() -> " " +
+                                            UI.formatAmount(Math.min(items.get(req.item), reqAmount)) + " / "
+                                            + UI.formatAmount(reqAmount)).get();
+
+                                            Color targetColor = items.has(req.item) ? Color.lightGray : Color.scarlet;
+
+                                            if(shiny){
+                                                label.setColor(Pal.accent);
+                                                label.actions(arc.scene.actions.Actions.color(targetColor, 0.75f, Interp.fade));
+                                            }else{
+                                                label.setColor(targetColor);
+                                            }
+
+                                        }).fillX().left();
+                                        t.row();
+                                    }
+                                }else if(node.objectives.size > 0){
+                                    t.table(r -> {
+                                        r.add("@complete").colspan(2).left();
+                                        r.row();
+                                        for(var o : node.objectives){
+                                            if(o.complete()) continue;
+
+                                            r.add("> " + o.display()).color(Color.lightGray).left();
+                                            r.image(o.complete() ? Icon.ok : Icon.cancel, o.complete() ? Color.lightGray : Color.scarlet).padLeft(3);
+                                            r.row();
+                                        }
+                                    });
+                                    t.row();
+                                }
+                            });
+                        }
+                    }else{
+                        desc.add("@completed");
+                    }
+                }).pad(9).left().growX();
+
+                if(mobile && myLocked(node) && !net.client()){
+                    b.row();
+                    b.button("@research", Icon.ok, new TextButtonStyle(){{
+                        disabled = Tex.button;
+                        font = Fonts.def;
+                        fontColor = Color.white;
+                        disabledFontColor = Color.gray;
+                        up = buttonOver;
+                        over = buttonDown;
+                    }}, () -> spend(node)).disabled(i -> !myCanSpend(node)).growX().height(44f).colspan(3);
+                }
+            }).growX().left();
+
+            infoTable.row();
+            if(node.content.description != null && node.content.inlineDescription && selectable){
+                infoTable.table(t -> t.margin(3f).left().labelWrap(node.content.displayDescription()).color(Color.lightGray)
+                .minWidth(node.content.displayDescription().length() > 20 ? 270f : 0f).growX()).fillX();
+            }
+
+            addChild(infoTable);
+
+            myCheckMargin();
+            Core.app.post(() -> myCheckMargin());
+
+            infoTable.pack();
+            infoTable.act(Core.graphics.getDeltaTime());
+        }
+
+        /** 科技节点按钮：菱形背景，选中时图标放大、背景变为白色正方形。 */
+        class NodeBtn extends ImageButton {
+            final ResearchDialog.TechTreeNode tnode;
+            float iconScale;
+
+            NodeBtn(ResearchDialog.TechTreeNode node){
+                super(node.node.content.uiIcon, Styles.nodei);
+                this.tnode = node;
+                this.iconScale = nodeSize * 0.42f;
+                setSize(nodeSize);
+
+                update(() -> {
+                    setDisabled(net.client() && !mobile);
+                    visible = tnode.visible;
+                    float offset = (Core.graphics.getHeight() % 2) / 2f;
+                    setPosition(node.x + panX + width / 2f, node.y + panY + height / 2f + offset, Align.center);
+                });
+
+                if(!net.client()){
+                    clicked(() -> {
+                        if(moved) return;
+
+                        if(mobile){
+                            selBtn = this;
+                            rebuildInfo();
+                            float right = infoTable.getRight();
+                            if(right > Core.graphics.getWidth()){
+                                float moveBy = right - Core.graphics.getWidth();
+                                addAction(new RelativeTemporalAction(){
+                                    {
+                                        setDuration(0.1f);
+                                        setInterpolation(Interp.fade);
+                                    }
+
+                                    @Override
+                                    protected void updateRelative(float percentDelta){
+                                        panX -= moveBy * percentDelta;
+                                    }
+                                });
+                            }
+                        }else if(myCanSpend(node.node) && myLocked(node.node)){
+                            spend(node.node);
+                        }
+                    });
+                }
+
+                hovered(() -> {
+                    if(!mobile && selBtn != this && tnode.visible){
+                        selBtn = this;
+                        rebuildInfo();
+                    }
+                });
+                exited(() -> {
+                    if(!mobile && selBtn == this && !infoTable.hasMouse() && !this.hasMouse()){
+                        selBtn = null;
+                        rebuildInfo();
+                    }
+                });
+                touchable(() -> !tnode.visible ? Touchable.disabled : Touchable.enabled);
+            }
+
+            @Override
+            public void draw(){
+                boolean selected = selBtn == this;
+                boolean unlocked = !myLocked(tnode.node);
+                boolean sel = mySelectable(tnode.node) || net.client();
+
+                float cx = x + width / 2f, cy = y + height / 2f;
+                float r = nodeSize * 0.40f;
+
+                if(selected){
+                    // 白色正方形：深色内芯 + 纯白描边
+                    Draw.color(Color.valueOf("161a20"), 0.94f);
+                    Fill.square(cx, cy, r + 2f, 45f);
+                    Draw.color(Color.white, 0.95f);
+                    Lines.stroke(2f);
+                    Lines.poly(cx, cy, 4, r + 2f, 45f);
+                }else{
+                    // 菱形：已解锁 = 淡黄描边，可选 = 灰白，不可选 = 暗红
+                    Color line = unlocked ? Pal.accent : (sel ? Color.lightGray : Pal.remove);
+                    Draw.color(Color.valueOf("10141a"), 0.9f);
+                    Fill.poly(cx, cy, 4, r, 0f);
+                    Draw.color(line, unlocked ? 0.95f : 0.7f);
+                    Lines.stroke(1.8f);
+                    Lines.poly(cx, cy, 4, r, 0f);
+                    // 内部小菱形装饰
+                    Draw.color(line, 0.28f);
+                    Lines.stroke(1f);
+                    Lines.poly(cx, cy, 4, r * 0.55f, 0f);
+                }
+
+                // 图标：选中时平滑放大
+                float target = selected ? nodeSize * 0.58f : nodeSize * 0.42f;
+                iconScale += (target - iconScale) * Mathf.clamp(0.22f * Time.delta);
+                arc.graphics.g2d.TextureRegion icon = tnode.selectable
+                        ? tnode.node.content.uiIcon
+                        : Icon.lock.getRegion();
+                Draw.color(unlocked ? Color.white : sel ? Color.gray : Pal.gray);
+                Draw.rect(icon, cx, cy, iconScale, iconScale);
+                Draw.reset();
             }
         }
     }

@@ -24,6 +24,11 @@ public class MrTechTree {
         if(loaded) return;
         loaded = true;
 
+        // 反地球行星与根核心默认解锁（与原版 serpulo / erekir 的 alwaysUnlocked = true 一致），
+        // 其余模组方块仍需通过科技树逐级解锁
+        antichthon.alwaysUnlocked = true;
+        coreEcho.alwaysUnlocked = true;
+
         antichthon.techTree = TechTree.nodeRoot("antichthon", coreEcho, () -> {
 
             /* ================= 核心 ================= */
