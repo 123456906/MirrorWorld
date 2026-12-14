@@ -25,13 +25,13 @@ import arc.util.Time;
 import mindustry.Vars;
 import mindustry.content.Items;
 import mindustry.entities.Units;
+import mindustry.entities.bullet.BasicBulletType;
 import mindustry.gen.Building;
 import mindustry.gen.Groups;
 import mindustry.gen.Tex;
 import mindustry.gen.Unit;
 import MirrorWorld.content.MrFx;
 import MirrorWorld.content.MrItems;
-import MirrorWorld.content.MrMatrix;
 import mindustry.type.Category;
 import mindustry.type.Item;
 import mindustry.type.ItemStack;
@@ -241,7 +241,7 @@ public class MrCustomTech {
             public TechData data;
             public TextureRegion tex;
             public Texture texSource;
-            public MrMatrix.DigitBullet bulletTemplate;
+            public BasicBulletType bulletTemplate;
             public float shootT;
             public float repairT;
 
@@ -279,9 +279,7 @@ public class MrCustomTech {
 
                 bulletTemplate = null;
                 if(d.purpose == 0){
-                    MrMatrix.DigitBullet b = new MrMatrix.DigitBullet();
-                    b.damage = 8f + d.strength * 6.5f;
-                    b.speed = 5.5f + d.strength * 0.35f;
+                    BasicBulletType b = new BasicBulletType(5.5f + d.strength * 0.35f, 8f + d.strength * 6.5f);
                     float range = 90f + d.strength * 24f;
                     b.lifetime = range / b.speed;
                     b.statusDuration = 100f + d.strength * 20f;

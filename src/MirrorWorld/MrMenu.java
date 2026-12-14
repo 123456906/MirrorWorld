@@ -600,23 +600,24 @@ public class MrMenu extends MenuRenderer {
             float p = t / rippleLife;
             float fp = 1f - (1f - p) * (1f - p); // finpow
             float rot = Time.time * 4f;
-            float r = (6f + 16f * fp) * s;
+            // 游戏外触屏特效整体放大 2.5 倍
+            float r = (15f + 40f * fp) * s;
 
             try{
                 // 黄色软光晕（模糊层）
                 for(int k = 1; k <= 4; k++){
                     Draw.color(MrFx.darkYellow, 0.055f / k);
-                    Fill.poly(rx, ry, 4, r * 0.6f + k * 2.6f * s, rot + k * 3f);
+                    Fill.poly(rx, ry, 4, r * 0.6f + k * 6.5f * s, rot + k * 3f);
                 }
 
                 // 亮层：白色菱形描边
                 Draw.color(Color.white, 0.75f * (1f - p));
-                Lines.stroke((1.6f * (1f - p) + 0.2f) * s);
+                Lines.stroke((3.2f * (1f - p) + 0.4f) * s);
                 Lines.poly(rx, ry, 4, r, rot);
 
                 // 内层：反向旋转的黄菱形
                 Draw.color(MrFx.darkYellow, 0.5f * (1f - p));
-                Lines.stroke(1f * (1f - p) * s);
+                Lines.stroke(2f * (1f - p) * s);
                 Lines.poly(rx, ry, 4, r * 0.55f, -rot + 45f);
             }catch(Throwable ignored){
             }
@@ -640,6 +641,9 @@ public class MrMenu extends MenuRenderer {
                 @Override
                 public Element hit(float x, float y, boolean touchable){
                     if(!touchable || this.touchable == Touchable.disabled) return null;
+                    // 点击落在菜单按钮上时让位——竖屏行星拖拽圈与按钮重叠，
+                    // 之前拖拽圈吞掉触摸导致竖屏上半部分按钮点不动
+                    if(hitButton(x, y) >= 0) return null;
                     float[] m = planetMetrics(Core.graphics.getWidth(), Core.graphics.getHeight());
                     return Mathf.within(x, y, m[0], m[1], m[2] * 2.6f) ? this : null;
                 }
