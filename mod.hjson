@@ -21,3 +21,8 @@ minGameVersion: 158
 
 #this is a java mod
 java: true
+
+#skip runtime sprite bleeding & icon regeneration: drastically reduces Pixmap
+#pixel-copy workload during loading (avoids the Temurin 25.0.1 AVX-512 JIT bug
+#that crashes desktop startup during atlas repacking)
+pregenerated: true
