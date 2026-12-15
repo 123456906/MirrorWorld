@@ -66,6 +66,10 @@ public class MrMatrix {
             recoil = 2f;
 
             // 蓄力-攻击循环：全部使用 TurretBuild 现成字段（蓄力 2 秒）
+            // 关键：linearWarmup=false 时热身用 lerpDelta 指数渐近，数学上永远到不了 1.0，
+            // minWarmup=1 会导致永久无法开火；linearWarmup=true 用 approachDelta 可精确到达 1
+            linearWarmup = true;
+            shootWarmupSpeed = 1f / 120f; // 2 秒线性热身到满档
             minWarmup = 1f;
             warmupMaintainTime = 120f;
             reload = 1f;
@@ -77,7 +81,7 @@ public class MrMatrix {
             alwaysShooting = false;
 
             shootType = new DigitBullet();
-            consumePower(3.5f);
+            consumePower(2.5f);
         }};
     }
 
