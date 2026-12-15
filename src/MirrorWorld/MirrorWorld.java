@@ -9,6 +9,7 @@ import MirrorWorld.content.MrFx;
 import MirrorWorld.content.MrTechTree;
 import MirrorWorld.content.MrUnits;
 import MirrorWorld.content.MirrorSystemPlanets;
+import MirrorWorld.content.MrMatrix;
 import MirrorWorld.content.MrStatus;
 import MirrorWorld.content.PrecursorTeam;
 import arc.*;
@@ -528,6 +529,7 @@ public class MirrorWorld extends Mod {
         MrBlocks.load();
         CoreLauncher.loadContent();
         MrStatus.load();
+        MrMatrix.load();
         MrCustomTech.load();
         MrCustomTech.initGfx();
         AntichthonBlocks.load();
