@@ -1,0 +1,31 @@
+The mod 'MirrorWorld' (mirror-world) has caused Mindustry to crash.
+Version: release build 160.7 (Built October 7, 2026 20:17 PM)
+Date: 十二月 16, 2026 15:14:44 下午
+OS: Linux x (aarch64)
+GL Version: GLES 3.2.0 / ARM / Mali-G610 / OpenGL ES 3.2 v1.r42p0-01eac0.b986a1893affa87c26d7e00f04c69971
+Android API level: 31
+Java Version: 0
+Runtime Available Memory: 512mb
+Cores: 8
+Likely Cause: MirrorWorld (mirror-world v3.0.4)
+Mods: mirror-world:3.0.4
+
+
+java.lang.IllegalArgumentException: Shaders cannot be set while sorting is enabled. Set shaders inside Draw.run(...).
+	at arc.graphics.g2d.SpriteBatch.setShader(SpriteBatch.java:14)
+	at arc.graphics.g2d.Draw.shader(Draw.java:2)
+	at arc.graphics.g2d.Draw.shader(Draw.java:1)
+	at mindustry.graphics.Drawf.construct(Drawf.java:19)
+	at mindustry.graphics.Drawf.construct(Drawf.java:13)
+	at mindustry.graphics.Drawf.construct(Drawf.java:12)
+	at mindustry.graphics.Drawf.construct(Drawf.java:1)
+	at MirrorWorld.content.CoreMirrorBlock$MirrorBuild.draw(CoreMirrorBlock.java:148)
+	at mindustry.world.Block.drawBase(Block.java:5)
+	at mindustry.graphics.BlockRenderer.drawBlocks(BlockRenderer.java:94)
+	at mindustry.core.Renderer.draw(Renderer.java:566)
+	at mindustry.core.Renderer.update(Renderer.java:440)
+	at arc.ApplicationCore.update(ApplicationCore.java:9)
+	at mindustry.ClientLauncher.update(ClientLauncher.java:193)
+	at arc.backend.android.AndroidGraphics.onDrawFrame(AndroidGraphics.java:132)
+	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1620)
+	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1294)
