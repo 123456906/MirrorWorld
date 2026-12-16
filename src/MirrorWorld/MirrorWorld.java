@@ -20,6 +20,7 @@ import arc.scene.Element;
 import arc.scene.actions.Actions;
 import arc.scene.event.ClickListener;
 import arc.scene.event.InputEvent;
+import arc.scene.style.TextureRegionDrawable;
 import arc.scene.ui.CheckBox;
 import arc.scene.ui.Dialog;
 import arc.scene.ui.Image;
@@ -34,6 +35,7 @@ import mindustry.content.Planets;
 import mindustry.ctype.UnlockableContent;
 import mindustry.game.EventType.*;
 import mindustry.gen.Building;
+import mindustry.gen.Icon;
 import mindustry.gen.Unit;
 import mindustry.graphics.Pal;
 import mindustry.mod.*;
@@ -85,6 +87,7 @@ public class MirrorWorld extends Mod {
 
         Events.on(ClientLoadEvent.class, e -> {
             MrUI.init();
+            installAntichthonIcon();
             MrMenu.install();
             MrMenu.installDeco();
             installResearchDialog();
@@ -99,6 +102,24 @@ public class MirrorWorld extends Mod {
                 Time.runTask(10f, this::showLauncherDialog);
             }
         });
+    }
+
+    /** 用自定义贴图替换安通提克（A星）在星图星球列表中的图标。 */
+    private void installAntichthonIcon() {
+        try {
+            TextureRegion region = Core.atlas.find("mirror-world-antichthon-icon");
+            if (region == null || !region.found()) {
+                Log.err("[MirrorWorld] antichthon icon region not found");
+                return;
+            }
+            TextureRegionDrawable drawable = new TextureRegionDrawable(region);
+            Icon.icons.put("antichthon-icon", drawable);
+            Icon.icons.put("antichthon-iconSmall", drawable);
+            MirrorSystemPlanets.antichthon.icon = "antichthon-icon";
+            Log.info("[MirrorWorld] antichthon planet icon installed");
+        } catch (Throwable t) {
+            Log.err("[MirrorWorld] antichthon icon install failed: " + t);
+        }
     }
 
     /** 供菜单按钮打开镜界导览。 */
