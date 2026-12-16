@@ -14,8 +14,8 @@ import mindustry.ui.Styles;
 
 /**
  * 镜界 UI 主题：
- *   - 八角 45° 切角边框（白色外框 + 中性灰内芯）；
- *     主界面按钮使用原厚度边框，其余 UI 面板使用细边框；
+ *   - 八角 45° 切角边框（白色外框 + 黑色左右竖边 + 深灰内芯）；
+ *     主界面按钮 5px 边框，其余 UI 面板 3px 边框；
  *     原版自带样式（Styles.*）不做任何改动；
  *   - 全局强调色为暖色（ffd37f）。
  */
@@ -23,10 +23,10 @@ public final class MrUI {
 
     /** 暖色强调 */
     public static final Color mirrorAccent = Color.valueOf("ffd37f");
-    /** 面板填充色（中性灰，饱和度 0） */
-    public static final Color glassFill = Color.valueOf("242424");
+    /** 面板填充色（深灰，饱和度 0） */
+    public static final Color glassFill = Color.valueOf("141414");
     /** 面板亮层填充色 */
-    public static final Color glassFillOver = Color.valueOf("2f2f2f");
+    public static final Color glassFillOver = Color.valueOf("1f1f1f");
     /** 边框白 */
     public static final Color frameWhite = Color.valueOf("f2f2f2");
     /** 竖边黑 */
@@ -41,9 +41,9 @@ public final class MrUI {
     public static Drawable panelGlassDim;
 
     /** 主界面边框厚度（像素） */
-    private static final int MAIN_BORDER = 4;
+    private static final int MAIN_BORDER = 5;
     /** 其余 UI 边框厚度（像素） */
-    private static final int SUB_BORDER = 2;
+    private static final int SUB_BORDER = 3;
 
     private static boolean inited;
 
@@ -65,12 +65,12 @@ public final class MrUI {
 
         try{
             // 主界面按钮：粗边框（原样恢复）
-            btnGlass = octPanel(Color.valueOf("2b2b2b"), frameWhite, MAIN_BORDER, 18);
+            btnGlass = octPanel(Color.valueOf("1a1a1a"), frameWhite, MAIN_BORDER, 18);
             btnGlassOver = octPanel(glassFillOver, mirrorAccent, MAIN_BORDER, 18);
-            btnGlassDown = octPanel(Color.valueOf("161616"), mirrorAccent, MAIN_BORDER, 18);
+            btnGlassDown = octPanel(Color.valueOf("0c0c0c"), mirrorAccent, MAIN_BORDER, 18);
             // 其余 UI 面板：细边框
             panelGlass = octPanel(glassFill, frameWhite, SUB_BORDER, 20);
-            panelGlassDim = octPanel(Color.valueOf("1b1b1b"), Color.valueOf("8c8c8c"), SUB_BORDER, 20);
+            panelGlassDim = octPanel(Color.valueOf("0f0f0f"), Color.valueOf("8c8c8c"), SUB_BORDER, 20);
         }catch(Throwable t){
             Log.err("[MirrorWorld] oct border init failed, fallback to vanilla styles: " + t);
             panelGlass = Styles.black6;
@@ -104,12 +104,21 @@ public final class MrUI {
 
         int fillColor = Color.rgba8888(fill.r, fill.g, fill.b, fill.a);
         int borderColor = Color.rgba8888(border.r, border.g, border.b, border.a);
+        int edgeColor = Color.rgba8888(edgeBlack.r, edgeBlack.g, edgeBlack.b, edgeBlack.a);
         int innerChamfer = Math.max(1, chamfer - borderWidth);
+        int verticalTop = pad + chamfer, verticalBottom = size - 1 - pad - chamfer;
 
         for(int y = 0; y < size; y++){
             for(int x = 0; x < size; x++){
                 if(!inOct(x, y, size, pad, chamfer)) continue;
-                p.set(x, y, inOct(x, y, size, pad + borderWidth, innerChamfer) ? fillColor : borderColor);
+                if(inOct(x, y, size, pad + borderWidth, innerChamfer)){
+                    p.set(x, y, fillColor);
+                }else{
+                    // 左右两条竖边用黑色，其余描边（上下边与四角斜边）保持指定颜色
+                    boolean vertical = (x < pad + borderWidth || x > size - 1 - pad - borderWidth)
+                            && y >= verticalTop && y <= verticalBottom;
+                    p.set(x, y, vertical ? edgeColor : borderColor);
+                }
             }
         }
 
