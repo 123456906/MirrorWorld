@@ -299,16 +299,6 @@ public class MrMenu extends MenuRenderer {
             Log.err("[MirrorWorld] menu background replacement failed: " + t);
         }
 
-        // 新 logo 比例较高，按原版菜单尺寸等比缩小，避免与下方按钮重叠
-        try{
-            arc.graphics.g2d.TextureRegion logoRegion = Core.atlas.find("logo");
-            if(logoRegion != null && logoRegion.found()){
-                logoRegion.scale = 0.26f;
-            }
-        }catch(Throwable t){
-            Log.err("[MirrorWorld] logo scale failed: " + t);
-        }
-
         // 自绘按钮层（桌面 / 横屏 / 竖屏统一处理）
         installButtons();
         hideVanillaButtons();

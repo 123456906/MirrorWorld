@@ -43,7 +43,7 @@ public final class MrUI {
     /** 主界面边框厚度（像素） */
     private static final int MAIN_BORDER = 4;
     /** 其余 UI 边框厚度（像素） */
-    private static final int SUB_BORDER = 1;
+    private static final int SUB_BORDER = 2;
 
     private static boolean inited;
 
