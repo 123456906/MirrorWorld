@@ -3,11 +3,14 @@ package MirrorWorld.content;
 import arc.Core;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
+import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
 import arc.math.Mathf;
 import arc.scene.ui.layout.Table;
 import arc.util.Time;
+import arc.util.Tmp;
 import mindustry.game.Team;
 import mindustry.gen.Building;
 import mindustry.gen.Groups;
@@ -28,10 +31,12 @@ import static mindustry.Vars.ui;
  *
  * 规则：
  *   1. 每张地图 / 每个区块最多只能建造同型号的一台，可随时拆除；
- *   2. 只有建造了发射器的区块，才允许把核心发射到相邻 / 更远的区块；
+ *   2. 只有建造了发射器且其处于运转状态（已输入资源与电力）的区块，
+ *      才允许把核心发射到相邻 / 更远的区块；
  *   3. 发射范围随型号变大：小型 1 跳、中型 2 跳、大型 3 跳、终极全星球；
  *   4. 每档只能发射不大于自身尺寸的核心（4/5/6/7，即 4x4、5x5、6x6、7x7 及以下）。
  *
+ * 视觉模仿原版行星发射终端（Accelerator）：四向箭头叠层 + 运转时的双层旋转方框/箭头。
  * 判定与存档逻辑在 {@link CoreLaunchers}。
  */
 public class CoreLauncher extends Block {
@@ -47,18 +52,29 @@ public class CoreLauncher extends Block {
     /** 可发射的核心最大边长（4 表示 4x4 及以下）。 */
     public int maxCoreSize = 4;
 
-    public Color glowColor = Color.valueOf("8fe4ff");
-    public Color ringColor = Color.valueOf("ffd24a");
+    /** 暖色低饱和配色（与整体暖灰风格一致） */
+    public Color glowColor = Color.valueOf("efe6d4");
+    public Color ringColor = Color.valueOf("d8c8a8");
+
+    /** 原版发射终端箭头贴图 */
+    public TextureRegion arrowRegion;
 
     public CoreLauncher(String name){
         super(name);
         update = true;
         solid = true;
+        hasItems = true;
+        itemCapacity = 60;
         configurable = true;
         saveConfig = false;
-        hasItems = false;
         canOverdrive = false;
         squareSprite = false;
+    }
+
+    @Override
+    public void load(){
+        super.load();
+        arrowRegion = Core.atlas.find("launch-arrow");
     }
 
     public static void loadContent(){
@@ -73,13 +89,16 @@ public class CoreLauncher extends Block {
             launcherLevel = 1;
             sectorRange = 1;
             maxCoreSize = 4;
-            glowColor = Color.valueOf("8fe4ff");
-            ringColor = Color.valueOf("ffd24a");
+            glowColor = Color.valueOf("efe6d4");
+            ringColor = Color.valueOf("d8c8a8");
             requirements(Category.effect, ItemStack.with(
                     mirrorShard, 400,
                     facetPlate, 250,
                     prismCrystal, 120
             ));
+            // 运转输入：电力 + 资源
+            consumePower(1.5f);
+            consumeItems(ItemStack.with(mirrorShard, 1));
         }};
 
         medium = new CoreLauncher("core-launcher-medium"){{
@@ -88,14 +107,16 @@ public class CoreLauncher extends Block {
             launcherLevel = 2;
             sectorRange = 2;
             maxCoreSize = 5;
-            glowColor = Color.valueOf("b39dff");
-            ringColor = Color.valueOf("ffd24a");
+            glowColor = Color.valueOf("efe6d4");
+            ringColor = Color.valueOf("dccdae");
             requirements(Category.effect, ItemStack.with(
                     facetPlate, 900,
                     prismCrystal, 600,
                     mirrorAlloy, 300,
                     echoChip, 200
             ));
+            consumePower(3f);
+            consumeItems(ItemStack.with(facetPlate, 1, prismCrystal, 1));
         }};
 
         large = new CoreLauncher("core-launcher-large"){{
@@ -104,14 +125,16 @@ public class CoreLauncher extends Block {
             launcherLevel = 3;
             sectorRange = 3;
             maxCoreSize = 6;
-            glowColor = Color.valueOf("8fd8e8");
-            ringColor = Color.valueOf("ffb02e");
+            glowColor = Color.valueOf("efe6d4");
+            ringColor = Color.valueOf("e4d6b8");
             requirements(Category.effect, ItemStack.with(
                     prismCrystal, 1400,
                     mirrorAlloy, 900,
                     phaseGlass, 450,
                     echoChip, 500
             ));
+            consumePower(5f);
+            consumeItems(ItemStack.with(mirrorAlloy, 1, echoChip, 1));
         }};
 
         finalLauncher = new CoreLauncher("core-launcher-final"){{
@@ -121,8 +144,8 @@ public class CoreLauncher extends Block {
             launcherLevel = 4;
             sectorRange = 0; // 0 => 全星球
             maxCoreSize = 7;
-            glowColor = Color.valueOf("ffd24a");
-            ringColor = Color.valueOf("ffb02e");
+            glowColor = Color.valueOf("efe6d4");
+            ringColor = Color.valueOf("f0e2c0");
             requirements(Category.effect, ItemStack.with(
                     voidOre, 1600,
                     abyssCore, 600,
@@ -130,6 +153,8 @@ public class CoreLauncher extends Block {
                     veilFiber, 800,
                     echoChip, 900
             ));
+            consumePower(8f);
+            consumeItems(ItemStack.with(abyssCore, 1, resonantAlloy, 2));
         }};
 
         CoreLaunchers.init();
@@ -158,15 +183,42 @@ public class CoreLauncher extends Block {
     public class CoreLauncherBuild extends Building {
 
         public float time;
+        /** 运转强度（跟随 efficiency 平滑，仿原版发射终端 heat） */
+        public float heat;
+        public float statusLerp;
+        /** 资源消耗节拍器：每满 60 刻消耗一次 */
+        public float consTimer;
 
         public int launcherLevel(){
             return CoreLauncher.this.launcherLevel;
         }
 
+        /** 是否处于可发射状态：必须同时满足供电与资源输入 */
+        public boolean active(){
+            return efficiency > 0.01f;
+        }
+
         @Override
         public void updateTile(){
-            time += Time.delta * (0.5f + efficiency);
+            boolean act = active();
+
+            if(act){
+                // 每 60 刻触发一次物品消耗（consumeItems 的消耗量即为每秒用量）
+                consTimer += edelta();
+                while(consTimer >= 60f){
+                    consTimer -= 60f;
+                    consume();
+                }
+                time += Time.delta * (0.5f + efficiency);
+            }else{
+                consTimer = 0f;
+                // 断电/断料时缓慢退回待机相位
+                time += Time.delta * 0.15f;
+            }
             if(time > 3600f) time %= 3600f;
+
+            heat = Mathf.lerpDelta(heat, act ? 1f : 0f, 0.05f);
+            statusLerp = Mathf.lerpDelta(statusLerp, power == null ? 0f : power.status, 0.05f);
         }
 
         @Override
@@ -174,51 +226,69 @@ public class CoreLauncher extends Block {
             super.draw();
 
             float z = Draw.z();
-            Draw.z(Layer.blockAdditive);
-
             float base = block.size * 4f;
             float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 24f, 1f);
 
-            // ---- 暗层：琥珀黄，宽线低透明，多层叠加近似高斯模糊 ----
-            for(int i = 0; i < 3; i++){
-                Draw.color(ringColor, 0.05f + 0.045f * pulse);
-                Lines.stroke(7f - i * 2f);
-                Lines.square(x, y, base * (0.70f + i * 0.16f), 45f + time * (0.35f + i * 0.12f));
-            }
-            Draw.color(ringColor, 0.10f + 0.06f * pulse);
-            Lines.stroke(3.6f);
-            Lines.square(x, y, base * 1.02f, 45f + time * 0.50f);
-
-            // ---- 亮层：纯白细线，低不透明度，缓慢反向旋转 ----
-            Draw.color(Color.white, 0.28f + 0.20f * pulse);
-            Lines.stroke(1.1f);
-            Lines.square(x, y, base * 0.99f, 45f - time * 0.62f);
-            Draw.color(Color.white, 0.14f + 0.12f * pulse);
-            Lines.stroke(0.8f);
-            Lines.square(x, y, base * 1.16f, 45f + time * 0.30f);
-
-            // ---- 四个旋转箭头 ----
-            for(int i = 0; i < 4; i++){
-                float rot = i * 90f + 45f + time * 18f;
-                float ax = x + Angles.trnsx(rot, base * 1.04f);
-                float ay = y + Angles.trnsy(rot, base * 1.04f);
-                float len = 8f + 2f * pulse;
-                Draw.color(ringColor, 0.55f + 0.25f * pulse);
-                Drawf.tri(ax, ay, 3.4f, len, rot + 90f);
-                Draw.color(Color.white, 0.55f);
-                Drawf.tri(ax, ay, 1.2f, len * 0.55f, rot + 90f);
+            // ---- 四向箭头叠层（仿原版行星发射终端 Accelerator） ----
+            if(arrowRegion != null && arrowRegion.found()){
+                for(int l = 0; l < 4; l++){
+                    float length = 7f + l * 5f;
+                    Draw.color(Tmp.c1.set(ringColor).lerp(team.color, statusLerp * 0.55f),
+                            ringColor, Mathf.absin(Time.time + l * 50f, 10f, 1f) * (0.45f + 0.45f * statusLerp));
+                    for(int i = 0; i < 4; i++){
+                        float rot = i * 90f + 45f;
+                        Draw.rect(arrowRegion, x + Angles.trnsx(rot, length), y + Angles.trnsy(rot, length), rot + 180f);
+                    }
+                }
             }
 
-            // ---- 中心核心 ----
-            Draw.color(glowColor, 0.16f + 0.10f * pulse);
-            Lines.stroke(2f);
-            Lines.square(x, y, base * 0.40f, 45f + time * 0.9f);
-            Draw.color(Color.white, 0.55f + 0.25f * pulse);
-            Lines.stroke(1.2f);
-            Lines.square(x, y, base * 0.22f, 45f - time * 1.4f);
+            // 未运转：灰色待机提示（双斜线暗框）
+            if(heat < 0.01f){
+                Draw.color(ringColor, 0.18f + 0.08f * pulse);
+                Lines.stroke(1.4f);
+                Lines.square(x, y, base * 0.62f, 45f + time * 0.35f);
+                Lines.stroke(1f);
+                Draw.color(ringColor, 0.30f);
+                Lines.square(x, y, base * 0.40f, 45f - time * 0.5f);
+            }else{
+                // ---- 运转态：双层旋转方框 + 旋转箭头（原版 Accelerator 的 heat 表现） ----
+                Draw.z(Layer.bullet - 0.0001f);
+                float rad = base * 0.74f;
 
-            // ---- 软光晕 ----
-            Drawf.light(x, y, base * 2.2f * (0.95f + 0.08f * pulse), glowColor, 0.30f + 0.18f * pulse);
+                Draw.color(ringColor, 0.85f * heat);
+                Lines.stroke(1.75f * heat);
+                Lines.square(x, y, rad * 1.22f, 45f);
+
+                Lines.stroke(3f * heat);
+                Lines.square(x, y, rad, Time.time / 2f);
+                Lines.square(x, y, rad, -Time.time / 2f);
+
+                Draw.color(glowColor, Mathf.clamp(heat * 3f));
+                if(arrowRegion != null && arrowRegion.found()){
+                    for(int i = 0; i < 4; i++){
+                        float rot = i * 90f + 45f + (-Time.time / 3f) % 360f;
+                        float length = 26f * heat;
+                        Draw.rect(arrowRegion, x + Angles.trnsx(rot, length), y + Angles.trnsy(rot, length), rot + 180f);
+                    }
+                }else{
+                    for(int i = 0; i < 4; i++){
+                        float rot = i * 90f + 45f + (-Time.time / 3f) % 360f;
+                        Drawf.tri(x + Angles.trnsx(rot, 26f * heat), y + Angles.trnsy(rot, 26f * heat),
+                                4.5f * heat, 10f * heat, rot + 180f);
+                    }
+                }
+
+                // 中心菱形核心 + 旋转内框
+                Draw.color(glowColor, 0.20f + 0.18f * pulse * heat);
+                Lines.stroke(2f);
+                Lines.square(x, y, base * 0.40f, 45f + time * 0.9f);
+                Draw.color(Color.white, 0.55f + 0.25f * pulse);
+                Lines.stroke(1.2f);
+                Lines.square(x, y, base * 0.22f, 45f - time * 1.4f);
+
+                // 软光晕（暖色）
+                Drawf.light(x, y, base * 2.0f * (0.95f + 0.08f * pulse), glowColor, 0.22f + 0.14f * pulse * heat);
+            }
 
             Draw.reset();
             Draw.z(z);
@@ -239,6 +309,8 @@ public class CoreLauncher extends Block {
                 t.add(Core.bundle.format("mirror-world.launcher.range",
                         l.sectorRange <= 0 ? Core.bundle.get("mirror-world.launcher.all") : String.valueOf(l.sectorRange))).row();
                 t.add(Core.bundle.format("mirror-world.launcher.cores", l.maxCoreSize)).row();
+                t.add(Core.bundle.format("mirror-world.launcher.power",
+                        active() ? Core.bundle.get("mirror-world.launcher.on") : Core.bundle.get("mirror-world.launcher.off"))).padTop(4f).row();
                 t.button(Core.bundle.get("mirror-world.launcher.openmap"), Icon.map, () -> {
                     deselect();
                     ui.planet.show();

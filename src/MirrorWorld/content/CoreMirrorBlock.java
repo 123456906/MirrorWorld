@@ -14,7 +14,7 @@ import mindustry.game.EventType.UnitCreateEvent;
 import mindustry.gen.Groups;
 import mindustry.gen.Sounds;
 import mindustry.gen.Unit;
-import mindustry.graphics.Drawf;
+import mindustry.graphics.Layer;
 import mindustry.type.UnitType;
 import mindustry.world.blocks.storage.CoreBlock;
 
@@ -143,10 +143,28 @@ public class CoreMirrorBlock extends CoreBlock {
 
             super.draw();
 
-            // 打印动画：与原版单位工厂相同的 Drawf.construct 建造光束
+            // 打印动画：纯几何光束（不使用 Drawf.construct —— 它会在批量排序渲染中切换 shader 导致崩溃）
             if(printed == null && supportUnit != null && printProgress > 0f){
-                Drawf.construct(this, supportUnit, rotdeg() - 90f,
-                        Mathf.clamp(printProgress / printTime), animScl, totalProgress());
+                float f = Mathf.clamp(printProgress / printTime);
+                float z = Draw.z();
+                Draw.z(Layer.blockAdditive);
+
+                // 上升光柱
+                Draw.color(MrCores.coreWarm, 0.22f + 0.35f * animScl * f);
+                Fill.rect(x, y + 4f + 22f * f, 4f, 30f * f + 6f);
+                // 底座菱形
+                Draw.color(MrCores.coreWarmPale, 0.35f + 0.25f * f);
+                Fill.poly(x, y, 4, block.size * 4f * (0.45f + 0.18f * f), 45f);
+                // 双层旋转方框
+                Lines.stroke(1.4f);
+                Draw.color(MrCores.coreWarmPale, 0.55f * animScl);
+                Lines.square(x, y, block.size * 4f * 0.72f, 45f + Time.time * 1.5f);
+                Lines.stroke(0.9f);
+                Draw.color(MrCores.coreWarm, 0.45f * animScl);
+                Lines.square(x, y, block.size * 4f * 0.9f, 45f - Time.time * 1.1f);
+
+                Draw.reset();
+                Draw.z(z);
             }
         }
     }

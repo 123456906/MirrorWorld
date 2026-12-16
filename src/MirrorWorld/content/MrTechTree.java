@@ -6,7 +6,6 @@ import static MirrorWorld.MrCustomTech.customTech;
 import static MirrorWorld.content.MirrorSystemPlanets.*;
 import static MirrorWorld.content.MrBlocks.*;
 import static MirrorWorld.content.MrItems.*;
-import static MirrorWorld.content.MrMatrix.matrixTurret;
 import static MirrorWorld.content.MrUnits.*;
 import static mindustry.type.ItemStack.with;
 
@@ -177,7 +176,6 @@ public class MrTechTree {
                 TechTree.node(prismMortar, with(prismCrystal, 400, mirrorAlloy, 200), () -> {});
                 TechTree.node(voidPulsar, with(voidOre, 900, resonantAlloy, 500), () -> {});
                 TechTree.node(auroraRail, with(prismLens, 600, echoChip, 500, abyssCore, 300), () -> {});
-                TechTree.node(matrixTurret, with(prismLens, 400, echoChip, 300, resonantAlloy, 200), () -> {});
             });
 
             /* ================= 单位生产 ================= */

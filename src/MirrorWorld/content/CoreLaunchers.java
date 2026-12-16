@@ -30,8 +30,6 @@ public final class CoreLaunchers {
     private static final String PREFIX = "mirrorworld-launcher-";
 
     private static boolean inited;
-    private static int cachedCount = -1;
-    private static int cachedLevel;
     private static int lastCount = -1;
 
     private CoreLaunchers(){
@@ -44,7 +42,8 @@ public final class CoreLaunchers {
         Events.run(Trigger.update, () -> {
             if(headless || state == null || state.rules == null || state.rules.sector == null) return;
             int count = Groups.build.size();
-            if(count != lastCount){
+            // 建筑数量变化立即刷新；另外每 30 帧刷新一次，以感知发射器通电/通料状态变化
+            if(count != lastCount || (mindustry.Vars.state.tick % 30 == 0)){
                 lastCount = count;
                 refresh();
             }
@@ -70,18 +69,14 @@ public final class CoreLaunchers {
     }
 
     private static int worldLevel(){
-        int count = Groups.build.size();
-        if(count != cachedCount){
-            int max = 0;
-            for(Building b : Groups.build){
-                if(b instanceof CoreLauncher.CoreLauncherBuild){
-                    max = Math.max(max, ((CoreLauncher.CoreLauncherBuild)b).launcherLevel());
-                }
+        int max = 0;
+        for(Building b : Groups.build){
+            // 只有已输入资源与电力、真正运转中的发射器才算数
+            if(b instanceof CoreLauncher.CoreLauncherBuild && b.efficiency > 0.01f){
+                max = Math.max(max, ((CoreLauncher.CoreLauncherBuild)b).launcherLevel());
             }
-            cachedLevel = max;
-            cachedCount = count;
         }
-        return cachedLevel;
+        return max;
     }
 
     public static CoreLauncher byLevel(int level){

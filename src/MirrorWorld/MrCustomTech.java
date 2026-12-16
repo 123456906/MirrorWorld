@@ -63,7 +63,6 @@ public class MrCustomTech {
     public static final Color neon = Color.valueOf("00ff9d");
 
     public static CustomTechBlock customTech;
-    public static TextureRegion backRegion;
     static boolean gfxDone;
 
     /** 用途：0 炮台 / 1 供能 / 2 护墙 / 3 维修 */
@@ -75,61 +74,6 @@ public class MrCustomTech {
 
     public static void load(){
         customTech = new CustomTechBlock("custom-tech");
-    }
-
-    public static void initGfx(){
-        if(gfxDone || Vars.headless) return;
-        try{
-            if(backRegion == null && !Core.atlas.has("mirror-world-custom-tech")){
-                backRegion = inject(makeBackPixmap());
-            }
-            gfxDone = true;
-            Log.info("[MirrorWorld] custom-tech gfx injected");
-        }catch(Throwable t){
-            Log.err("[MirrorWorld] custom-tech gfx failed", t);
-        }
-    }
-
-    static TextureRegion inject(Pixmap pix){
-        Texture tex = new Texture(pix);
-        TextureRegion reg = new TextureRegion(tex);
-        if(!Core.atlas.has("mirror-world-custom-tech")){
-            Core.atlas.addRegion("mirror-world-custom-tech", reg);
-        }
-        pix.dispose();
-        return reg;
-    }
-
-    /** 32x32 默认底板：深色画布 + 青蓝边框 + 网格 */
-    static Pixmap makeBackPixmap(){
-        Pixmap p = new Pixmap(32, 32);
-        int panel = rgba(12, 15, 21, 255);
-        int edge = rgba(159, 216, 255, 255);
-        int grid = rgba(159, 216, 255, 40);
-        int dot = rgba(0, 255, 157, 255);
-        for(int y = 0; y < 32; y++){
-            for(int x = 0; x < 32; x++){
-                p.set(x, y, panel);
-            }
-        }
-        for(int i = 0; i < 32; i += 8){
-            for(int j = 0; j < 32; j++){
-                p.set(i, j, grid);
-                p.set(j, i, grid);
-            }
-        }
-        for(int i = 0; i < 32; i++){
-            p.set(i, 0, edge);
-            p.set(i, 31, edge);
-            p.set(0, i, edge);
-            p.set(31, i, edge);
-        }
-        p.set(16, 16, dot);
-        return p;
-    }
-
-    static int rgba(int r, int g, int b, int a){
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     /* ============================================================
@@ -223,6 +167,9 @@ public class MrCustomTech {
             update = true;
             destructible = true;
             configurable = true;
+            // 直接加入建筑列表：无需科技树解锁即可在建造菜单中看到
+            alwaysUnlocked = true;
+            buildVisibility = BuildVisibility.shown;
             hasPower = true;
             outputsPower = true;
             // Block 默认 consumesPower=true 且我们从未注册 ConsumePower 消费者，
@@ -326,9 +273,22 @@ public class MrCustomTech {
 
             @Override
             public void draw(){
-                if(MrCustomTech.backRegion != null) Draw.rect(MrCustomTech.backRegion, x, y);
+                // 底板：纯几何绘制（不再使用运行期生成的贴图）
+                float full = block.size * 8f;
+                Draw.color(Color.valueOf("0c0f15"));
+                Fill.rect(x, y, full, full);
+                Draw.color(accent, 0.75f);
+                Lines.stroke(1.2f);
+                Lines.rect(x - full / 2f + 1f, y - full / 2f + 1f, full - 2f, full - 2f);
+                Draw.color(Color.valueOf("9fd8ff"), 0.16f);
+                Lines.stroke(0.7f);
+                for(int i = 1; i < 4; i++){
+                    float o = -full / 2f + full * i / 4f;
+                    Lines.line(x + o, y - full / 2f + 2f, x + o, y + full / 2f - 2f);
+                    Lines.line(x - full / 2f + 2f, y + o, x + full / 2f - 2f, y + o);
+                }
                 if(tex != null){
-                    float s = block.size * 8f - 2f;
+                    float s = full - 6f;
                     Draw.rect(tex, x, y, s, s);
                 }
                 // 用途指示灯（菱形，几何风）
@@ -336,8 +296,8 @@ public class MrCustomTech {
                     Draw.color(purposeColor(data.purpose), 0.9f);
                     float lx = x - block.size * 4f + 3f, ly = y + block.size * 4f - 3f;
                     Fill.quad(lx - 1.6f, ly, lx, ly + 1.6f, lx + 1.6f, ly, lx, ly - 1.6f);
-                    Draw.reset();
                 }
+                Draw.reset();
             }
 
             @Override
@@ -753,8 +713,23 @@ public class MrCustomTech {
             }
 
             TechData d = snapshot();
-            editing.configure(d.serialize());
+            String code = d.serialize();
+            editing.configure(code);
+
+            // 保存并退出时：把数据复制给系统（剪贴板 + 设置存档），并把自定义科技直接加入建筑列表
+            try{
+                Core.app.setClipboardText(code);
+            }catch(Throwable ignored){
+            }
+            try{
+                Core.settings.put("mirrorworld-customtech-last", code);
+            }catch(Throwable ignored){
+            }
+            customTech.alwaysUnlocked = true;
+            customTech.buildVisibility = BuildVisibility.shown;
+
             closeEditor();
+            toast("已保存：数据已复制到系统剪贴板，自定义科技已加入建筑列表");
         }catch(Throwable t){
             Log.err("[MirrorWorld] custom-tech apply failed", t);
             closeEditor();

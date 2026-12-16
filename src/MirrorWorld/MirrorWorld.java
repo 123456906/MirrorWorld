@@ -9,7 +9,6 @@ import MirrorWorld.content.MrFx;
 import MirrorWorld.content.MrTechTree;
 import MirrorWorld.content.MrUnits;
 import MirrorWorld.content.MirrorSystemPlanets;
-import MirrorWorld.content.MrMatrix;
 import MirrorWorld.content.MrStatus;
 import MirrorWorld.content.PrecursorTeam;
 import arc.*;
@@ -86,7 +85,6 @@ public class MirrorWorld extends Mod {
 
         Events.on(ClientLoadEvent.class, e -> {
             MrUI.init();
-            MrCustomTech.initGfx();
             MrMenu.install();
             MrMenu.installDeco();
             installResearchDialog();
@@ -529,9 +527,7 @@ public class MirrorWorld extends Mod {
         MrBlocks.load();
         CoreLauncher.loadContent();
         MrStatus.load();
-        MrMatrix.load();
         MrCustomTech.load();
-        MrCustomTech.initGfx();
         AntichthonBlocks.load();
         AntichthonGenerator.loadBlueprints();
         PrecursorTeam.load();
@@ -589,6 +585,8 @@ public class MirrorWorld extends Mod {
             // 以突出“镜界”主题。
             Planets.serpulo.alwaysUnlocked = false;
             Planets.erekir.alwaysUnlocked = false;
+            Planets.serpulo.visible = false;
+            Planets.erekir.visible = false;
             Planets.tantros.alwaysUnlocked = true;
             Planets.tantros.accessible = true;
             Planets.tantros.visible = true;
