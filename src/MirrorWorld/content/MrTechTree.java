@@ -33,8 +33,11 @@ public class MrTechTree {
 
             /* ================= 核心 ================= */
             TechTree.node(coreEvoke, with(mirrorShard, 1500, facetPlate, 800, prismCrystal, 400), () -> {
-                TechTree.node(coreMirror, with(prismCrystal, 2500, mirrorAlloy, 1200, resonanceCell, 300), () -> {});
+                TechTree.node(coreMirror, with(prismCrystal, 2500, mirrorAlloy, 1200, resonanceCell, 300), () -> {
+                    TechTree.node(coreHalo, with(prismCrystal, 4000, mirrorAlloy, 2400, resonanceCell, 800, abyssCore, 400), () -> {});
+                });
             });
+            TechTree.node(coreGlint, with(mirrorShard, 600, facetPlate, 150), () -> {});
 
             TechTree.node(assimilator, with(facetPlate, 800, prismCrystal, 600, echoChip, 200), () -> {});
             TechTree.node(summonTurret, with(mirrorShard, 600, facetPlate, 400, prismCrystal, 300), () -> {});

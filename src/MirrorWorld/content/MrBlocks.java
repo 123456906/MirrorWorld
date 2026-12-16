@@ -103,7 +103,7 @@ public class MrBlocks {
      * ============================================================ */
 
     /* ===== 核心 ===== */
-    public static CoreBlock coreEcho, coreEvoke, coreMirror;
+    public static CoreBlock coreGlint, coreEcho, coreEvoke, coreMirror, coreHalo;
 
     /* ===== 特殊 ===== */
     /** 全息投影阵列：手动在 9x9 网格投影假炮塔与单位 */
@@ -201,7 +201,34 @@ public class MrBlocks {
          *  核心
          * ============================================================ */
 
-        coreEcho = new CoreBlock("core-echo") {{
+        /* ============================================================
+         *  方舟核心（5 代）：微光 3×3 → 回声 4×4 → 唤起 5×5 → 镜面 6×6 → 辉环 7×7
+         *  每代在基本容量/血量更强之外附带特殊能力：
+         *  回声=纳米修复建筑；唤起=顶部几何炮台；镜面=核心护盾+单位打印；
+         *  辉环=全能力强化（继承护盾与单位生产，打印更快、护盾更厚）。
+         * ============================================================ */
+
+        coreGlint = new CoreBlock("core-glint"){
+            {
+                size = 3;
+                health = 2600;
+                itemCapacity = 3000;
+                requirements(Category.effect, with(mirrorShard, 1200, facetPlate, 300));
+                unitType = UnitTypes.alpha;
+                update = true;
+                squareSprite = false;
+            }
+
+            // 一代核心无自制贴图：回退原版 3×3 core-shard
+            @Override
+            public void load(){
+                super.load();
+                region = Core.atlas.find(name, Core.atlas.find("core-shard"));
+                teamRegion = Core.atlas.find(name + "-team", Core.atlas.find("core-shard-team"));
+            }
+        };
+
+        coreEcho = new MrCores.RepairCoreBlock("core-echo") {{
             size = 4;
             health = 4200;
             itemCapacity = 4000;
@@ -211,7 +238,7 @@ public class MrBlocks {
             squareSprite = false;
         }};
 
-        coreEvoke = new CoreBlock("core-evoke") {{
+        coreEvoke = new MrCores.TurretCoreBlock("core-evoke") {{
             size = 5;
             health = 6800;
             itemCapacity = 8000;
@@ -220,17 +247,51 @@ public class MrBlocks {
             squareSprite = false;
         }};
 
-        coreMirror = new CoreMirrorBlock("core-mirror") {{
-            size = 6;
-            health = 9600;
-            itemCapacity = 13000;
-            requirements(Category.effect, with(prismCrystal, 2200, mirrorAlloy, 1200, resonanceCell, 300));
-            unitType = UnitTypes.gamma;
-            squareSprite = false;
-            // 缝合原版单位工厂：周期打印一个辅助空中单位（货舱蜂），没了自动重新打印
-            supportUnit = MrUnits.cargo;
-            printTime = 60f * 12f;
-        }};
+        coreMirror = new CoreMirrorBlock("core-mirror"){
+            {
+                size = 6;
+                health = 9600;
+                itemCapacity = 13000;
+                requirements(Category.effect, with(prismCrystal, 2200, mirrorAlloy, 1200, resonanceCell, 300));
+                unitType = UnitTypes.gamma;
+                squareSprite = false;
+                // 缝合原版单位工厂：周期打印一个辅助空中单位（货舱蜂），没了自动重新打印
+                supportUnit = MrUnits.cargo;
+                printTime = 60f * 12f;
+                shieldHealth = 5000f;
+            }
+
+            // 六代核心无自制贴图：回退原版 6×6 core-bastion
+            @Override
+            public void load(){
+                super.load();
+                region = Core.atlas.find(name, Core.atlas.find("core-bastion"));
+                teamRegion = Core.atlas.find(name + "-team", Core.atlas.find("core-bastion-team"));
+            }
+        };
+
+        coreHalo = new CoreMirrorBlock("core-halo"){
+            {
+                size = 7;
+                health = 18000;
+                itemCapacity = 18000;
+                requirements(Category.effect, with(prismCrystal, 4000, mirrorAlloy, 2400, resonanceCell, 800, abyssCore, 400));
+                unitType = UnitTypes.gamma;
+                squareSprite = false;
+                // 五代：单位生产更快、护盾更厚
+                supportUnit = MrUnits.cargo;
+                printTime = 60f * 8f;
+                shieldHealth = 8000f;
+            }
+
+            // 七代核心无自制贴图：回退原版 7×7 core-acropolis
+            @Override
+            public void load(){
+                super.load();
+                region = Core.atlas.find(name, Core.atlas.find("core-acropolis"));
+                teamRegion = Core.atlas.find(name + "-team", Core.atlas.find("core-acropolis-team"));
+            }
+        };
 
         /* ============================================================
          *  全息投影阵列：手动选点投影假炮塔与单位

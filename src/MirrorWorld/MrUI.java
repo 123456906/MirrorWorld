@@ -25,12 +25,12 @@ import java.nio.ByteBuffer;
  */
 public final class MrUI {
 
-    /** 镜潮强调色 */
+    /** 镜潮强调色（暖色） */
     public static final Color mirrorAccent = Color.valueOf("ffd37f");
-    /** 面板填充色（深炭灰） */
-    public static final Color glassFill = Color.valueOf("20242b");
+    /** 面板填充色（中性灰，饱和度 0） */
+    public static final Color glassFill = Color.valueOf("242424");
     /** 面板亮层填充色 */
-    public static final Color glassFillOver = Color.valueOf("2b3038");
+    public static final Color glassFillOver = Color.valueOf("2f2f2f");
     /** 边框白 */
     public static final Color frameWhite = Color.valueOf("f2f2f2");
     /** 左右两条竖边的黑色 */
@@ -53,17 +53,17 @@ public final class MrUI {
 
         boolean ok = false;
         try {
-            // 面板：白色外框 + 45° 切角 + 深炭灰内芯
-            panelGlass = octPanel(glassFill.cpy().a(0.94f), frameWhite.cpy().a(0.92f),
+            // 面板：白色外框 + 45° 切角 + 中性灰内芯（不透明度整体提高）
+            panelGlass = octPanel(glassFill.cpy().a(0.97f), frameWhite.cpy().a(0.92f),
                     192, 96, 22, 28, 20);
-            panelGlassDim = octPanel(glassFill.cpy().a(0.82f), frameWhite.cpy().a(0.55f),
+            panelGlassDim = octPanel(glassFill.cpy().a(0.88f), frameWhite.cpy().a(0.55f),
                     192, 96, 22, 28, 20);
-            // 按钮三态：默认白边 / 悬停黄边亮面 / 按下黄边深面
-            btnGlass = octPanel(Color.valueOf("24262c").cpy().a(0.94f), frameWhite.cpy().a(0.92f),
+            // 按钮三态：默认白边 / 悬停黄边亮面 / 按下黄边深面（底图灰色、不透明度提高）
+            btnGlass = octPanel(Color.valueOf("2b2b2b").cpy().a(0.98f), frameWhite.cpy().a(0.92f),
                     96, 72, 18, 24, 20);
-            btnGlassOver = octPanel(glassFillOver.cpy().a(0.95f), mirrorAccent.cpy().a(0.98f),
+            btnGlassOver = octPanel(glassFillOver.cpy().a(0.98f), mirrorAccent.cpy().a(0.98f),
                     96, 72, 18, 24, 20);
-            btnGlassDown = octPanel(Color.valueOf("101318").cpy().a(0.96f), mirrorAccent.cpy(),
+            btnGlassDown = octPanel(Color.valueOf("161616").cpy().a(0.99f), mirrorAccent.cpy(),
                     96, 72, 18, 24, 20);
             ok = true;
         }catch(Throwable t){

@@ -29,8 +29,8 @@ import static arc.graphics.g2d.Lines.lineAngle;
  */
 public class MrFx {
 
-    public static final Color darkAmber = Color.valueOf("ffb02e");
-    public static final Color darkYellow = Color.valueOf("ffd24a");
+    public static final Color darkAmber = Color.valueOf("a89272");
+    public static final Color darkYellow = Color.valueOf("ccb894");
 
     /** 通用几何爆发：暗层黄晕 + 亮层纯白描边，随时间旋转缩放 */
     public static final Effect

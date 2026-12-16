@@ -35,6 +35,7 @@ import MirrorWorld.content.MrItems;
 import mindustry.type.Category;
 import mindustry.type.Item;
 import mindustry.type.ItemStack;
+import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
 import mindustry.world.Block;
 import mindustry.world.meta.BuildVisibility;
@@ -253,6 +254,16 @@ public class MrCustomTech {
             @Override
             public void tapped(){
                 openEditor(this);
+            }
+
+            @Override
+            public void buildConfiguration(Table table){
+                // configurable=true 时点击走原版 config 面板（consumed=true，tapped 不会触发），
+                // 必须在这里提供界面入口，否则点开是空面板
+                table.button("打开编辑器", Styles.defaultt, () -> {
+                    openEditor(this);
+                    Vars.control.input.config.hideConfig();
+                }).size(150f, 44f);
             }
 
             public void applyCode(String s){
