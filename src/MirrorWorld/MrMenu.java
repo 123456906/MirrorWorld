@@ -299,6 +299,16 @@ public class MrMenu extends MenuRenderer {
             Log.err("[MirrorWorld] menu background replacement failed: " + t);
         }
 
+        // 新 logo 比例较高，按原版菜单尺寸等比缩小，避免与下方按钮重叠
+        try{
+            arc.graphics.g2d.TextureRegion logoRegion = Core.atlas.find("logo");
+            if(logoRegion != null && logoRegion.found()){
+                logoRegion.scale = 0.26f;
+            }
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] logo scale failed: " + t);
+        }
+
         // 自绘按钮层（桌面 / 横屏 / 竖屏统一处理）
         installButtons();
         hideVanillaButtons();
@@ -473,7 +483,7 @@ public class MrMenu extends MenuRenderer {
                 // 电脑：原版 desktop 数值（按钮 230x70），置于 logo 下方
                 cols = 4;
                 bw = 230f; bh = 70f; gap = 14f; mx = 30f;
-                my = h - 240f - bh;
+                my = h - 290f - bh; // 整体下移一点
                 bw = Math.min(bw, (w - 2f * mx - (cols - 1) * gap) / cols);
             }else if(!portrait){
                 // 手机横屏：整体左移（贴左侧）、放大按钮，并整体上移一点
@@ -482,14 +492,14 @@ public class MrMenu extends MenuRenderer {
                 bw = Math.min(150f * u, (w - 2f * 30f * u - (cols - 1) * 12f * u) / cols);
                 bh = 66f * u; gap = 12f * u;
                 mx = 30f * u;
-                my = h - 200f * u - bh;         // 上移：顶部锚点由 240 改为 200 逻辑像素
+                my = h - 230f * u - bh;         // 向下移一点：顶部锚点 200 → 230 逻辑像素
             }else{
-                // 手机竖屏：两列网格，位置回调（块底 150、左边距 48，撤销上一轮的上移右移）
+                // 手机竖屏：两列网格，水平居中、垂直位于屏幕中央偏下
                 float u = Scl.scl(1f);
                 cols = 2;
                 bh = 74f * u; gap = 8f * u;
-                mx = Math.min(48f * u, w * 0.18f);
-                bw = Math.min(160f * u, (w - 2f * mx - gap) / cols);
+                bw = Math.min(160f * u, (w - 2f * 24f * u - gap) / cols);
+                mx = Math.max(8f, (w - (cols * bw + (cols - 1) * gap)) / 2f);
             }
             if(my < 30f) my = 30f;
 
@@ -504,8 +514,9 @@ public class MrMenu extends MenuRenderer {
                     bh = Math.max(40f, bh * k);
                     needed = (rows - 1) * (bh + gap) + bh;
                 }
-                // 位置回调：块底回到 150 逻辑像素（上一轮贴顶 80 撤销）
-                my = Math.max(30f, Math.min(150f * s, h - 10f - needed));
+                // 手机竖屏：水平居中，垂直放在屏幕中央偏下（y 轴向上，0.44h 略低于中线）
+                float centerY = h * 0.44f;
+                my = Math.max(20f, Math.min(centerY - needed / 2f, h - 10f - needed));
             }else if(mobile){
                 // 手机横屏：最底行不越出屏幕下缘（上移一点：30 → 70）
                 my = Math.max(my, 70f + (rows - 1) * (bh + gap));

@@ -1,16 +1,23 @@
 package MirrorWorld;
 
 import arc.graphics.Color;
+import arc.graphics.Pixmap;
+import arc.graphics.Texture;
+import arc.graphics.g2d.NinePatch;
+import arc.graphics.g2d.TextureRegion;
 import arc.scene.style.Drawable;
+import arc.scene.style.NinePatchDrawable;
 import arc.util.Log;
+import mindustry.Vars;
 import mindustry.graphics.Pal;
 import mindustry.ui.Styles;
 
 /**
  * 镜界 UI 主题：
- *   - 不再在启动时程序化生成任何贴图（已移除 Pixmap 切角九宫格），
- *     直接复用原版图集样式（Styles.black6 / black3 / flatDown），零额外显存、安卓安全；
- *   - 把全局强调色改为暖色（ffd37f），配合暖灰低饱和的整体风格。
+ *   - 八角 45° 切角边框（白色外框 + 中性灰内芯）；
+ *     主界面按钮使用原厚度边框，其余 UI 面板使用细边框；
+ *     原版自带样式（Styles.*）不做任何改动；
+ *   - 全局强调色为暖色（ffd37f）。
  */
 public final class MrUI {
 
@@ -25,11 +32,18 @@ public final class MrUI {
     /** 竖边黑 */
     public static final Color edgeBlack = Color.valueOf("000000");
 
-    public static Drawable panelGlass;
-    public static Drawable panelGlassDim;
+    /** 主界面按钮（粗边框，原样恢复） */
     public static Drawable btnGlass;
     public static Drawable btnGlassOver;
     public static Drawable btnGlassDown;
+    /** 其它 UI 面板（细边框） */
+    public static Drawable panelGlass;
+    public static Drawable panelGlassDim;
+
+    /** 主界面边框厚度（像素） */
+    private static final int MAIN_BORDER = 4;
+    /** 其余 UI 边框厚度（像素） */
+    private static final int SUB_BORDER = 1;
 
     private static boolean inited;
 
@@ -40,22 +54,81 @@ public final class MrUI {
         if(inited) return;
         inited = true;
 
-        // 直接使用原版图集样式，启动时不再生成任何运行时贴图
-        panelGlass = Styles.black6;
-        panelGlassDim = Styles.black3;
-        btnGlass = Styles.black6;
-        btnGlassOver = Styles.black3;
-        btnGlassDown = Styles.flatDown;
+        if(Vars.headless){
+            panelGlass = Styles.black6;
+            panelGlassDim = Styles.black3;
+            btnGlass = Styles.black6;
+            btnGlassOver = Styles.black3;
+            btnGlassDown = Styles.flatDown;
+            return;
+        }
+
+        try{
+            // 主界面按钮：粗边框（原样恢复）
+            btnGlass = octPanel(Color.valueOf("2b2b2b"), frameWhite, MAIN_BORDER, 18);
+            btnGlassOver = octPanel(glassFillOver, mirrorAccent, MAIN_BORDER, 18);
+            btnGlassDown = octPanel(Color.valueOf("161616"), mirrorAccent, MAIN_BORDER, 18);
+            // 其余 UI 面板：细边框
+            panelGlass = octPanel(glassFill, frameWhite, SUB_BORDER, 20);
+            panelGlassDim = octPanel(Color.valueOf("1b1b1b"), Color.valueOf("8c8c8c"), SUB_BORDER, 20);
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] oct border init failed, fallback to vanilla styles: " + t);
+            panelGlass = Styles.black6;
+            panelGlassDim = Styles.black3;
+            btnGlass = Styles.black6;
+            btnGlassOver = Styles.black3;
+            btnGlassDown = Styles.flatDown;
+        }
 
         applyTheme();
     }
 
-    /** 只保留全局强调色调整，样式全部沿用原版。 */
+    /** 只调整全局强调色，原版样式保持原样。 */
     private static void applyTheme(){
         try {
             Pal.accent.set(mirrorAccent);
         }catch(Throwable t){
             Log.err("[MirrorWorld] accent theme failed: " + t);
         }
+    }
+
+    /**
+     * 生成八角切角九宫格：45° 切角、白色外框、纯色内芯。
+     * 九宫格中心可拉伸，四角保持切角形状。
+     */
+    private static Drawable octPanel(Color fill, Color border, int borderWidth, int chamfer){
+        int pad = 2; // 留出透明外边，避免线性采样串色
+        int size = chamfer * 2 + pad * 2 + 8;
+        Pixmap p = new Pixmap(size, size);
+        p.fill(Color.rgba8888(0f, 0f, 0f, 0f));
+
+        int fillColor = Color.rgba8888(fill.r, fill.g, fill.b, fill.a);
+        int borderColor = Color.rgba8888(border.r, border.g, border.b, border.a);
+        int innerChamfer = Math.max(1, chamfer - borderWidth);
+
+        for(int y = 0; y < size; y++){
+            for(int x = 0; x < size; x++){
+                if(!inOct(x, y, size, pad, chamfer)) continue;
+                p.set(x, y, inOct(x, y, size, pad + borderWidth, innerChamfer) ? fillColor : borderColor);
+            }
+        }
+
+        Texture tex = new Texture(p);
+        p.dispose();
+
+        int split = pad + chamfer + 2;
+        TextureRegion region = new TextureRegion(tex);
+        return new NinePatchDrawable(new NinePatch(region, split, split, split, split));
+    }
+
+    /** 判断 (x,y) 是否落在带 45° 切角的八边形内。 */
+    private static boolean inOct(int x, int y, int size, int margin, int chamfer){
+        int x0 = margin, y0 = margin, x1 = size - 1 - margin, y1 = size - 1 - margin;
+        if(x < x0 || x > x1 || y < y0 || y > y1) return false;
+        if((x - x0) + (y - y0) < chamfer) return false;
+        if((x1 - x) + (y - y0) < chamfer) return false;
+        if((x - x0) + (y1 - y) < chamfer) return false;
+        if((x1 - x) + (y1 - y) < chamfer) return false;
+        return true;
     }
 }
