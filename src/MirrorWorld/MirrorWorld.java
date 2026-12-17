@@ -68,6 +68,9 @@ public class MirrorWorld extends Mod {
     public MirrorWorld() {
         Log.info("Loaded Mirror World mod constructor.");
 
+        // 注册世界处理器的新字段：对话框（dialog open / dialog stop）
+        MrLogicDialog.install();
+
         // 反射接管原版加载画面（mod 构造器运行于加载管线中，正是替换时机）
         swapLoadingScreen();
 
