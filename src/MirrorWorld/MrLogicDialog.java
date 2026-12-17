@@ -209,7 +209,7 @@ public final class MrLogicDialog {
         try {
             root = new Table();
             root.setFillParent(true);
-            root.center();
+            root.bottom();
             root.touchable = Touchable.disabled;
 
             panel = new Table();
@@ -229,7 +229,7 @@ public final class MrLogicDialog {
             float w = Math.max(240f, Math.min(Core.graphics.getWidth() / Scl.scl(1f) * 0.7f, 620f));
             panel.add(textLabel).width(w).minHeight(60f).wrap().pad(4f);
 
-            root.add(panel);
+            root.add(panel).padBottom(110f);
 
             if (Vars.ui != null && Vars.ui.hudGroup != null) {
                 Vars.ui.hudGroup.addChild(root);

@@ -64,10 +64,10 @@ public final class MrUI {
         }
 
         try{
-            // 主界面按钮：粗边框（原样恢复）
-            btnGlass = octPanel(Color.valueOf("1a1a1a"), frameWhite, MAIN_BORDER, 18);
-            btnGlassOver = octPanel(glassFillOver, mirrorAccent, MAIN_BORDER, 18);
-            btnGlassDown = octPanel(Color.valueOf("0c0c0c"), mirrorAccent, MAIN_BORDER, 18);
+            // 主界面按钮：粗边框；底图层亮度略高、不透明度 50%
+            btnGlass = octPanel(Color.valueOf("2e2e2e").a(0.5f), frameWhite, MAIN_BORDER, 18);
+            btnGlassOver = octPanel(Color.valueOf("3c3c3c").a(0.5f), mirrorAccent, MAIN_BORDER, 18);
+            btnGlassDown = octPanel(Color.valueOf("1e1e1e").a(0.5f), mirrorAccent, MAIN_BORDER, 18);
             // 其余 UI 面板：细边框
             panelGlass = octPanel(glassFill, frameWhite, SUB_BORDER, 20);
             panelGlassDim = octPanel(Color.valueOf("0f0f0f"), Color.valueOf("8c8c8c"), SUB_BORDER, 20);

@@ -2072,7 +2072,7 @@ public class MrBlocks {
      * 周期性把范围内地块转换为目标地板：
      *   - onlyCrimson = true（terraformer）：只处理绯红菌地板/墙 -> 红沙/清除；
      *   - onlyCrimson = false（assimilator）：把所有可通行地表 -> 镜面金属地板。
-     * 不覆盖矿石层。
+     * 有矿石层的地块也可以转换地板（保留原有矿石层）。
      */
     public static class TerrainAssimilator extends Block {
         public float convertRadius = 7;
@@ -2120,9 +2120,7 @@ public class MrBlocks {
                 Floor fb = t.floor();
                 Block blockB = t.block();
 
-                // 有矿石层的地块不处理，保留资源
-                if(t.overlay() != null && t.overlay() != mindustry.content.Blocks.air) return false;
-
+                // 矿石层不阻挡地形转换（转换地板时会保留原有矿石层）
                 boolean isCrimsonFloor = fb == AntichthonBlocks.crimsonCarpet || fb == AntichthonBlocks.whiteStalkCarpet;
                 boolean isCrimsonWall = AntichthonBlocks.crimsonWalls.contains(blockB);
 
