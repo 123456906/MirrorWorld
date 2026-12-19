@@ -1,6 +1,11 @@
 package MirrorWorld;
 
 import arc.Core;
+import arc.graphics.Color;
+import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
+import arc.graphics.g2d.Lines;
+import arc.scene.Element;
 import arc.scene.event.Touchable;
 import arc.scene.ui.Label;
 import arc.scene.ui.layout.Scl;
@@ -213,23 +218,29 @@ public final class MrLogicDialog {
             root.touchable = Touchable.disabled;
 
             panel = new Table();
-            panel.setBackground(MrUI.panelGlass != null ? MrUI.panelGlass : Styles.black6);
+            panel.setBackground(MrUI.dialogGlass != null ? MrUI.dialogGlass : Styles.black6);
             panel.margin(16f);
             panel.touchable = Touchable.disabled;
+
+            float w = Math.max(240f, Math.min(Core.graphics.getWidth() / Scl.scl(1f) * 0.7f, 620f));
+
+            // 顶部几何装饰（与镜界八角风格呼应）
+            panel.add(new DialogOrnament()).growX().height(18f).padTop(2f).row();
 
             Label title = new Label(Core.bundle.get("mr.dialog.title", "Dialog"), Styles.outlineLabel);
             title.setColor(MrUI.mirrorAccent);
             title.setAlignment(Align.center);
-            panel.add(title).padBottom(6f).row();
+            panel.add(title).padBottom(4f).row();
 
             textLabel = new Label("", Styles.outlineLabel);
             textLabel.setWrap(true);
             textLabel.setAlignment(Align.center);
+            panel.add(textLabel).width(w).minHeight(60f).wrap().pad(4f).row();
 
-            float w = Math.max(240f, Math.min(Core.graphics.getWidth() / Scl.scl(1f) * 0.7f, 620f));
-            panel.add(textLabel).width(w).minHeight(60f).wrap().pad(4f);
+            // 底部收尾装饰
+            panel.add(new DialogOrnament()).growX().height(14f).padBottom(2f);
 
-            root.add(panel).padBottom(110f);
+            root.add(panel).padBottom(150f);
 
             if (Vars.ui != null && Vars.ui.hudGroup != null) {
                 Vars.ui.hudGroup.addChild(root);
@@ -293,6 +304,37 @@ public final class MrLogicDialog {
 
     public static void reset() {
         stop();
+    }
+
+    /** 对话框的几何装饰：中央菱形 + 两侧渐展的细线与小菱形。 */
+    private static class DialogOrnament extends Element {
+        @Override
+        public void draw() {
+            float cx = x + width / 2f, cy = y + height / 2f;
+            float half = Math.max(48f, Math.min(width * 0.42f, 190f));
+
+            // 外端小菱形
+            Draw.color(MrUI.mirrorAccent, 0.75f);
+            Fill.poly(cx - half, cy, 4, 3.2f, 45f);
+            Fill.poly(cx + half, cy, 4, 3.2f, 45f);
+
+            // 横线
+            Draw.color(MrUI.mirrorAccent, 0.55f);
+            Lines.stroke(1.1f);
+            Lines.line(cx - half + 6f, cy, cx - 14f, cy);
+            Lines.line(cx + 14f, cy, cx + half - 6f, cy);
+
+            // 两侧小菱形点缀
+            Draw.color(MrUI.mirrorAccent, 0.8f);
+            Fill.poly(cx - half * 0.55f, cy, 4, 2.2f, 45f);
+            Fill.poly(cx + half * 0.55f, cy, 4, 2.2f, 45f);
+
+            // 中央主菱形 + 深色内芯
+            Fill.poly(cx, cy, 4, 5.2f, 45f);
+            Draw.color(Color.valueOf("141414"));
+            Fill.poly(cx, cy, 4, 2.1f, 45f);
+            Draw.reset();
+        }
     }
 
     private static void tick() {

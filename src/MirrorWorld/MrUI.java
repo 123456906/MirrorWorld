@@ -39,6 +39,8 @@ public final class MrUI {
     /** 其它 UI 面板（细边框） */
     public static Drawable panelGlass;
     public static Drawable panelGlassDim;
+    /** 世界处理器对话框面板（更低不透明度） */
+    public static Drawable dialogGlass;
 
     /** 主界面边框厚度（像素） */
     private static final int MAIN_BORDER = 5;
@@ -57,6 +59,7 @@ public final class MrUI {
         if(Vars.headless){
             panelGlass = Styles.black6;
             panelGlassDim = Styles.black3;
+            dialogGlass = Styles.black6;
             btnGlass = Styles.black6;
             btnGlassOver = Styles.black3;
             btnGlassDown = Styles.flatDown;
@@ -71,10 +74,13 @@ public final class MrUI {
             // 其余 UI 面板：细边框
             panelGlass = octPanel(glassFill, frameWhite, SUB_BORDER, 20);
             panelGlassDim = octPanel(Color.valueOf("0f0f0f"), Color.valueOf("8c8c8c"), SUB_BORDER, 20);
+            // 对话框底图层：降低不透明度
+            dialogGlass = octPanel(Color.valueOf("141414").a(0.55f), frameWhite, SUB_BORDER, 20);
         }catch(Throwable t){
             Log.err("[MirrorWorld] oct border init failed, fallback to vanilla styles: " + t);
             panelGlass = Styles.black6;
             panelGlassDim = Styles.black3;
+            dialogGlass = Styles.black6;
             btnGlass = Styles.black6;
             btnGlassOver = Styles.black3;
             btnGlassDown = Styles.flatDown;
