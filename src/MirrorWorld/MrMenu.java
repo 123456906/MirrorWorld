@@ -332,11 +332,13 @@ public class MrMenu extends MenuRenderer {
      * ============================================================ */
 
     private static class GlassAction {
+        String key;
         String text;
         Drawable icon;
         Runnable run;
 
         GlassAction(String key, Drawable icon, Runnable run){
+            this.key = key;
             this.icon = icon;
             this.run = run;
             // 解析 bundle key（@ 前缀 = 原版词条，其余 = 模组词条）；
@@ -352,6 +354,12 @@ public class MrMenu extends MenuRenderer {
     static final FloatSeq rects = new FloatSeq(); // 每 4 个：x, y, w, h
     static final IntSeq rectMap = new IntSeq();   // rect 序号 -> action 序号（跳过 null 项）
     static int pressedIdx = -1;
+    /** 「镜界导览」按钮索引：长按打开彩蛋页面 */
+    static int guideIdx = -1;
+    static int longPressIdx = -1;
+    static boolean longPressFired = false;
+    static float longPressStart = 0f;
+    static final float LONG_PRESS_TIME = 0.8f;
     static final float[] mouse = { -999f, -999f };
     /** 主界面点击涟漪：每 3 个一组 {x, y, 计时}，与游戏内 tapPulse 同风格 */
     static final FloatSeq ripples = new FloatSeq();
@@ -379,6 +387,15 @@ public class MrMenu extends MenuRenderer {
                 for(int i = 0; i < actions.size; i++) offsets.add(0f);
             }
 
+            guideIdx = -1;
+            for(int i = 0; i < actions.size; i++){
+                GlassAction a = actions.get(i);
+                if(a != null && "mirror-world.menu.button".equals(a.key)){
+                    guideIdx = i;
+                    break;
+                }
+            }
+
             Group btnLayer = new WidgetGroup();
             btnLayer.setFillParent(true);
 
@@ -386,6 +403,9 @@ public class MrMenu extends MenuRenderer {
                 @Override
                 public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button){
                     pressedIdx = hitButton(x, y);
+                    longPressFired = false;
+                    longPressIdx = (guideIdx >= 0 && pressedIdx == guideIdx) ? pressedIdx : -1;
+                    if(longPressIdx >= 0) longPressStart = Time.time;
                     return pressedIdx >= 0;
                 }
 
@@ -393,16 +413,19 @@ public class MrMenu extends MenuRenderer {
                 public void touchDragged(InputEvent event, float x, float y, int pointer){
                     int hit = hitButton(x, y);
                     if(hit != pressedIdx) pressedIdx = hit; // 拖出即取消
+                    if(pressedIdx != longPressIdx) longPressIdx = -1;
                 }
 
                 @Override
                 public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button){
                     int hit = hitButton(x, y);
-                    if(hit >= 0 && hit == pressedIdx){
+                    if(hit >= 0 && hit == pressedIdx && !longPressFired){
                         GlassAction a = actions.get(hit);
                         if(a != null && a.run != null) a.run.run();
                     }
                     pressedIdx = -1;
+                    longPressIdx = -1;
+                    longPressFired = false;
                 }
 
                 @Override
@@ -421,6 +444,7 @@ public class MrMenu extends MenuRenderer {
             });
 
             btnLayer.fill((x, y, w, h) -> drawButtons(w, h, Scl.scl(1f)));
+            btnLayer.update(MrMenu::checkLongPress);
             ui.menuGroup.addChild(btnLayer);
 
             // 主界面点击特效：捕获监听挂在 menuGroup 上（捕获阶段先于一切子元素），
@@ -458,6 +482,17 @@ public class MrMenu extends MenuRenderer {
     static boolean over(int ri){
         return mouse[0] >= rects.get(ri * 4) && mouse[0] <= rects.get(ri * 4) + rects.get(ri * 4 + 2)
                 && mouse[1] >= rects.get(ri * 4 + 1) && mouse[1] <= rects.get(ri * 4 + 1) + rects.get(ri * 4 + 3);
+    }
+
+    /** 长按「镜界导览」达到时限后打开彩蛋页面。 */
+    static void checkLongPress(){
+        if(longPressIdx >= 0 && pressedIdx == longPressIdx && !longPressFired
+                && Time.time - longPressStart >= LONG_PRESS_TIME){
+            longPressFired = true;
+            longPressIdx = -1;
+            pressedIdx = -1;
+            MrEasterEgg.show();
+        }
     }
 
     static void drawButtons(float w, float h, float s){
