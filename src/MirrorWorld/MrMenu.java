@@ -358,8 +358,8 @@ public class MrMenu extends MenuRenderer {
     static int guideIdx = -1;
     static int longPressIdx = -1;
     static boolean longPressFired = false;
-    static float longPressStart = 0f;
-    static final float LONG_PRESS_TIME = 0.8f;
+    static long longPressStart = 0L;
+    static final long LONG_PRESS_MILLIS = 1000L;
     static final float[] mouse = { -999f, -999f };
     /** 主界面点击涟漪：每 3 个一组 {x, y, 计时}，与游戏内 tapPulse 同风格 */
     static final FloatSeq ripples = new FloatSeq();
@@ -405,7 +405,7 @@ public class MrMenu extends MenuRenderer {
                     pressedIdx = hitButton(x, y);
                     longPressFired = false;
                     longPressIdx = (guideIdx >= 0 && pressedIdx == guideIdx) ? pressedIdx : -1;
-                    if(longPressIdx >= 0) longPressStart = Time.time;
+                    if(longPressIdx >= 0) longPressStart = Time.millis();
                     return pressedIdx >= 0;
                 }
 
@@ -419,9 +419,16 @@ public class MrMenu extends MenuRenderer {
                 @Override
                 public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button){
                     int hit = hitButton(x, y);
+                    long held = pressedIdx >= 0 ? Time.millis() - longPressStart : 0L;
                     if(hit >= 0 && hit == pressedIdx && !longPressFired){
-                        GlassAction a = actions.get(hit);
-                        if(a != null && a.run != null) a.run.run();
+                        // 导览：只有按下不足长按时才执行普通点击（打开导览）；
+                        // 达到长按时间则由这里补触发彩蛋，避免快速点击误触发
+                        if(hit == guideIdx && held >= LONG_PRESS_MILLIS){
+                            MrEasterEgg.show();
+                        }else{
+                            GlassAction a = actions.get(hit);
+                            if(a != null && a.run != null) a.run.run();
+                        }
                     }
                     pressedIdx = -1;
                     longPressIdx = -1;
@@ -440,6 +447,8 @@ public class MrMenu extends MenuRenderer {
                     mouse[0] = -999f;
                     mouse[1] = -999f;
                     pressedIdx = -1;
+                    longPressIdx = -1;
+                    longPressFired = false;
                 }
             });
 
@@ -487,7 +496,7 @@ public class MrMenu extends MenuRenderer {
     /** 长按「镜界导览」达到时限后打开彩蛋页面。 */
     static void checkLongPress(){
         if(longPressIdx >= 0 && pressedIdx == longPressIdx && !longPressFired
-                && Time.time - longPressStart >= LONG_PRESS_TIME){
+                && Time.millis() - longPressStart >= LONG_PRESS_MILLIS){
             longPressFired = true;
             longPressIdx = -1;
             pressedIdx = -1;

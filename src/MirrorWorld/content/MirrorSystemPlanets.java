@@ -45,18 +45,18 @@ public class MirrorSystemPlanets {
         // 坦特罗斯：替换为更正式的生成器（仅使用原版方块）
         Planets.tantros.generator = new TantrosGenerator();
 
-        // 原版太阳：改为白色并略微放大
+        // 原版太阳：改为灰白色（不刺眼的纯白）并略微放大
         Planets.sun.radius = 5.2f;
         Planets.sun.meshLoader = () -> new SunMesh(
                 Planets.sun, 4,
                 5, 0.3, 1.7, 1.2, 1,
                 1f,
-                Color.valueOf("ffffff"),
-                Color.valueOf("f5f5f5"),
-                Color.valueOf("ebebeb"),
-                Color.valueOf("ffffff"),
-                Color.valueOf("f8f8f8"),
-                Color.valueOf("ffffff")
+                Color.valueOf("e6e6e6"),
+                Color.valueOf("cfcfcf"),
+                Color.valueOf("c0c0c0"),
+                Color.valueOf("dedede"),
+                Color.valueOf("c9c9c9"),
+                Color.valueOf("d4d4d4")
         );
 
         // 行星本体 + 人造星环（赤道环带，MultiMesh 一起渲染）
