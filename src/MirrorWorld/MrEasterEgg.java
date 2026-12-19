@@ -14,28 +14,31 @@ import arc.scene.ui.layout.Table;
 import arc.util.Log;
 import arc.util.Time;
 import mindustry.Vars;
+import mindustry.gen.Tex;
 import mindustry.ui.Styles;
 
 import java.util.Arrays;
 
 /**
  * 彩蛋页面：主界面长按「镜界导览」后出现。
- * 中间显示静态 PNG，点击后播放 GIF 帧动画 2 秒，然后恢复为静态 PNG。
+ * 中间显示静态 PNG，点击后循环播放 GIF 帧动画 2 秒，然后恢复为静态 PNG。
  */
 public final class MrEasterEgg {
 
-    private static final int FRAME_COUNT = 8;
-    private static final float PLAY_SECONDS = 2f;
+    /** 用户 GIF 共 5 帧，每帧 60ms */
+    private static final int FRAME_COUNT = 5;
+    private static final long FRAME_MILLIS = 60L;
+    private static final long PLAY_MILLIS = 2000L;
 
     private static Dialog dialog;
     private static Image image;
-    private static Cell<Image> imageCell;
+    private static Cell<Table> imageCell;
     private static Drawable staticDrawable;
     private static Drawable[] frames;
 
     private static boolean loaded;
     private static boolean playing;
-    private static float startTime;
+    private static long startMillis;
     private static int currentFrame = -1;
 
     private MrEasterEgg() {
@@ -78,6 +81,10 @@ public final class MrEasterEgg {
         Table page = new Table();
         page.center();
 
+        // 白色底板：GIF 帧为透明背景，垫白底与静态 PNG 的白色背景保持一致
+        Table holder = new Table();
+        holder.setBackground(Tex.whiteui);
+
         image = new Image(staticDrawable);
         image.touchable = Touchable.enabled;
         image.addListener(new ClickListener() {
@@ -86,12 +93,13 @@ public final class MrEasterEgg {
                 startPlayback();
             }
         });
+        holder.add(image).grow();
 
         float size = 300f;
         if (Core.scene != null) {
             size = Math.max(140f, Math.min(320f, Math.min(Core.scene.getWidth(), Core.scene.getHeight()) * 0.55f));
         }
-        imageCell = page.add(image).size(size, size);
+        imageCell = page.add(holder).size(size, size);
         imageCell.row();
         page.button(Core.bundle.get("mr.easter.close", "关闭"), Styles.defaultt, dialog::hide)
                 .size(150f, 44f).padTop(18f);
@@ -135,7 +143,7 @@ public final class MrEasterEgg {
     private static void startPlayback() {
         if (playing || image == null || frames == null || frames.length == 0) return;
         playing = true;
-        startTime = Time.time;
+        startMillis = Time.millis();
         currentFrame = -1;
         tick();
     }
@@ -143,15 +151,15 @@ public final class MrEasterEgg {
     private static void tick() {
         if (!playing || image == null || frames == null || frames.length == 0) return;
         try {
-            float elapsed = Time.time - startTime;
-            if (elapsed >= PLAY_SECONDS) {
+            long elapsed = Time.millis() - startMillis;
+            if (elapsed >= PLAY_MILLIS) {
                 playing = false;
                 currentFrame = -1;
                 image.setDrawable(staticDrawable != null ? staticDrawable : frames[frames.length - 1]);
                 return;
             }
-            float frameDur = PLAY_SECONDS / frames.length;
-            int idx = Math.min(frames.length - 1, (int) (elapsed / frameDur));
+            // 按 GIF 原始帧间隔 60ms 循环播放
+            int idx = (int) (elapsed / FRAME_MILLIS) % frames.length;
             if (idx != currentFrame) {
                 currentFrame = idx;
                 image.setDrawable(frames[idx]);
