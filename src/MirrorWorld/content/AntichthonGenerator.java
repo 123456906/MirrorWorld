@@ -55,7 +55,7 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     /* ================= 外观调参区（想改观感只动这里） ================= */
 
-    /** 绯红白杆菌生物群系：覆盖率与边缘过渡 */
+    /** 绯红菌生物群系：覆盖率与边缘过渡 */
     public static final float crimsonScale = 1.9f;
     public static final float crimsonThreshold = 0.52f;
 
@@ -223,15 +223,14 @@ public class AntichthonGenerator extends PlanetGenerator {
                 }
             }
 
-            // ===== 绯红白杆菌生物群系（新增） =====
+            // ===== 绯红菌生物群系（新增） =====
             // 独立噪声场，边界再叠一层高频噪声做“蔓延”过渡，避免色块硬切
             if (res != AntichthonBlocks.co2Deep && res != AntichthonBlocks.co2Shallow) {
                 float crimsonField = Simplex.noise3d(SEED + 9101, 4, 0.55f, 1f / crimsonScale, px, py + 1300f, pz);
                 float crimsonEdge = Simplex.noise3d(SEED + 9102, 3, 0.6f, 1f / 0.45f, px, py + 1700f, pz) * 0.055f;
 
                 if (crimsonField > crimsonThreshold + crimsonEdge && absLat > 0.16f) {
-                    float whiteField = Simplex.noise3d(SEED + 9103, 3, 0.5f, 1f / 0.9f, px, py + 2100f, pz);
-                    res = whiteField > 0.5f ? AntichthonBlocks.whiteStalkCarpet : AntichthonBlocks.crimsonCarpet;
+                    res = AntichthonBlocks.crimsonCarpet;
                 }
             }
 
@@ -472,6 +471,10 @@ public class AntichthonGenerator extends PlanetGenerator {
                     Tile t = tiles.getn(tx, ty);
                     if (t == null || t.floor() == null || t.floor().isLiquid) continue;
                     if (t.block() != Blocks.air) t.setBlock(Blocks.air);
+                    // 确保核心不会生成在真菌上面：清掉出生点范围内的绯红菌地毯
+                    if (t.floor() == AntichthonBlocks.crimsonCarpet) {
+                        t.setFloorNet(AntichthonBlocks.redSand);
+                    }
                 }
             }
         } catch (Exception ignored) {}
@@ -479,8 +482,8 @@ public class AntichthonGenerator extends PlanetGenerator {
         /* ===== 矿物：原版 pass 结构；必要矿全部无条件参与生成 ===== */
         Seq<Block> ores = Seq.with(
                 Blocks.oreCopper, Blocks.oreLead, Blocks.oreCoal, Blocks.oreTitanium, Blocks.oreThorium,
-                AntichthonBlocks.oreMirrorShard, AntichthonBlocks.oreRust, AntichthonBlocks.orePrismCrystal,
-                AntichthonBlocks.oreLumenCrystal, AntichthonBlocks.oreVoid, AntichthonBlocks.oreAbyss
+                AntichthonBlocks.oreBauxite, AntichthonBlocks.oreLimonite, AntichthonBlocks.oreNickel,
+                AntichthonBlocks.oreTungsten, AntichthonBlocks.oreMolybdenum, AntichthonBlocks.oreUranium
         );
         float poles = Math.abs(sector.tile.v.y);
         FloatSeq frequencies = new FloatSeq();
@@ -503,9 +506,11 @@ public class AntichthonGenerator extends PlanetGenerator {
             }
         });
 
-        /* ===== 原版收尾结构：边缘墙 trimDark → 平滑 median → 消除空腔 → 科技废墟 ===== */
+        /* ===== 原版收尾结构：边缘墙 trimDark → 平滑 median → 黑暗度墙 → 消除空腔 → 科技废墟 ===== */
         trimDark();
         median(2);
+        applyDarknessWalls(tiles, spawnX, spawnY);
+        // 只保留与主空腔（出生点所在区域）连通的空地，其余空腔全部填为墙壁
         inverseFloodFill(tiles.getn(spawnX, spawnY));
         tech();
 
@@ -520,13 +525,12 @@ public class AntichthonGenerator extends PlanetGenerator {
                     if (Mathf.within(x, y, spawnX, spawnY, 10)) continue;
 
                     float n = noise(x, y, 3, 0.62f, 28f, 1f);
-                    boolean crimson = f == AntichthonBlocks.crimsonCarpet || f == AntichthonBlocks.whiteStalkCarpet;
+                    boolean crimson = f == AntichthonBlocks.crimsonCarpet;
 
                     if (crimson) {
                         if (n > 0.993f) t.setBlock(AntichthonBlocks.giantMushroom);
                         else if (n > 0.966f) t.setBlock(AntichthonBlocks.giantMushroomStump);
                         else if (n > 0.935f) t.setBlock(AntichthonBlocks.crimsonMushroomCluster);
-                        else if (n > 0.905f) t.setBlock(AntichthonBlocks.whiteStalkCluster);
                     } else if (f == AntichthonBlocks.redRock || f == AntichthonBlocks.hematiteRock
                             || f == AntichthonBlocks.rustyGravel) {
                         if (n > 0.945f) t.setBlock(AntichthonBlocks.crimsonRock);
@@ -674,9 +678,9 @@ public class AntichthonGenerator extends PlanetGenerator {
                 Tile t = tiles.getn(x, y);
                 if(t == null) continue;
                 Block o = t.overlay();
-                if(o == AntichthonBlocks.oreMirrorShard || o == AntichthonBlocks.orePrismCrystal
-                        || o == AntichthonBlocks.oreLumenCrystal || o == AntichthonBlocks.oreVoid
-                        || o == AntichthonBlocks.oreAbyss || o == Blocks.oreCopper
+                if(o == AntichthonBlocks.oreBauxite || o == AntichthonBlocks.oreNickel
+                        || o == AntichthonBlocks.oreTungsten || o == AntichthonBlocks.oreMolybdenum
+                        || o == AntichthonBlocks.oreUranium || o == Blocks.oreCopper
                         || o == Blocks.oreLead || o == Blocks.oreCoal
                         || o == Blocks.oreTitanium || o == Blocks.oreThorium){
                     oreTiles++;
@@ -739,7 +743,7 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     /**
      * 放置 2 处白队遗迹：arkCore 前体核心 + prismWall 墙环 + 沉默的 glintTurret。
-     * 核心里封存前体物资（waste-steel / dune-plate / prism-lens），摧毁后掉落。
+     * 核心里封存前体物资（carbon-steel / armor-plate / optical-lens），摧毁后掉落。
      */
     private void placePrecursorRuins(Tiles tiles, int spawnX, int spawnY, Seq<Tile> enemySpawns){
         int w = tiles.width, h = tiles.height;
@@ -807,9 +811,9 @@ public class AntichthonGenerator extends PlanetGenerator {
             if(core != null && core.block() == Blocks.air){
                 core.setBlock(MrBlocks.arkCore, white, 0);
                 if(core.build != null){
-                    core.build.items.add(MrItems.wasteSteel, 700);
-                    core.build.items.add(MrItems.dunePlate, 400);
-                    core.build.items.add(MrItems.prismLens, 250);
+                    core.build.items.add(MrItems.carbonSteel, 700);
+                    core.build.items.add(MrItems.armorPlate, 400);
+                    core.build.items.add(MrItems.opticalLens, 250);
                 }
             }
         }catch(Throwable t2){
@@ -859,13 +863,36 @@ public class AntichthonGenerator extends PlanetGenerator {
         }
     }
 
-    /** 黑暗度生成：多层噪声叠加的暗区（保留给想加回暗墙机制时使用）。 */
-    @SuppressWarnings("unused")
+    /** 黑暗度生成：多层噪声叠加的暗区。 */
     private float darkness(float x, float y) {
         float base = Math.abs(noise(x, y, 4, 0.55f, 16f, 1f));
         float detail = Math.abs(noise(x, y, 2, 0.6f, 34f, 1f));
         float patch = Math.abs(noise(x, y, 3, 0.5f, 8f, 1f));
         return base * 0.55f + detail * 0.35f + patch * 0.25f;
+    }
+
+    /**
+     * 按黑暗度生成墙壁：在平滑后的空地上，对黑暗度较高的地块随机覆盖绯红墙系，
+     * 保留出生点安全区。随后由 inverseFloodFill 消除与主空腔不连通的独立空腔。
+     */
+    private void applyDarknessWalls(Tiles tiles, int spawnX, int spawnY) {
+        int w = tiles.width, h = tiles.height;
+        for (int x = 2; x < w - 2; x++) {
+            for (int y = 2; y < h - 2; y++) {
+                Tile t = tiles.getn(x, y);
+                if (t == null || t.block() != Blocks.air) continue;
+                Floor f = t.floor();
+                if (f == null || f.isLiquid || f.liquidDrop != null) continue;
+                // 出生点周围保持开阔，避免堵住核心与初始通路
+                if (Mathf.within(x, y, spawnX, spawnY, 14f)) continue;
+
+                if (darkness(x, y) > 0.45f) {
+                    Vec3 pos = sector.rect.project(x, y);
+                    Block wall = AntichthonBlocks.pickWall(pos, seed);
+                    t.setBlock(wall != null ? wall : AntichthonBlocks.crimsonCarpetWall);
+                }
+            }
+        }
     }
 
     private void placeBlueprints(Tiles tiles, int count, int spawnX, int spawnY) {

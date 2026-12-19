@@ -34,7 +34,7 @@ import static mindustry.Vars.world;
  *
  * 包含：
  *   1. 原有地形与液氮（未改动）
- *   2. 绯红白杆菌：绯红菌地毯 / 白杆地毯，踩在上面的建筑每 2 秒掉 10 血
+ *   2. 绯红菌：绯红菌地毯，踩在上面的建筑每 2 秒掉 10 血
  *   3. 第二种墙壁生成：峰脊墙脉 + 团块菌室（与原有的黑暗度判定并存）
  *   4. 蘑菇簇 / 石头 / 巨型蘑菇（TreeBlock）
  *
@@ -75,7 +75,7 @@ public class AntichthonBlocks {
     public static Floor co2Shallow, co2Deep;
 
     /* ================= 自然矿物地板（OreBlock：可被钻头开采） ================= */
-    public static OreBlock oreMirrorShard, orePrismCrystal, oreLumenCrystal, oreRust, oreVoid, oreAbyss;
+    public static OreBlock oreBauxite, oreNickel, oreTungsten, oreLimonite, oreMolybdenum, oreUranium;
 
     /* ================= 镜潮流体湖（液体地板，泵可取液） ================= */
     public static Floor mirrorShallow, mirrorDeep;
@@ -90,14 +90,14 @@ public class AntichthonBlocks {
     /** 镜面金属地板：只在极地低地生成，会反射其上的单位外观 */
     public static Floor mirrorMetalFloor;
 
-    /* ================= 绯红白杆菌 ================= */
-    public static CrimsonFloor crimsonCarpet, whiteStalkCarpet;
-    public static StaticWall crimsonCarpetWall, whiteStalkCarpetWall;
+    /* ================= 绯红菌 ================= */
+    public static CrimsonFloor crimsonCarpet;
+    public static StaticWall crimsonCarpetWall;
     /** 第二种墙壁生成用的墙：绯红脉墙、绯红菌簇墙 */
     public static StaticWall crimsonVeinWall, crimsonBloomWall;
 
     /* ================= 装饰 ================= */
-    public static Prop crimsonMushroomCluster, whiteStalkCluster, crimsonRock, paleRock, giantMushroomStump;
+    public static Prop crimsonMushroomCluster, crimsonRock, paleRock, giantMushroomStump;
     /** 巨型蘑菇：沿用原版松树的 TreeBlock 类型 */
     public static TreeBlock giantMushroom;
 
@@ -169,12 +169,12 @@ public class AntichthonBlocks {
         }};
 
         /* ================= 自然矿物地板 ================= */
-        oreMirrorShard = ore("ore-mirror-shard", mirrorShard, 0.80f, 24f);
-        oreRust = ore("ore-rust", rustOre, 0.84f, 26f);
-        orePrismCrystal = ore("ore-prism-crystal", prismCrystal, 0.82f, 26f);
-        oreLumenCrystal = ore("ore-lumen-crystal", lumenCrystal, 0.84f, 28f);
-        oreVoid = ore("ore-void", voidOre, 0.86f, 30f);
-        oreAbyss = ore("ore-abyss", abyssOre, 0.88f, 32f);
+        oreBauxite = ore("ore-bauxite", bauxite, 0.80f, 24f);
+        oreLimonite = ore("ore-limonite", limoniteOre, 0.84f, 26f);
+        oreNickel = ore("ore-nickel", nickelOre, 0.82f, 26f);
+        oreTungsten = ore("ore-tungsten", tungstenOre, 0.84f, 28f);
+        oreMolybdenum = ore("ore-molybdenum", molybdenumOre, 0.86f, 30f);
+        oreUranium = ore("ore-uranium", uraniumOre, 0.88f, 32f);
 
         /* ================= 镜潮流体湖 ================= */
         mirrorDeep = deepLiquid("mirror-fluid-deep", mirrorFluid, StatusEffects.wet, CacheLayer.water, "5a8ac880");
@@ -227,7 +227,7 @@ public class AntichthonBlocks {
         mirrorMetalWall.mapColor.set(Color.valueOf("8898a8"));
         mirrorMetalFloor.wall = mirrorMetalWall;
 
-        /* ================= 绯红白杆菌 ================= */
+        /* ================= 绯红菌 ================= */
         crimsonCarpet = new CrimsonFloor("crimson-carpet") {{
             buildDamage = crimsonDamage;
             mapColor.set(Color.valueOf("8e1f2e"));
@@ -239,17 +239,6 @@ public class AntichthonBlocks {
         }};
         crimsonCarpetWall = wallFor("crimson-carpet", "5a1018", 3);
         crimsonCarpet.wall = crimsonCarpetWall;
-
-        whiteStalkCarpet = new CrimsonFloor("white-stalk-carpet") {{
-            buildDamage = crimsonDamage;
-            mapColor.set(Color.valueOf("cfd6de"));
-            variants = 2;
-            supportsOverlay = true;
-            speedMultiplier = 0.94f;
-            albedo = 0.55f;
-        }};
-        whiteStalkCarpetWall = wallFor("white-stalk-carpet", "8a9099", 3);
-        whiteStalkCarpet.wall = whiteStalkCarpetWall;
 
         /* ================= 第二种墙壁生成用的墙 ================= */
         crimsonVeinWall = new StaticWall("crimson-vein-wall") {{
@@ -266,9 +255,6 @@ public class AntichthonBlocks {
 
         /* ================= 装饰 ================= */
         crimsonMushroomCluster = new Prop("crimson-mushroom-cluster") {{
-            variants = 3;
-        }};
-        whiteStalkCluster = new Prop("white-stalk-cluster") {{
             variants = 3;
         }};
         crimsonRock = new Prop("crimson-rock") {{

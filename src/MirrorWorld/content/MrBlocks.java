@@ -20,6 +20,9 @@ import arc.struct.ObjectMap;
 import arc.struct.Seq;
 import arc.util.Log;
 import arc.util.Time;
+import mindustry.Vars;
+import mindustry.content.Blocks;
+import mindustry.content.Fx;
 import mindustry.content.UnitTypes;
 import mindustry.entities.Damage;
 import mindustry.entities.Effect;
@@ -37,7 +40,10 @@ import mindustry.entities.pattern.ShootSpread;
 import mindustry.entities.units.AIController;
 import mindustry.game.Team;
 import mindustry.gen.Building;
+import mindustry.gen.Call;
+import mindustry.gen.Groups;
 import mindustry.gen.Icon;
+import mindustry.gen.Player;
 import mindustry.gen.Sounds;
 import mindustry.gen.Unit;
 import mindustry.graphics.Drawf;
@@ -45,6 +51,7 @@ import mindustry.graphics.Layer;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
 import mindustry.type.LiquidStack;
+import mindustry.type.Sector;
 import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import mindustry.world.Block;
@@ -73,6 +80,7 @@ import mindustry.world.blocks.production.Drill;
 import mindustry.world.blocks.production.GenericCrafter;
 import mindustry.world.blocks.production.SolidPump;
 import mindustry.world.blocks.storage.CoreBlock;
+import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
 import mindustry.world.blocks.storage.StorageBlock;
 import mindustry.world.blocks.units.Reconstructor;
 import mindustry.world.blocks.units.RepairTurret;
@@ -110,6 +118,8 @@ public class MrBlocks {
     public static HologramArray hologramArray;
     /** 航母 ark 的可部署核心舱（隐藏，不进建造菜单） */
     public static CoreBlock arkCore;
+    /** 白队转换器：检测到黄队玩家进入范围后释放冲击波，把全图黄队转为白队并自毁 */
+    public static TeamConverter teamConverter;
 
     /* ===== 地形同化 ===== */
     public static TerrainAssimilator terraformer, assimilator;
@@ -213,7 +223,7 @@ public class MrBlocks {
                 size = 3;
                 health = 2600;
                 itemCapacity = 3000;
-                requirements(Category.effect, with(mirrorShard, 1200, facetPlate, 300));
+                requirements(Category.effect, with(bauxite, 1200, aluminumPlate, 300));
                 unitType = UnitTypes.alpha;
                 update = true;
                 squareSprite = false;
@@ -232,7 +242,7 @@ public class MrBlocks {
             size = 4;
             health = 4200;
             itemCapacity = 4000;
-            requirements(Category.effect, with(mirrorShard, 2000, facetPlate, 800));
+            requirements(Category.effect, with(bauxite, 2000, aluminumPlate, 800));
             unitType = UnitTypes.alpha;
             update = true;
             squareSprite = false;
@@ -242,7 +252,7 @@ public class MrBlocks {
             size = 5;
             health = 6800;
             itemCapacity = 8000;
-            requirements(Category.effect, with(facetPlate, 1400, prismCrystal, 900, mirrorAlloy, 400));
+            requirements(Category.effect, with(aluminumPlate, 1400, nickelOre, 900, nickelAlloy, 400));
             unitType = UnitTypes.beta;
             squareSprite = false;
         }};
@@ -252,7 +262,7 @@ public class MrBlocks {
                 size = 6;
                 health = 9600;
                 itemCapacity = 13000;
-                requirements(Category.effect, with(prismCrystal, 2200, mirrorAlloy, 1200, resonanceCell, 300));
+                requirements(Category.effect, with(nickelOre, 2200, nickelAlloy, 1200, lithiumBattery, 300));
                 unitType = UnitTypes.gamma;
                 squareSprite = false;
                 // 缝合原版单位工厂：周期打印一个辅助空中单位（货舱蜂），没了自动重新打印
@@ -275,7 +285,7 @@ public class MrBlocks {
                 size = 7;
                 health = 18000;
                 itemCapacity = 18000;
-                requirements(Category.effect, with(prismCrystal, 4000, mirrorAlloy, 2400, resonanceCell, 800, abyssCore, 400));
+                requirements(Category.effect, with(nickelOre, 4000, nickelAlloy, 2400, lithiumBattery, 800, plutonium, 400));
                 unitType = UnitTypes.gamma;
                 squareSprite = false;
                 // 五代：单位生产更快、护盾更厚
@@ -300,7 +310,7 @@ public class MrBlocks {
         hologramArray = new HologramArray("hologram-array") {{
             size = 3;
             health = 1400;
-            requirements(Category.effect, with(prismLens, 250, echoChip, 200, phaseGlass, 150));
+            requirements(Category.effect, with(opticalLens, 250, circuitBoard, 200, borosilicateGlass, 150));
             consumePowerDynamic(b -> ((HologramArrayBuild) b).powerUse());
         }};
 
@@ -314,7 +324,7 @@ public class MrBlocks {
             convertRadius = 7;
             onlyCrimson = true;
             targetFloor = null; // 红沙
-            requirements(Category.effect, with(facetPlate, 200, prismCrystal, 150));
+            requirements(Category.effect, with(aluminumPlate, 200, nickelOre, 150));
             consumePower(0.6f);
         }};
 
@@ -324,14 +334,26 @@ public class MrBlocks {
             convertRadius = 9;
             onlyCrimson = false;
             targetFloor = AntichthonBlocks.mirrorMetalFloor;
-            requirements(Category.effect, with(facetPlate, 800, prismCrystal, 600, echoChip, 200));
+            requirements(Category.effect, with(aluminumPlate, 800, nickelOre, 600, circuitBoard, 200));
             consumePower(1.4f);
+        }};
+
+        /* ============================================================
+         *  白队转换器
+         * ============================================================ */
+
+        teamConverter = new TeamConverter("team-converter") {{
+            size = 3;
+            health = 1600;
+            requirements(Category.effect, BuildVisibility.shown, with(carbonSteel, 300, circuitBoard, 200, nickelAlloy, 150));
+            alwaysUnlocked = true;
+            buildVisibility = BuildVisibility.shown;
         }};
 
         shardMine = new ShardMine("shard-mine") {{
             size = 1;
             health = 60;
-            requirements(Category.effect, with(mirrorShard, 100, prismCrystal, 80));
+            requirements(Category.effect, with(bauxite, 100, nickelOre, 80));
         }};
 
         /* ============================================================
@@ -340,58 +362,58 @@ public class MrBlocks {
 
         shardWall = new Wall("shard-wall") {{
             health = 130;
-            requirements(Category.defense, with(mirrorShard, 12));
+            requirements(Category.defense, with(bauxite, 12));
         }};
         shardWallLarge = new Wall("shard-wall-large") {{
             size = 2;
             health = 130 * 4;
-            requirements(Category.defense, with(mirrorShard, 48));
+            requirements(Category.defense, with(bauxite, 48));
         }};
         shardDoor = new Door("shard-door") {{
             health = 130;
-            requirements(Category.defense, with(mirrorShard, 12));
+            requirements(Category.defense, with(bauxite, 12));
         }};
 
         facetWall = new Wall("facet-wall") {{
             health = 190;
-            requirements(Category.defense, with(facetPlate, 12));
+            requirements(Category.defense, with(aluminumPlate, 12));
         }};
         facetWallLarge = new Wall("facet-wall-large") {{
             size = 2;
             health = 190 * 4;
-            requirements(Category.defense, with(facetPlate, 48));
+            requirements(Category.defense, with(aluminumPlate, 48));
         }};
         facetDoor = new Door("facet-door") {{
             health = 190;
-            requirements(Category.defense, with(facetPlate, 12));
+            requirements(Category.defense, with(aluminumPlate, 12));
         }};
 
         mirrorWall = new ShieldWall("mirror-wall") {{
             health = 230;
             shieldHealth = 700;
-            requirements(Category.defense, with(mirrorAlloy, 12, wasteSteel, 8));
+            requirements(Category.defense, with(nickelAlloy, 12, carbonSteel, 8));
         }};
 
         prismWall = new Wall("prism-wall") {{
             health = 270;
-            requirements(Category.defense, with(prismCrystal, 12));
+            requirements(Category.defense, with(nickelOre, 12));
         }};
         prismWallLarge = new Wall("prism-wall-large") {{
             size = 2;
             health = 270 * 4;
-            requirements(Category.defense, with(prismCrystal, 48, dunePlate, 20));
+            requirements(Category.defense, with(nickelOre, 48, armorPlate, 20));
         }};
 
         veilWall = new ShieldWall("veil-wall") {{
             health = 210;
             shieldHealth = 950;
-            requirements(Category.defense, with(veilFiber, 10));
+            requirements(Category.defense, with(carbonFiber, 10));
         }};
         veilWallLarge = new ShieldWall("veil-wall-large") {{
             size = 2;
             health = 210 * 4;
             shieldHealth = 950 * 4;
-            requirements(Category.defense, with(veilFiber, 40));
+            requirements(Category.defense, with(carbonFiber, 40));
         }};
 
         /* ============================================================
@@ -403,7 +425,7 @@ public class MrBlocks {
             tier = 2;
             drillTime = 280f;
             health = 120;
-            requirements(Category.production, with(mirrorShard, 60, facetPlate, 40));
+            requirements(Category.production, with(bauxite, 60, aluminumPlate, 40));
             consumePower(0.35f);
         }};
 
@@ -412,7 +434,7 @@ public class MrBlocks {
             tier = 2;
             drillTime = 220f;
             health = 150;
-            requirements(Category.production, with(mirrorShard, 90, prismCrystal, 60));
+            requirements(Category.production, with(bauxite, 90, nickelOre, 60));
             consumePower(0.6f);
         }};
 
@@ -421,7 +443,7 @@ public class MrBlocks {
             tier = 3;
             drillTime = 200f;
             health = 200;
-            requirements(Category.production, with(prismCrystal, 120, facetPlate, 80, lumenCrystal, 60));
+            requirements(Category.production, with(nickelOre, 120, aluminumPlate, 80, tungstenOre, 60));
             consumePower(0.9f);
         }};
 
@@ -430,7 +452,7 @@ public class MrBlocks {
             tier = 4;
             drillTime = 240f;
             health = 260;
-            requirements(Category.production, with(mirrorAlloy, 120, lumenCrystal, 80, echoChip, 40));
+            requirements(Category.production, with(nickelAlloy, 120, tungstenOre, 80, circuitBoard, 40));
             consumePower(1.4f);
         }};
 
@@ -439,7 +461,7 @@ public class MrBlocks {
             tier = 5;
             drillTime = 300f;
             health = 340;
-            requirements(Category.production, with(voidOre, 160, resonantAlloy, 100, prismLens, 60));
+            requirements(Category.production, with(molybdenumOre, 160, tungstenAlloy, 100, opticalLens, 60));
             consumePower(2.2f);
         }};
 
@@ -450,34 +472,34 @@ public class MrBlocks {
         mirageConveyor = new Conveyor("mirage-conveyor") {{
             health = 60;
             speed = 0.08f;
-            requirements(Category.distribution, with(mirrorShard, 1));
+            requirements(Category.distribution, with(bauxite, 1));
         }};
 
         prismConveyor = new Conveyor("prism-conveyor") {{
             health = 90;
             speed = 0.15f;
-            requirements(Category.distribution, with(prismCrystal, 1, facetPlate, 1));
+            requirements(Category.distribution, with(nickelOre, 1, aluminumPlate, 1));
         }};
 
         shardStack = new StackConveyor("shard-stack") {{
             health = 90;
             speed = 0.06f;
-            requirements(Category.distribution, with(mirrorShard, 4, facetPlate, 2));
+            requirements(Category.distribution, with(bauxite, 4, aluminumPlate, 2));
         }};
 
         shardJunction = new Junction("shard-junction") {{
             health = 70;
-            requirements(Category.distribution, with(mirrorShard, 4));
+            requirements(Category.distribution, with(bauxite, 4));
         }};
 
         facetRouter = new Router("facet-router") {{
             health = 90;
-            requirements(Category.distribution, with(facetPlate, 6));
+            requirements(Category.distribution, with(aluminumPlate, 6));
         }};
 
         facetSorter = new Sorter("facet-sorter") {{
             health = 110;
-            requirements(Category.distribution, with(echoChip, 8, facetPlate, 4));
+            requirements(Category.distribution, with(circuitBoard, 8, aluminumPlate, 4));
         }};
 
         /* ============================================================
@@ -486,30 +508,30 @@ public class MrBlocks {
 
         tideConduit = new Conduit("tide-conduit") {{
             health = 70;
-            requirements(Category.liquid, with(facetPlate, 1));
+            requirements(Category.liquid, with(aluminumPlate, 1));
         }};
 
         prismConduit = new Conduit("prism-conduit") {{
             health = 110;
-            requirements(Category.liquid, with(prismCrystal, 1, facetPlate, 1));
+            requirements(Category.liquid, with(nickelOre, 1, aluminumPlate, 1));
         }};
 
         echoBridge = new LiquidBridge("echo-bridge") {{
             health = 90;
             range = 5;
-            requirements(Category.liquid, with(echoChip, 12, facetPlate, 8));
+            requirements(Category.liquid, with(circuitBoard, 12, aluminumPlate, 8));
         }};
 
         mirrorBridge = new LiquidBridge("mirror-bridge") {{
             health = 120;
             range = 9;
-            requirements(Category.liquid, with(mirrorAlloy, 14, echoChip, 8));
+            requirements(Category.liquid, with(nickelAlloy, 14, circuitBoard, 8));
         }};
 
         tideBridge = new LiquidBridge("tide-bridge") {{
             health = 140;
             range = 12;
-            requirements(Category.liquid, with(mirrorAlloy, 20, prismLens, 8));
+            requirements(Category.liquid, with(nickelAlloy, 20, opticalLens, 8));
         }};
 
         echoPump = new SolidPump("echo-pump") {{
@@ -517,7 +539,7 @@ public class MrBlocks {
             health = 140;
             result = mirrorFluid;
             pumpAmount = 0.16f;
-            requirements(Category.liquid, with(facetPlate, 60, echoChip, 30));
+            requirements(Category.liquid, with(aluminumPlate, 60, circuitBoard, 30));
             consumePower(0.5f);
         }};
 
@@ -526,7 +548,7 @@ public class MrBlocks {
             health = 200;
             result = voidEssence;
             pumpAmount = 0.11f;
-            requirements(Category.liquid, with(voidOre, 140, resonantAlloy, 70, prismLens, 40));
+            requirements(Category.liquid, with(molybdenumOre, 140, tungstenAlloy, 70, opticalLens, 40));
             consumePower(1.2f);
         }};
 
@@ -538,7 +560,7 @@ public class MrBlocks {
             health = 90;
             laserRange = 6;
             maxNodes = 10;
-            requirements(Category.power, with(mirrorShard, 8, facetPlate, 6));
+            requirements(Category.power, with(bauxite, 8, aluminumPlate, 6));
             consumePower(0f);
         }};
 
@@ -547,7 +569,7 @@ public class MrBlocks {
             health = 150;
             laserRange = 12;
             maxNodes = 14;
-            requirements(Category.power, with(lumenCrystal, 16, facetPlate, 12));
+            requirements(Category.power, with(tungstenOre, 16, aluminumPlate, 12));
             consumePower(0f);
         }};
 
@@ -556,7 +578,7 @@ public class MrBlocks {
             health = 100;
             consumePowerBuffered(3000f);
             baseExplosiveness = 0.6f;
-            requirements(Category.power, with(mirrorShard, 12, facetPlate, 8));
+            requirements(Category.power, with(bauxite, 12, aluminumPlate, 8));
         }};
 
         prismBattery = new Battery("prism-battery") {{
@@ -564,21 +586,21 @@ public class MrBlocks {
             health = 180;
             consumePowerBuffered(12000f);
             baseExplosiveness = 1.2f;
-            requirements(Category.power, with(prismCrystal, 24, facetPlate, 16));
+            requirements(Category.power, with(nickelOre, 24, aluminumPlate, 16));
         }};
 
         glowPanel = new SolarGenerator("glow-panel") {{
             size = 2;
             health = 90;
             powerProduction = 0.03f;
-            requirements(Category.power, with(lumenCrystal, 16, facetPlate, 10));
+            requirements(Category.power, with(tungstenOre, 16, aluminumPlate, 10));
         }};
 
         auroraPanel = new SolarGenerator("aurora-panel") {{
             size = 3;
             health = 140;
             powerProduction = 0.08f;
-            requirements(Category.power, with(prismLens, 16, lumenCrystal, 24, facetPlate, 20));
+            requirements(Category.power, with(opticalLens, 16, tungstenOre, 24, aluminumPlate, 20));
         }};
 
         emberVent = new ConsumeGenerator("ember-vent") {{
@@ -587,8 +609,8 @@ public class MrBlocks {
             powerProduction = 0.9f;
             itemDuration = 100f;
             generateEffect = MrFx.hexBurst;
-            requirements(Category.power, with(facetPlate, 140, mirrorShard, 80));
-            consumeItem(mirrorShard);
+            requirements(Category.power, with(aluminumPlate, 140, bauxite, 80));
+            consumeItem(bauxite);
         }};
 
         emberGenerator = new ConsumeGenerator("ember-generator") {{
@@ -597,8 +619,8 @@ public class MrBlocks {
             powerProduction = 1.9f;
             itemDuration = 140f;
             generateEffect = MrFx.hexBurst;
-            requirements(Category.power, with(mirrorAlloy, 180, prismCrystal, 120, facetPlate, 100, wasteSteel, 60));
-            consumeItem(prismCrystal);
+            requirements(Category.power, with(nickelAlloy, 180, nickelOre, 120, aluminumPlate, 100, carbonSteel, 60));
+            consumeItem(nickelOre);
         }};
 
         echoReactor = new ConsumeGenerator("echo-reactor") {{
@@ -606,7 +628,7 @@ public class MrBlocks {
             health = 280;
             powerProduction = 9f;
             generateEffect = MrFx.echoPulse;
-            requirements(Category.power, with(resonanceCell, 120, resonantAlloy, 90, phaseGlass, 60));
+            requirements(Category.power, with(lithiumBattery, 120, tungstenAlloy, 90, borosilicateGlass, 60));
             consumeLiquid(echoPlasma, 0.25f);
         }};
 
@@ -615,7 +637,7 @@ public class MrBlocks {
             health = 420;
             powerProduction = 15f;
             generateEffect = MrFx.voidRift;
-            requirements(Category.power, with(voidOre, 260, resonantAlloy, 180, resonanceCell, 90, abyssCore, 30));
+            requirements(Category.power, with(molybdenumOre, 260, tungstenAlloy, 180, lithiumBattery, 90, plutonium, 30));
             consumeLiquid(voidEssence, 0.3f);
         }};
 
@@ -626,38 +648,38 @@ public class MrBlocks {
         shardKiln = new GenericCrafter("shard-kiln") {{
             size = 2;
             health = 130;
-            outputItem = new ItemStack(facetPlate, 1);
+            outputItem = new ItemStack(aluminumPlate, 1);
             craftTime = 60f;
             craftEffect = MrFx.starFlash;
             updateEffect = MrFx.triPulse;
             hasLiquids = false;
-            requirements(Category.crafting, with(mirrorShard, 60, facetPlate, 30));
-            consumeItem(mirrorShard, 2);
+            requirements(Category.crafting, with(bauxite, 60, aluminumPlate, 30));
+            consumeItem(bauxite, 2);
             consumePower(0.5f);
         }};
 
         facetPress = new GenericCrafter("facet-press") {{
             size = 2;
             health = 140;
-            outputItem = new ItemStack(lumenThread, 1);
+            outputItem = new ItemStack(opticFiber, 1);
             craftTime = 80f;
             craftEffect = MrFx.starFlash;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(mirrorShard, 90, facetPlate, 50));
-            consumeItem(facetPlate, 1);
-            consumeItem(prismCrystal, 1);
+            requirements(Category.crafting, with(bauxite, 90, aluminumPlate, 50));
+            consumeItem(aluminumPlate, 1);
+            consumeItem(nickelOre, 1);
             consumePower(0.8f);
         }};
 
         prismSmelter = new GenericCrafter("prism-smelter") {{
             size = 2;
             health = 150;
-            outputItem = new ItemStack(prismLens, 1);
+            outputItem = new ItemStack(opticalLens, 1);
             craftTime = 90f;
             craftEffect = MrFx.prismSweep;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(prismCrystal, 80, mirrorShard, 60));
-            consumeItem(prismCrystal, 2);
+            requirements(Category.crafting, with(nickelOre, 80, bauxite, 60));
+            consumeItem(nickelOre, 2);
             consumePower(1f);
         }};
 
@@ -665,51 +687,51 @@ public class MrBlocks {
         rustSmelter = new GenericCrafter("rust-smelter") {{
             size = 2;
             health = 150;
-            outputItem = new ItemStack(wasteSteel, 1);
+            outputItem = new ItemStack(carbonSteel, 1);
             craftTime = 90f;
             craftEffect = MrFx.metalImpact;
             updateEffect = MrFx.rustSparks;
-            requirements(Category.crafting, with(rustOre, 70, mirrorShard, 50, facetPlate, 40));
-            consumeItem(rustOre, 2);
-            consumeItem(mirrorShard, 1);
+            requirements(Category.crafting, with(limoniteOre, 70, bauxite, 50, aluminumPlate, 40));
+            consumeItem(limoniteOre, 2);
+            consumeItem(bauxite, 1);
             consumePower(0.9f);
         }};
 
         duneForge = new GenericCrafter("dune-forge") {{
             size = 3;
             health = 210;
-            outputItem = new ItemStack(dunePlate, 1);
+            outputItem = new ItemStack(armorPlate, 1);
             craftTime = 130f;
             craftEffect = MrFx.metalImpact;
             updateEffect = MrFx.rustSparks;
-            requirements(Category.crafting, with(wasteSteel, 90, facetPlate, 60, mirrorAlloy, 40));
-            consumeItem(wasteSteel, 2);
-            consumeItem(rustOre, 1);
+            requirements(Category.crafting, with(carbonSteel, 90, aluminumPlate, 60, nickelAlloy, 40));
+            consumeItem(carbonSteel, 2);
+            consumeItem(limoniteOre, 1);
             consumePower(1.4f);
         }};
 
         crystalCrucible = new GenericCrafter("crystal-crucible") {{
             size = 3;
             health = 190;
-            outputItem = new ItemStack(phaseGlass, 1);
+            outputItem = new ItemStack(borosilicateGlass, 1);
             craftTime = 110f;
             craftEffect = MrFx.mirrorShards;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(lumenCrystal, 90, facetPlate, 70, mirrorShard, 60));
-            consumeItem(lumenCrystal, 2);
+            requirements(Category.crafting, with(tungstenOre, 90, aluminumPlate, 70, bauxite, 60));
+            consumeItem(tungstenOre, 2);
             consumePower(1.4f);
         }};
 
         mirrorFoundry = new GenericCrafter("mirror-foundry") {{
             size = 3;
             health = 200;
-            outputItem = new ItemStack(mirrorAlloy, 1);
+            outputItem = new ItemStack(nickelAlloy, 1);
             craftTime = 120f;
             craftEffect = MrFx.mirrorShards;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(facetPlate, 100, lumenCrystal, 60, mirrorShard, 90));
-            consumeItem(facetPlate, 2);
-            consumeItem(mirrorShard, 2);
+            requirements(Category.crafting, with(aluminumPlate, 100, tungstenOre, 60, bauxite, 90));
+            consumeItem(aluminumPlate, 2);
+            consumeItem(bauxite, 2);
             consumePower(1.6f);
         }};
 
@@ -722,9 +744,9 @@ public class MrBlocks {
             updateEffect = MrFx.triPulse;
             hasLiquids = true;
             liquidCapacity = 16f;
-            requirements(Category.crafting, with(prismLens, 80, voidOre, 60, facetPlate, 60));
-            consumeItem(prismCrystal, 2);
-            consumeItem(voidOre, 1);
+            requirements(Category.crafting, with(opticalLens, 80, molybdenumOre, 60, aluminumPlate, 60));
+            consumeItem(nickelOre, 2);
+            consumeItem(molybdenumOre, 1);
             consumePower(1f);
         }};
 
@@ -737,8 +759,8 @@ public class MrBlocks {
             updateEffect = MrFx.triPulse;
             hasLiquids = true;
             liquidCapacity = 12f;
-            requirements(Category.crafting, with(lumenCrystal, 70, facetPlate, 50, mirrorShard, 40));
-            consumeItem(mirrorShard, 2);
+            requirements(Category.crafting, with(tungstenOre, 70, aluminumPlate, 50, bauxite, 40));
+            consumeItem(bauxite, 2);
             consumePower(0.8f);
         }};
 
@@ -751,58 +773,58 @@ public class MrBlocks {
             updateEffect = MrFx.triPulse;
             hasLiquids = true;
             liquidCapacity = 14f;
-            requirements(Category.crafting, with(prismCrystal, 90, lumenCrystal, 70, facetPlate, 60));
-            consumeItem(mirrorShard, 2);
+            requirements(Category.crafting, with(nickelOre, 90, tungstenOre, 70, aluminumPlate, 60));
+            consumeItem(bauxite, 2);
             consumePower(0.9f);
         }};
 
         facetSeparator = new GenericCrafter("facet-separator") {{
             size = 3;
             health = 190;
-            outputItem = new ItemStack(voidOre, 2);
+            outputItem = new ItemStack(molybdenumOre, 2);
             craftTime = 100f;
             craftEffect = MrFx.mirrorShards;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(echoChip, 80, mirrorAlloy, 60, facetPlate, 60));
-            consumeItem(abyssOre, 1);
+            requirements(Category.crafting, with(circuitBoard, 80, nickelAlloy, 60, aluminumPlate, 60));
+            consumeItem(uraniumOre, 1);
             consumePower(1.5f);
         }};
 
         alloyForge = new GenericCrafter("alloy-forge") {{
             size = 3;
             health = 230;
-            outputItem = new ItemStack(resonantAlloy, 1);
+            outputItem = new ItemStack(tungstenAlloy, 1);
             craftTime = 150f;
             craftEffect = MrFx.hexShockwave;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(facetPlate, 140, prismCrystal, 110, lumenCrystal, 80, phaseGlass, 40));
-            consumeItem(mirrorAlloy, 2);
-            consumeItem(lumenCrystal, 1);
+            requirements(Category.crafting, with(aluminumPlate, 140, nickelOre, 110, tungstenOre, 80, borosilicateGlass, 40));
+            consumeItem(nickelAlloy, 2);
+            consumeItem(tungstenOre, 1);
             consumePower(2f);
         }};
 
         veilWeaver = new GenericCrafter("veil-weaver") {{
             size = 3;
             health = 220;
-            outputItem = new ItemStack(veilFiber, 1);
+            outputItem = new ItemStack(carbonFiber, 1);
             craftTime = 160f;
             craftEffect = MrFx.mirrorShards;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(mirrorAlloy, 110, lumenCrystal, 90, phaseGlass, 60, prismLens, 40));
-            consumeItem(phaseGlass, 1);
-            consumeItem(lumenThread, 2);
+            requirements(Category.crafting, with(nickelAlloy, 110, tungstenOre, 90, borosilicateGlass, 60, opticalLens, 40));
+            consumeItem(borosilicateGlass, 1);
+            consumeItem(opticFiber, 2);
             consumePower(2f);
         }};
 
         voidRefinery = new GenericCrafter("void-refinery") {{
             size = 3;
             health = 210;
-            outputItem = new ItemStack(abyssOre, 1);
+            outputItem = new ItemStack(uraniumOre, 1);
             craftTime = 130f;
             craftEffect = MrFx.voidRift;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(voidOre, 90, mirrorAlloy, 70, echoChip, 40));
-            consumeItem(voidOre, 2);
+            requirements(Category.crafting, with(molybdenumOre, 90, nickelAlloy, 70, circuitBoard, 40));
+            consumeItem(molybdenumOre, 2);
             consumePower(1.8f);
         }};
 
@@ -815,8 +837,8 @@ public class MrBlocks {
             updateEffect = MrFx.triPulse;
             hasLiquids = true;
             liquidCapacity = 14f;
-            requirements(Category.crafting, with(mirrorAlloy, 80, facetPlate, 60, lumenCrystal, 40));
-            consumeItem(mirrorAlloy, 1);
+            requirements(Category.crafting, with(nickelAlloy, 80, aluminumPlate, 60, tungstenOre, 40));
+            consumeItem(nickelAlloy, 1);
             consumePower(1.2f);
         }};
 
@@ -829,8 +851,8 @@ public class MrBlocks {
             updateEffect = MrFx.triPulse;
             hasLiquids = true;
             liquidCapacity = 12f;
-            requirements(Category.crafting, with(phaseGlass, 60, echoChip, 40, mirrorShard, 50));
-            consumeItem(prismCrystal, 1);
+            requirements(Category.crafting, with(borosilicateGlass, 60, circuitBoard, 40, bauxite, 50));
+            consumeItem(nickelOre, 1);
             consumePower(0.9f);
         }};
 
@@ -843,7 +865,7 @@ public class MrBlocks {
             updateEffect = MrFx.triPulse;
             hasLiquids = true;
             liquidCapacity = 14f;
-            requirements(Category.crafting, with(facetPlate, 70, echoChip, 30, mirrorShard, 50));
+            requirements(Category.crafting, with(aluminumPlate, 70, circuitBoard, 30, bauxite, 50));
             consumeLiquid(mirrorFluid, 0.12f);
             consumePower(0.7f);
         }};
@@ -852,25 +874,25 @@ public class MrBlocks {
             size = 3;
             health = 240;
             itemCapacity = 40;
-            requirements(Category.crafting, with(echoChip, 120, mirrorAlloy, 90, phaseGlass, 50));
+            requirements(Category.crafting, with(circuitBoard, 120, nickelAlloy, 90, borosilicateGlass, 50));
             consumePowerDynamic(b -> ((EchoFabricatorBuild) b).currentPowerUse());
-            recipes.add(recipe("echo-chip", ItemStack.with(facetPlate, 2, lumenThread, 2), new ItemStack(echoChip, 1), 100f, iceBlue));
-            recipes.add(recipe("waste-steel", ItemStack.with(rustOre, 3, mirrorShard, 1), new ItemStack(wasteSteel, 2), 120f, Color.valueOf("c0783c")));
-            recipes.add(recipe("resonance-cell", ItemStack.with(echoChip, 2, prismLens, 1), new ItemStack(resonanceCell, 1), 140f, violet));
-            recipes.add(recipe("abyss-core", ItemStack.with(resonantAlloy, 1, veilFiber, 2, echoChip, 1), new ItemStack(abyssCore, 1), 200f, voidPurple));
+            recipes.add(recipe("circuit-board", ItemStack.with(aluminumPlate, 2, opticFiber, 2), new ItemStack(circuitBoard, 1), 100f, iceBlue));
+            recipes.add(recipe("carbon-steel", ItemStack.with(limoniteOre, 3, bauxite, 1), new ItemStack(carbonSteel, 2), 120f, Color.valueOf("c0783c")));
+            recipes.add(recipe("lithium-battery", ItemStack.with(circuitBoard, 2, opticalLens, 1), new ItemStack(lithiumBattery, 1), 140f, violet));
+            recipes.add(recipe("plutonium", ItemStack.with(tungstenAlloy, 1, carbonFiber, 2, circuitBoard, 1), new ItemStack(plutonium, 1), 200f, voidPurple));
         }};
 
         abyssFoundry = new GenericCrafter("abyss-foundry") {{
             size = 4;
             health = 320;
-            outputItem = new ItemStack(abyssCore, 2);
+            outputItem = new ItemStack(plutonium, 2);
             craftTime = 220f;
             craftEffect = MrFx.voidRift;
             updateEffect = MrFx.triPulse;
-            requirements(Category.crafting, with(voidOre, 260, veilFiber, 180, abyssCore, 40, resonantAlloy, 120));
-            consumeItem(resonantAlloy, 2);
-            consumeItem(veilFiber, 2);
-            consumeItem(voidOre, 2);
+            requirements(Category.crafting, with(molybdenumOre, 260, carbonFiber, 180, plutonium, 40, tungstenAlloy, 120));
+            consumeItem(tungstenAlloy, 2);
+            consumeItem(carbonFiber, 2);
+            consumeItem(molybdenumOre, 2);
             consumePower(3f);
         }};
 
@@ -883,7 +905,7 @@ public class MrBlocks {
             health = 160;
             itemCapacity = 500;
             coreMerge = false;
-            requirements(Category.effect, with(mirrorShard, 80, facetPlate, 50));
+            requirements(Category.effect, with(bauxite, 80, aluminumPlate, 50));
         }};
 
         mirrorVault = new StorageBlock("mirror-vault") {{
@@ -891,7 +913,7 @@ public class MrBlocks {
             health = 260;
             itemCapacity = 1500;
             coreMerge = false;
-            requirements(Category.effect, with(mirrorAlloy, 130, facetPlate, 90));
+            requirements(Category.effect, with(nickelAlloy, 130, aluminumPlate, 90));
         }};
 
         abyssVault = new StorageBlock("abyss-vault") {{
@@ -899,7 +921,7 @@ public class MrBlocks {
             health = 420;
             itemCapacity = 3000;
             coreMerge = false;
-            requirements(Category.effect, with(abyssCore, 60, resonantAlloy, 110, mirrorAlloy, 120));
+            requirements(Category.effect, with(plutonium, 60, tungstenAlloy, 110, nickelAlloy, 120));
         }};
 
         /* ============================================================
@@ -911,7 +933,7 @@ public class MrBlocks {
             health = 180;
             range = 100f;
             speedBoost = 1.3f;
-            requirements(Category.effect, with(veilFiber, 60, prismLens, 40, facetPlate, 60));
+            requirements(Category.effect, with(carbonFiber, 60, opticalLens, 40, aluminumPlate, 60));
             consumePower(1.5f);
         }};
 
@@ -921,7 +943,7 @@ public class MrBlocks {
             reload = 180f;
             range = 90f;
             healPercent = 8f;
-            requirements(Category.effect, with(prismLens, 60, lumenCrystal, 40, facetPlate, 40));
+            requirements(Category.effect, with(opticalLens, 60, tungstenOre, 40, aluminumPlate, 40));
             consumePower(1f);
         }};
 
@@ -930,7 +952,7 @@ public class MrBlocks {
             health = 260;
             radius = 120f;
             shieldHealth = 1500f;
-            requirements(Category.effect, with(phaseGlass, 100, echoChip, 60, veilFiber, 40));
+            requirements(Category.effect, with(borosilicateGlass, 100, circuitBoard, 60, carbonFiber, 40));
             consumePower(4f);
         }};
 
@@ -938,7 +960,7 @@ public class MrBlocks {
             size = 2;
             health = 260 * 4;
             shieldHealth = 1200f * 4;
-            requirements(Category.defense, with(mirrorAlloy, 40, veilFiber, 30));
+            requirements(Category.defense, with(nickelAlloy, 40, carbonFiber, 30));
         }};
 
         /* ============================================================
@@ -952,8 +974,8 @@ public class MrBlocks {
             reload = 12f;
             inaccuracy = 2f;
             shootSound = Sounds.shoot;
-            requirements(Category.turret, with(mirrorShard, 80, facetPlate, 40));
-            ammo(mirrorShard, new BasicBulletType(4.2f, 16f) {{
+            requirements(Category.turret, with(bauxite, 80, aluminumPlate, 40));
+            ammo(bauxite, new BasicBulletType(4.2f, 16f) {{
                 width = 5f;
                 height = 8f;
                 lifetime = 34f;
@@ -974,8 +996,8 @@ public class MrBlocks {
             reload = 26f;
             shoot = new ShootAlternate(3.2f);
             shootSound = Sounds.shoot;
-            requirements(Category.turret, with(prismCrystal, 70, facetPlate, 50));
-            ammo(prismCrystal, new FlakBulletType(3.6f, 13f) {{
+            requirements(Category.turret, with(nickelOre, 70, aluminumPlate, 50));
+            ammo(nickelOre, new FlakBulletType(3.6f, 13f) {{
                 width = 6f;
                 height = 8f;
                 lifetime = 38f;
@@ -1012,7 +1034,7 @@ public class MrBlocks {
             reload = 44f;
             shootSound = Sounds.shootLaser;
             shoot.firstShotDelay = 14f;
-            requirements(Category.turret, with(prismCrystal, 90, mirrorAlloy, 40, lumenThread, 30));
+            requirements(Category.turret, with(nickelOre, 90, nickelAlloy, 40, opticFiber, 30));
             consumePower(1.2f);
         }};
 
@@ -1029,7 +1051,7 @@ public class MrBlocks {
             }};
             reload = 42f;
             shootSound = Sounds.shootArc;
-            requirements(Category.turret, with(mirrorAlloy, 80, echoChip, 40, prismCrystal, 50));
+            requirements(Category.turret, with(nickelAlloy, 80, circuitBoard, 40, nickelOre, 50));
             consumePower(1f);
         }};
 
@@ -1040,8 +1062,8 @@ public class MrBlocks {
             reload = 95f;
             inaccuracy = 5f;
             shootSound = Sounds.shootArtillerySmall;
-            requirements(Category.turret, with(echoChip, 60, prismLens, 40, mirrorAlloy, 60));
-            ammo(echoChip, new ArtilleryBulletType(2.4f, 40f) {{
+            requirements(Category.turret, with(circuitBoard, 60, opticalLens, 40, nickelAlloy, 60));
+            ammo(circuitBoard, new ArtilleryBulletType(2.4f, 40f) {{
                 width = 10f;
                 height = 14f;
                 lifetime = 130f;
@@ -1068,8 +1090,8 @@ public class MrBlocks {
             reload = 9f;
             shoot = new ShootAlternate(1.4f);
             shootSound = Sounds.shoot;
-            requirements(Category.turret, with(prismLens, 70, phaseGlass, 40, mirrorAlloy, 50));
-            ammo(prismCrystal, new FlakBulletType(4.4f, 14f) {{
+            requirements(Category.turret, with(opticalLens, 70, borosilicateGlass, 40, nickelAlloy, 50));
+            ammo(nickelOre, new FlakBulletType(4.4f, 14f) {{
                 width = 6f;
                 height = 9f;
                 lifetime = 40f;
@@ -1108,7 +1130,7 @@ public class MrBlocks {
             recoil = 4f;
             shootSound = Sounds.shootLaser;
             shoot.firstShotDelay = 26f;
-            requirements(Category.turret, with(voidOre, 140, resonantAlloy, 80, phaseGlass, 60, wasteSteel, 40));
+            requirements(Category.turret, with(molybdenumOre, 140, tungstenAlloy, 80, borosilicateGlass, 60, carbonSteel, 40));
             consumePower(2.4f);
         }};
 
@@ -1124,7 +1146,7 @@ public class MrBlocks {
             }};
             reload = 10f;
             shake = 0.6f;
-            requirements(Category.turret, with(prismLens, 120, echoChip, 80, resonantAlloy, 60));
+            requirements(Category.turret, with(opticalLens, 120, circuitBoard, 80, tungstenAlloy, 60));
             consumePower(4.5f);
         }};
 
@@ -1135,7 +1157,7 @@ public class MrBlocks {
             repairSpeed = 1.1f;
             powerUse = 1f;
             laserColor = iceBlue;
-            requirements(Category.effect, with(veilFiber, 40, mirrorAlloy, 40));
+            requirements(Category.effect, with(carbonFiber, 40, nickelAlloy, 40));
         }};
 
         prismRepair = new RepairTurret("prism-repair") {{
@@ -1145,7 +1167,7 @@ public class MrBlocks {
             repairSpeed = 0.55f;
             powerUse = 0.5f;
             laserColor = cyan;
-            requirements(Category.effect, with(prismCrystal, 40, phaseGlass, 20));
+            requirements(Category.effect, with(nickelOre, 40, borosilicateGlass, 20));
         }};
 
         lumenLeach = new PowerTurret("lumen-leach") {{
@@ -1166,7 +1188,7 @@ public class MrBlocks {
             }};
             reload = 34f;
             shootSound = Sounds.shootSap;
-            requirements(Category.turret, with(lumenCrystal, 90, prismLens, 50, mirrorAlloy, 40));
+            requirements(Category.turret, with(tungstenOre, 90, opticalLens, 50, nickelAlloy, 40));
             consumePower(1.1f);
         }};
 
@@ -1177,8 +1199,8 @@ public class MrBlocks {
             reload = 42f;
             shoot = new ShootSpread(4, 9f);
             shootSound = Sounds.shoot;
-            requirements(Category.turret, with(prismCrystal, 80, facetPlate, 60));
-            ammo(mirrorShard, new BasicBulletType(6.5f, 10f) {{
+            requirements(Category.turret, with(nickelOre, 80, aluminumPlate, 60));
+            ammo(bauxite, new BasicBulletType(6.5f, 10f) {{
                 width = 5f;
                 height = 7f;
                 lifetime = 20f;
@@ -1199,8 +1221,8 @@ public class MrBlocks {
             reload = 115f;
             inaccuracy = 4f;
             shootSound = Sounds.shootArtillerySmall;
-            requirements(Category.turret, with(prismCrystal, 120, mirrorAlloy, 80, echoChip, 40));
-            ammo(prismCrystal, new ArtilleryBulletType(2.2f, 65f) {{
+            requirements(Category.turret, with(nickelOre, 120, nickelAlloy, 80, circuitBoard, 40));
+            ammo(nickelOre, new ArtilleryBulletType(2.2f, 65f) {{
                 width = 11f;
                 height = 15f;
                 lifetime = 160f;
@@ -1244,7 +1266,7 @@ public class MrBlocks {
             recoil = 5f;
             shootSound = Sounds.shootLaser;
             shoot.firstShotDelay = 24f;
-            requirements(Category.turret, with(voidOre, 190, resonantAlloy, 110, echoChip, 60, wasteSteel, 60));
+            requirements(Category.turret, with(molybdenumOre, 190, tungstenAlloy, 110, circuitBoard, 60, carbonSteel, 60));
             consumePower(2.6f);
         }};
 
@@ -1270,14 +1292,14 @@ public class MrBlocks {
             recoil = 6f;
             shootSound = Sounds.shootLaser;
             shoot.firstShotDelay = 34f;
-            requirements(Category.turret, with(prismLens, 140, echoChip, 100, abyssCore, 40));
+            requirements(Category.turret, with(opticalLens, 140, circuitBoard, 100, plutonium, 40));
             consumePower(3.4f);
         }};
 
         summonTurret = new SummonTurret("summon-turret") {{
             size = 3;
             health = 380;
-            requirements(Category.turret, with(mirrorShard, 160, facetPlate, 90, prismCrystal, 70));
+            requirements(Category.turret, with(bauxite, 160, aluminumPlate, 90, nickelOre, 70));
             shootType = new BasicBulletType(4.6f, 20f) {{
                 width = 6f;
                 height = 9f;
@@ -1304,39 +1326,39 @@ public class MrBlocks {
         shardAssembler = new UnitFactory("shard-assembler") {{
             size = 3;
             health = 340;
-            requirements(Category.units, with(mirrorShard, 90, facetPlate, 110, echoChip, 30));
+            requirements(Category.units, with(bauxite, 90, aluminumPlate, 110, circuitBoard, 30));
             consumePower(1.4f);
 
-            plans.add(new UnitPlan(MrUnits.mite, 60f * 4f, with(facetPlate, 30)));
-            plans.add(new UnitPlan(MrUnits.rusthound, 60f * 4f, with(rustOre, 40, facetPlate, 30)));
-            plans.add(new UnitPlan(MrUnits.crawler, 60f * 5f, with(mirrorShard, 40, prismCrystal, 30)));
-            plans.add(new UnitPlan(MrUnits.dagger, 60f * 6f, with(prismCrystal, 50, facetPlate, 30)));
-            plans.add(new UnitPlan(MrUnits.duneWalker, 60f * 8f, with(wasteSteel, 80, dunePlate, 40, facetPlate, 60)));
-            plans.add(new UnitPlan(MrUnits.mender, 60f * 7f, with(prismCrystal, 60, facetPlate, 40)));
-            plans.add(new UnitPlan(MrUnits.nomad, 60f * 6f, with(prismCrystal, 80, mirrorAlloy, 40, dunePlate, 10)));
-            plans.add(new UnitPlan(MrUnits.envoy, 60f * 7f, with(prismCrystal, 70, echoChip, 30)));
-            plans.add(new UnitPlan(MrUnits.cargo, 60f * 8f, with(facetPlate, 80, echoChip, 40, dunePlate, 20)));
-            plans.add(new UnitPlan(MrUnits.nova, 60f * 10f, with(mirrorShard, 140, facetPlate, 80)));
-            plans.add(new UnitPlan(MrUnits.falcon, 60f * 10f, with(prismCrystal, 110, mirrorAlloy, 60)));
+            plans.add(new UnitPlan(MrUnits.mite, 60f * 4f, with(aluminumPlate, 30)));
+            plans.add(new UnitPlan(MrUnits.rusthound, 60f * 4f, with(limoniteOre, 40, aluminumPlate, 30)));
+            plans.add(new UnitPlan(MrUnits.crawler, 60f * 5f, with(bauxite, 40, nickelOre, 30)));
+            plans.add(new UnitPlan(MrUnits.dagger, 60f * 6f, with(nickelOre, 50, aluminumPlate, 30)));
+            plans.add(new UnitPlan(MrUnits.duneWalker, 60f * 8f, with(carbonSteel, 80, armorPlate, 40, aluminumPlate, 60)));
+            plans.add(new UnitPlan(MrUnits.mender, 60f * 7f, with(nickelOre, 60, aluminumPlate, 40)));
+            plans.add(new UnitPlan(MrUnits.nomad, 60f * 6f, with(nickelOre, 80, nickelAlloy, 40, armorPlate, 10)));
+            plans.add(new UnitPlan(MrUnits.envoy, 60f * 7f, with(nickelOre, 70, circuitBoard, 30)));
+            plans.add(new UnitPlan(MrUnits.cargo, 60f * 8f, with(aluminumPlate, 80, circuitBoard, 40, armorPlate, 20)));
+            plans.add(new UnitPlan(MrUnits.nova, 60f * 10f, with(bauxite, 140, aluminumPlate, 80)));
+            plans.add(new UnitPlan(MrUnits.falcon, 60f * 10f, with(nickelOre, 110, nickelAlloy, 60)));
         }};
 
         skyForge = new UnitFactory("sky-forge") {{
             size = 3;
             health = 360;
-            requirements(Category.units, with(prismCrystal, 140, mirrorAlloy, 90, echoChip, 50));
+            requirements(Category.units, with(nickelOre, 140, nickelAlloy, 90, circuitBoard, 50));
             consumePower(2f);
 
-            plans.add(new UnitPlan(MrUnits.vulture, 60f * 6f, with(prismCrystal, 70)));
-            plans.add(new UnitPlan(MrUnits.cinderfly, 60f * 5f, with(rustOre, 50, prismCrystal, 60)));
-            plans.add(new UnitPlan(MrUnits.wyvern, 60f * 10f, with(prismCrystal, 120, mirrorAlloy, 70)));
-            plans.add(new UnitPlan(MrUnits.ark, 60f * 24f, with(mirrorAlloy, 260, prismCrystal, 200, echoChip, 80, dunePlate, 60)));
+            plans.add(new UnitPlan(MrUnits.vulture, 60f * 6f, with(nickelOre, 70)));
+            plans.add(new UnitPlan(MrUnits.cinderfly, 60f * 5f, with(limoniteOre, 50, nickelOre, 60)));
+            plans.add(new UnitPlan(MrUnits.wyvern, 60f * 10f, with(nickelOre, 120, nickelAlloy, 70)));
+            plans.add(new UnitPlan(MrUnits.ark, 60f * 24f, with(nickelAlloy, 260, nickelOre, 200, circuitBoard, 80, armorPlate, 60)));
         }};
 
         facetUpgrader = new Reconstructor("facet-upgrader") {{
             size = 3;
             health = 380;
             constructTime = 60f * 8f;
-            requirements(Category.units, with(prismCrystal, 160, prismLens, 80, mirrorAlloy, 60));
+            requirements(Category.units, with(nickelOre, 160, opticalLens, 80, nickelAlloy, 60));
             consumePower(1.4f);
 
             addUpgrade(MrUnits.mite, MrUnits.sabre);
@@ -1348,7 +1370,7 @@ public class MrBlocks {
             size = 4;
             health = 460;
             constructTime = 60f * 11f;
-            requirements(Category.units, with(mirrorAlloy, 220, lumenCrystal, 140, prismLens, 80));
+            requirements(Category.units, with(nickelAlloy, 220, tungstenOre, 140, opticalLens, 80));
             consumePower(2f);
 
             addUpgrade(MrUnits.vulture, MrUnits.specter);
@@ -1359,7 +1381,7 @@ public class MrBlocks {
             size = 5;
             health = 560;
             constructTime = 60f * 15f;
-            requirements(Category.units, with(abyssCore, 100, resonantAlloy, 180, echoChip, 120));
+            requirements(Category.units, with(plutonium, 100, tungstenAlloy, 180, circuitBoard, 120));
             consumePower(3f);
 
             addUpgrade(MrUnits.skylift, MrUnits.leviathan);
@@ -1376,7 +1398,7 @@ public class MrBlocks {
             itemCapacity = 2000;
             unitType = UnitTypes.alpha;
             buildVisibility = BuildVisibility.hidden;
-            requirements(Category.effect, BuildVisibility.hidden, with(facetPlate, 300, echoChip, 150));
+            requirements(Category.effect, BuildVisibility.hidden, with(aluminumPlate, 300, circuitBoard, 150));
             squareSprite = false;
         }};
 
@@ -2121,7 +2143,7 @@ public class MrBlocks {
                 Block blockB = t.block();
 
                 // 矿石层不阻挡地形转换（转换地板时会保留原有矿石层）
-                boolean isCrimsonFloor = fb == AntichthonBlocks.crimsonCarpet || fb == AntichthonBlocks.whiteStalkCarpet;
+                boolean isCrimsonFloor = fb == AntichthonBlocks.crimsonCarpet;
                 boolean isCrimsonWall = AntichthonBlocks.crimsonWalls.contains(blockB);
 
                 // 墙：只清理绯红菌墙
@@ -2140,6 +2162,188 @@ public class MrBlocks {
 
                 t.setFloorNet(dest);
                 return true;
+            }
+        }
+    }
+
+    /* ============================================================
+     *  白队转换器
+     * ============================================================ */
+
+    /**
+     * 检测到黄队玩家进入范围时发出冲击波：
+     *   - 瞬间把全图所有黄队建筑和单位转为白队；
+     *   - 把玩家默认队伍改为白队；
+     *   - 同步注册白队核心、清除游戏结束标记并立即保存区块，避免延迟导致区块丢失；
+     *   - 随后自毁。
+     * 玩家的核心机未靠近时只播放待机特效。
+     */
+    public static class TeamConverter extends Block {
+        public float triggerRange = 26f * tilesize;
+        public float coreRange = 22f * tilesize;
+
+        public TeamConverter(String name){
+            super(name);
+            size = 3;
+            health = 1600;
+            update = true;
+            solid = true;
+            configurable = false;
+            hasPower = false;
+        }
+
+        public class TeamConverterBuild extends Building {
+            public boolean fired;
+
+            @Override
+            public void updateTile(){
+                if(fired) return;
+                if(Vars.net.client()) return;
+
+                for(Player p : Groups.player){
+                    if(p == null || p.team() != Team.sharded) continue;
+                    Unit u = p.unit();
+                    if(u != null && u.isValid() && Mathf.within(x, y, u.x, u.y, triggerRange)){
+                        fire();
+                        return;
+                    }
+                }
+            }
+
+            /** 玩家的核心机是否在范围内（决定待机/充能特效）。 */
+            public boolean nearCore(){
+                Team t = Vars.player != null ? Vars.player.team() : Vars.state.rules.defaultTeam;
+                if(t == null) return false;
+                for(CoreBuild core : Vars.state.teams.cores(t)){
+                    if(core != null && core.isValid() && Mathf.within(x, y, core.x, core.y, coreRange)){
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            private void fire(){
+                if(fired) return;
+                fired = true;
+
+                Team yellow = Team.sharded;
+                Team white = PrecursorTeam.get();
+
+                // 冲击波
+                try{
+                    Fx.pointShockwave.at(x, y);
+                    Fx.bigShockwave.at(x, y);
+                    Sounds.explosion.at(x, y);
+                }catch(Throwable ignored){}
+
+                try{
+                    // 1. 解除黄队旧核心登记（changeTeam 只会登记到新队，不会清理旧队列表）
+                    Seq<CoreBuild> oldCores = new Seq<>(Vars.state.teams.cores(yellow));
+                    for(CoreBuild c : oldCores){
+                        if(c != null) Vars.state.teams.unregisterCore(c);
+                    }
+
+                    // 2. 地图内所有黄队建筑改为白队
+                    Seq<Building> converts = new Seq<>();
+                    for(Building b : Groups.build){
+                        if(b != null && b.team == yellow) converts.add(b);
+                    }
+                    for(Building b : converts){
+                        Call.setTeam(b, white);
+                    }
+
+                    // 3. 地图内所有黄队单位改为白队（含玩家当前单位）
+                    for(Unit u : Groups.unit){
+                        if(u == null || u.team != yellow) continue;
+                        if(u.controller() instanceof Player pl) pl.team(white);
+                        else u.team(white);
+                    }
+                    for(Player pl : Groups.player){
+                        if(pl != null && pl.team() == yellow) pl.team(white);
+                    }
+
+                    // 4. 玩家默认队伍改为白队
+                    Vars.state.rules.defaultTeam = white;
+
+                    // 5. 同步登记白队核心并清除游戏结束标记，防止切换期间被判定为丢区块
+                    for(Building b : Groups.build){
+                        if(b instanceof CoreBuild core && core.team == white){
+                            Vars.state.teams.registerCore(core);
+                        }
+                    }
+                    Vars.state.teams.updateActive(white);
+                    Vars.state.teams.updateTeamStats();
+                    Vars.state.gameOver = false;
+                    Call.setRules(Vars.state.rules);
+
+                    // 6. 立即刷新并落盘区块信息与当前存档，避免延迟导致区块丢失
+                    if(Vars.state.rules.sector != null){
+                        Sector sec = Vars.state.rules.sector;
+                        sec.info.hasCore = true;
+                        Seq<CoreBuild> whiteCores = Vars.state.teams.cores(white);
+                        if(whiteCores.size > 0){
+                            sec.info.bestCoreType = whiteCores.max(e -> e.block.size).block;
+                        }
+                        if(Vars.state.isCampaign()){
+                            try{
+                                sec.info.prepare(sec);
+                                // 白队核心已同步登记，确保 hasCore 立即为真，避免延迟/离开时区块被判定丢失
+                                if(Vars.state.teams.cores(white).size > 0){
+                                    sec.info.hasCore = true;
+                                }
+                                sec.saveInfo();
+                            }catch(Throwable ignored){}
+                        }
+                    }
+                    try{
+                        if(Vars.control != null && Vars.control.saves.getCurrent() != null){
+                            Vars.control.saves.getCurrent().save();
+                        }
+                    }catch(Throwable ignored){}
+                }catch(Throwable t){
+                    Log.err("[MirrorWorld] team conversion failed", t);
+                }
+
+                // 自毁
+                kill();
+            }
+
+            @Override
+            public void draw(){
+                float z = Draw.z();
+                Draw.z(Layer.block);
+                float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 20f, 1f);
+                boolean active = nearCore();
+
+                // 底座：八角形
+                Draw.color(Color.valueOf("0e1219"));
+                Fill.poly(x, y, 8, 12.5f, 22.5f);
+                Draw.color(active ? paleGold : iceBlue, 0.85f);
+                Lines.stroke(1.5f);
+                Lines.poly(x, y, 8, 12.5f, 22.5f);
+
+                // 内层旋转菱形核心
+                float r = active ? 6.5f + pulse * 1.2f : 6f + pulse * 0.5f;
+                Draw.color(active ? paleGold : iceBlue, active ? 0.55f + 0.35f * pulse : 0.25f + 0.2f * pulse);
+                Fill.poly(x, y, 4, r, 45f + Time.time * (active ? 1.2f : 0.4f));
+                Draw.color(mirrorWhite, active ? 0.9f : 0.5f);
+                Lines.stroke(1.1f);
+                Lines.poly(x, y, 4, r + 2.5f, 45f - Time.time * 0.8f);
+
+                // 外围光环：核心机靠近时更亮并旋转，否则待机呼吸
+                float ringR = active ? 16f + Mathf.sin(Time.time * 4f) * 1.5f : 14.5f + pulse * 3.5f;
+                Draw.color(active ? paleGold : iceBlue, active ? 0.7f : 0.32f);
+                Lines.stroke(active ? 1.8f : 1.1f);
+                Lines.poly(x, y, 6, ringR, Time.time * (active ? 35f : 9f));
+
+                Draw.reset();
+                Draw.z(z);
+            }
+
+            @Override
+            public void drawLight(){
+                boolean active = nearCore();
+                Drawf.light(x, y, 72f, active ? paleGold : iceBlue, active ? 0.55f : 0.22f);
             }
         }
     }

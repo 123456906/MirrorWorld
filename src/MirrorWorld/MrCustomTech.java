@@ -83,9 +83,9 @@ public class MrCustomTech {
     static final Item[] COST_POOL = {
             Items.copper, Items.lead, Items.coal, Items.titanium, Items.thorium,
             Items.graphite, Items.silicon, Items.plastanium, Items.metaglass,
-            MrItems.mirrorShard, MrItems.prismCrystal,
-            MrItems.facetPlate, MrItems.echoChip,
-            MrItems.wasteSteel, MrItems.prismLens
+            MrItems.bauxite, MrItems.nickelOre,
+            MrItems.aluminumPlate, MrItems.circuitBoard,
+            MrItems.carbonSteel, MrItems.opticalLens
     };
 
     public static ItemStack[] rollCost(int strength, int seed){
@@ -176,9 +176,9 @@ public class MrCustomTech {
             // 电力图会在此类建筑落成时对 null consPower 解引用（PowerGraph.add -> NPE 崩溃）
             consumesPower = false;
             requirements(Category.effect, BuildVisibility.shown,
-                    with(MrItems.mirrorShard, 180,
-                            MrItems.echoChip, 90,
-                            MrItems.facetPlate, 60));
+                    with(MrItems.bauxite, 180,
+                            MrItems.circuitBoard, 90,
+                            MrItems.aluminumPlate, 60));
             config(String.class, (build, s) -> ((CustomTechBuild)build).applyCode(s));
             buildType = () -> new CustomTechBuild();
         }

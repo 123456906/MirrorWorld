@@ -31,218 +31,218 @@ public class MrTechTree {
         antichthon.techTree = TechTree.nodeRoot("antichthon", coreEcho, () -> {
 
             /* ================= 核心 ================= */
-            TechTree.node(coreEvoke, with(mirrorShard, 1500, facetPlate, 800, prismCrystal, 400), () -> {
-                TechTree.node(coreMirror, with(prismCrystal, 2500, mirrorAlloy, 1200, resonanceCell, 300), () -> {
-                    TechTree.node(coreHalo, with(prismCrystal, 4000, mirrorAlloy, 2400, resonanceCell, 800, abyssCore, 400), () -> {});
+            TechTree.node(coreEvoke, with(bauxite, 1500, aluminumPlate, 800, nickelOre, 400), () -> {
+                TechTree.node(coreMirror, with(nickelOre, 2500, nickelAlloy, 1200, lithiumBattery, 300), () -> {
+                    TechTree.node(coreHalo, with(nickelOre, 4000, nickelAlloy, 2400, lithiumBattery, 800, plutonium, 400), () -> {});
                 });
             });
-            TechTree.node(coreGlint, with(mirrorShard, 600, facetPlate, 150), () -> {});
+            TechTree.node(coreGlint, with(bauxite, 600, aluminumPlate, 150), () -> {});
 
-            TechTree.node(assimilator, with(facetPlate, 800, prismCrystal, 600, echoChip, 200), () -> {});
-            TechTree.node(summonTurret, with(mirrorShard, 600, facetPlate, 400, prismCrystal, 300), () -> {});
+            TechTree.node(assimilator, with(aluminumPlate, 800, nickelOre, 600, circuitBoard, 200), () -> {});
+            TechTree.node(summonTurret, with(bauxite, 600, aluminumPlate, 400, nickelOre, 300), () -> {});
 
             /* ================= 核心发射器 ================= */
-            TechTree.node(CoreLauncher.small, with(mirrorShard, 300, facetPlate, 200), () -> {
-                TechTree.node(CoreLauncher.medium, with(facetPlate, 700, prismCrystal, 500, echoChip, 150), () -> {
-                    TechTree.node(CoreLauncher.large, with(prismCrystal, 1200, mirrorAlloy, 800, phaseGlass, 400), () -> {
-                        TechTree.node(CoreLauncher.finalLauncher, with(voidOre, 1400, abyssCore, 500, resonantAlloy, 800), () -> {});
+            TechTree.node(CoreLauncher.small, with(bauxite, 300, aluminumPlate, 200), () -> {
+                TechTree.node(CoreLauncher.medium, with(aluminumPlate, 700, nickelOre, 500, circuitBoard, 150), () -> {
+                    TechTree.node(CoreLauncher.large, with(nickelOre, 1200, nickelAlloy, 800, borosilicateGlass, 400), () -> {
+                        TechTree.node(CoreLauncher.finalLauncher, with(molybdenumOre, 1400, plutonium, 500, tungstenAlloy, 800), () -> {});
                     });
                 });
             });
 
             /* ================= 防御 ================= */
-            TechTree.node(shardWall, with(mirrorShard, 60), () -> {
-                TechTree.node(shardWallLarge, with(mirrorShard, 300), () -> {});
-                TechTree.node(shardDoor, with(mirrorShard, 150), () -> {});
+            TechTree.node(shardWall, with(bauxite, 60), () -> {
+                TechTree.node(shardWallLarge, with(bauxite, 300), () -> {});
+                TechTree.node(shardDoor, with(bauxite, 150), () -> {});
 
-                TechTree.node(facetWall, with(facetPlate, 100), () -> {
-                    TechTree.node(facetWallLarge, with(facetPlate, 500), () -> {});
-                    TechTree.node(facetDoor, with(facetPlate, 250), () -> {});
-                    TechTree.node(mirrorWall, with(mirrorAlloy, 150), () -> {});
+                TechTree.node(facetWall, with(aluminumPlate, 100), () -> {
+                    TechTree.node(facetWallLarge, with(aluminumPlate, 500), () -> {});
+                    TechTree.node(facetDoor, with(aluminumPlate, 250), () -> {});
+                    TechTree.node(mirrorWall, with(nickelAlloy, 150), () -> {});
 
-                    TechTree.node(prismWall, with(prismCrystal, 200), () -> {
-                        TechTree.node(prismWallLarge, with(prismCrystal, 900), () -> {});
+                    TechTree.node(prismWall, with(nickelOre, 200), () -> {
+                        TechTree.node(prismWallLarge, with(nickelOre, 900), () -> {});
                     });
 
-                    TechTree.node(veilWall, with(veilFiber, 250), () -> {
-                        TechTree.node(veilWallLarge, with(veilFiber, 1000), () -> {});
+                    TechTree.node(veilWall, with(carbonFiber, 250), () -> {
+                        TechTree.node(veilWallLarge, with(carbonFiber, 1000), () -> {});
                     });
                 });
             });
 
             /* ================= 钻头 ================= */
-            TechTree.node(echoDrill, with(mirrorShard, 100, facetPlate, 80), () -> {
-                TechTree.node(prismDrill, with(prismCrystal, 150), () -> {
-                    TechTree.node(lumenDrill, with(lumenCrystal, 250), () -> {});
+            TechTree.node(echoDrill, with(bauxite, 100, aluminumPlate, 80), () -> {
+                TechTree.node(prismDrill, with(nickelOre, 150), () -> {
+                    TechTree.node(lumenDrill, with(tungstenOre, 250), () -> {});
                 });
-                TechTree.node(mirrorBore, with(mirrorAlloy, 300), () -> {});
-                TechTree.node(abyssBore, with(voidOre, 400, resonantAlloy, 200), () -> {});
+                TechTree.node(mirrorBore, with(nickelAlloy, 300), () -> {});
+                TechTree.node(abyssBore, with(molybdenumOre, 400, tungstenAlloy, 200), () -> {});
             });
 
             /* ================= 物流 ================= */
-            TechTree.node(mirageConveyor, with(mirrorShard, 30), () -> {
-                TechTree.node(prismConveyor, with(prismCrystal, 60), () -> {});
-                TechTree.node(shardStack, with(mirrorShard, 30, facetPlate, 15), () -> {});
-                TechTree.node(shardJunction, with(mirrorShard, 40), () -> {});
-                TechTree.node(facetRouter, with(facetPlate, 60), () -> {});
-                TechTree.node(facetSorter, with(echoChip, 80), () -> {});
+            TechTree.node(mirageConveyor, with(bauxite, 30), () -> {
+                TechTree.node(prismConveyor, with(nickelOre, 60), () -> {});
+                TechTree.node(shardStack, with(bauxite, 30, aluminumPlate, 15), () -> {});
+                TechTree.node(shardJunction, with(bauxite, 40), () -> {});
+                TechTree.node(facetRouter, with(aluminumPlate, 60), () -> {});
+                TechTree.node(facetSorter, with(circuitBoard, 80), () -> {});
             });
 
-            TechTree.node(tideConduit, with(facetPlate, 50), () -> {
-                TechTree.node(prismConduit, with(prismCrystal, 80), () -> {});
-                TechTree.node(echoBridge, with(echoChip, 120, facetPlate, 80), () -> {
-                    TechTree.node(mirrorBridge, with(mirrorAlloy, 150, echoChip, 80), () -> {});
-                    TechTree.node(tideBridge, with(mirrorAlloy, 100, prismLens, 40), () -> {});
+            TechTree.node(tideConduit, with(aluminumPlate, 50), () -> {
+                TechTree.node(prismConduit, with(nickelOre, 80), () -> {});
+                TechTree.node(echoBridge, with(circuitBoard, 120, aluminumPlate, 80), () -> {
+                    TechTree.node(mirrorBridge, with(nickelAlloy, 150, circuitBoard, 80), () -> {});
+                    TechTree.node(tideBridge, with(nickelAlloy, 100, opticalLens, 40), () -> {});
                 });
-                TechTree.node(echoPump, with(facetPlate, 80, echoChip, 40), () -> {});
-                TechTree.node(abyssPump, with(voidOre, 200, resonantAlloy, 100), () -> {});
+                TechTree.node(echoPump, with(aluminumPlate, 80, circuitBoard, 40), () -> {});
+                TechTree.node(abyssPump, with(molybdenumOre, 200, tungstenAlloy, 100), () -> {});
             });
 
             /* ================= 电力 ================= */
-            TechTree.node(lumenNode, with(mirrorShard, 100, facetPlate, 80), () -> {
-                TechTree.node(lumenTower, with(lumenCrystal, 200), () -> {});
-                TechTree.node(shardBattery, with(mirrorShard, 150), () -> {});
-                TechTree.node(prismBattery, with(prismCrystal, 250), () -> {});
-                TechTree.node(glowPanel, with(lumenCrystal, 200), () -> {});
-                TechTree.node(auroraPanel, with(prismLens, 200), () -> {});
+            TechTree.node(lumenNode, with(bauxite, 100, aluminumPlate, 80), () -> {
+                TechTree.node(lumenTower, with(tungstenOre, 200), () -> {});
+                TechTree.node(shardBattery, with(bauxite, 150), () -> {});
+                TechTree.node(prismBattery, with(nickelOre, 250), () -> {});
+                TechTree.node(glowPanel, with(tungstenOre, 200), () -> {});
+                TechTree.node(auroraPanel, with(opticalLens, 200), () -> {});
 
-                TechTree.node(emberVent, with(facetPlate, 200), () -> {
-                    TechTree.node(emberGenerator, with(mirrorAlloy, 300), () -> {});
+                TechTree.node(emberVent, with(aluminumPlate, 200), () -> {
+                    TechTree.node(emberGenerator, with(nickelAlloy, 300), () -> {});
                 });
 
-                TechTree.node(voidReactor, with(voidOre, 600, resonantAlloy, 400, resonanceCell, 200), () -> {});
+                TechTree.node(voidReactor, with(molybdenumOre, 600, tungstenAlloy, 400, lithiumBattery, 200), () -> {});
             });
 
             /* ================= 制造 ================= */
-            TechTree.node(shardKiln, with(mirrorShard, 120), () -> {
-                TechTree.node(rustSmelter, with(rustOre, 60, mirrorShard, 40), () -> {
-                    TechTree.node(duneForge, with(wasteSteel, 90, facetPlate, 60), () -> {});
+            TechTree.node(shardKiln, with(bauxite, 120), () -> {
+                TechTree.node(rustSmelter, with(limoniteOre, 60, bauxite, 40), () -> {
+                    TechTree.node(duneForge, with(carbonSteel, 90, aluminumPlate, 60), () -> {});
                 });
-                TechTree.node(facetPress, with(mirrorShard, 200), () -> {
-                    TechTree.node(prismSmelter, with(prismCrystal, 300), () -> {});
-                    TechTree.node(crystalCrucible, with(prismCrystal, 500, facetPlate, 300), () -> {});
-                    TechTree.node(mirrorFoundry, with(lumenCrystal, 400, prismCrystal, 300), () -> {});
-                    TechTree.node(pyraMixer, with(prismLens, 300), () -> {});
-                    TechTree.node(cryoMixer, with(lumenCrystal, 300), () -> {});
-                    TechTree.node(facetMixer, with(prismCrystal, 500, lumenCrystal, 400, facetPlate, 300), () -> {});
-                    TechTree.node(facetSeparator, with(echoChip, 300, mirrorAlloy, 200), () -> {});
-                    TechTree.node(echoFabricator, with(echoChip, 400, mirrorAlloy, 300, phaseGlass, 200), () -> {});
+                TechTree.node(facetPress, with(bauxite, 200), () -> {
+                    TechTree.node(prismSmelter, with(nickelOre, 300), () -> {});
+                    TechTree.node(crystalCrucible, with(nickelOre, 500, aluminumPlate, 300), () -> {});
+                    TechTree.node(mirrorFoundry, with(tungstenOre, 400, nickelOre, 300), () -> {});
+                    TechTree.node(pyraMixer, with(opticalLens, 300), () -> {});
+                    TechTree.node(cryoMixer, with(tungstenOre, 300), () -> {});
+                    TechTree.node(facetMixer, with(nickelOre, 500, tungstenOre, 400, aluminumPlate, 300), () -> {});
+                    TechTree.node(facetSeparator, with(circuitBoard, 300, nickelAlloy, 200), () -> {});
+                    TechTree.node(echoFabricator, with(circuitBoard, 400, nickelAlloy, 300, borosilicateGlass, 200), () -> {});
 
-                    TechTree.node(alloyForge, with(facetPlate, 800, prismCrystal, 600, lumenCrystal, 400, phaseGlass, 200), () -> {
-                        TechTree.node(veilWeaver, with(mirrorAlloy, 500, lumenCrystal, 400, phaseGlass, 300, prismLens, 200), () -> {});
+                    TechTree.node(alloyForge, with(aluminumPlate, 800, nickelOre, 600, tungstenOre, 400, borosilicateGlass, 200), () -> {
+                        TechTree.node(veilWeaver, with(nickelAlloy, 500, tungstenOre, 400, borosilicateGlass, 300, opticalLens, 200), () -> {});
                     });
                 });
             });
 
             /* ================= 流体生产 ================= */
-            TechTree.node(mirrorStill, with(facetPlate, 300, echoChip, 100), () -> {});
-            TechTree.node(lumenLeach, with(lumenCrystal, 300), () -> {});
-            TechTree.node(voidRefinery, with(voidOre, 300, mirrorAlloy, 200), () -> {});
-            TechTree.node(mirrorMelter, with(mirrorAlloy, 300), () -> {});
-            TechTree.node(phaseDissolver, with(phaseGlass, 300, echoChip, 150), () -> {});
-            TechTree.node(echoReactor, with(resonanceCell, 300, resonantAlloy, 200), () -> {});
+            TechTree.node(mirrorStill, with(aluminumPlate, 300, circuitBoard, 100), () -> {});
+            TechTree.node(lumenLeach, with(tungstenOre, 300), () -> {});
+            TechTree.node(voidRefinery, with(molybdenumOre, 300, nickelAlloy, 200), () -> {});
+            TechTree.node(mirrorMelter, with(nickelAlloy, 300), () -> {});
+            TechTree.node(phaseDissolver, with(borosilicateGlass, 300, circuitBoard, 150), () -> {});
+            TechTree.node(echoReactor, with(lithiumBattery, 300, tungstenAlloy, 200), () -> {});
 
             /* ================= 存储 ================= */
-            TechTree.node(echoContainer, with(mirrorShard, 200), () -> {
-                TechTree.node(mirrorVault, with(mirrorAlloy, 400), () -> {
-                    TechTree.node(abyssVault, with(abyssCore, 200, resonantAlloy, 300), () -> {});
+            TechTree.node(echoContainer, with(bauxite, 200), () -> {
+                TechTree.node(mirrorVault, with(nickelAlloy, 400), () -> {
+                    TechTree.node(abyssVault, with(plutonium, 200, tungstenAlloy, 300), () -> {});
                 });
             });
 
             /* ================= 效果 ================= */
-            TechTree.node(veilNode, with(veilFiber, 150), () -> {});
-            TechTree.node(haloProjector, with(prismLens, 250), () -> {});
-            TechTree.node(hologramArray, with(prismLens, 250, echoChip, 200, phaseGlass, 150), () -> {});
-            TechTree.node(customTech, with(prismLens, 200, echoChip, 150), () -> {});
-            TechTree.node(auroraDome, with(phaseGlass, 300, echoChip, 200), () -> {});
-            TechTree.node(mirrorShield, with(mirrorAlloy, 400, veilFiber, 200), () -> {});
-            TechTree.node(shardMine, with(mirrorShard, 100, prismCrystal, 80), () -> {});
-            TechTree.node(terraformer, with(facetPlate, 200, prismCrystal, 150), () -> {});
+            TechTree.node(veilNode, with(carbonFiber, 150), () -> {});
+            TechTree.node(haloProjector, with(opticalLens, 250), () -> {});
+            TechTree.node(hologramArray, with(opticalLens, 250, circuitBoard, 200, borosilicateGlass, 150), () -> {});
+            TechTree.node(customTech, with(opticalLens, 200, circuitBoard, 150), () -> {});
+            TechTree.node(auroraDome, with(borosilicateGlass, 300, circuitBoard, 200), () -> {});
+            TechTree.node(mirrorShield, with(nickelAlloy, 400, carbonFiber, 200), () -> {});
+            TechTree.node(shardMine, with(bauxite, 100, nickelOre, 80), () -> {});
+            TechTree.node(terraformer, with(aluminumPlate, 200, nickelOre, 150), () -> {});
 
             /* ================= 炮塔 ================= */
-            TechTree.node(glintTurret, with(mirrorShard, 200), () -> {
-                TechTree.node(shardScatter, with(prismCrystal, 250), () -> {});
-                TechTree.node(facetLancer, with(prismCrystal, 300, mirrorAlloy, 100), () -> {});
-                TechTree.node(mirageArc, with(mirrorAlloy, 300, echoChip, 100), () -> {});
-                TechTree.node(echoRipple, with(echoChip, 250, prismLens, 100), () -> {});
-                TechTree.node(prismCyclone, with(prismLens, 300, phaseGlass, 150), () -> {});
-                TechTree.node(abyssLance, with(voidOre, 500, resonantAlloy, 200), () -> {});
-                TechTree.node(haloBeam, with(prismLens, 400, echoChip, 300, resonantAlloy, 250), () -> {});
-                TechTree.node(veilSegment, with(veilFiber, 200, mirrorAlloy, 150), () -> {});
-                TechTree.node(prismRepair, with(prismCrystal, 200, phaseGlass, 100), () -> {});
+            TechTree.node(glintTurret, with(bauxite, 200), () -> {
+                TechTree.node(shardScatter, with(nickelOre, 250), () -> {});
+                TechTree.node(facetLancer, with(nickelOre, 300, nickelAlloy, 100), () -> {});
+                TechTree.node(mirageArc, with(nickelAlloy, 300, circuitBoard, 100), () -> {});
+                TechTree.node(echoRipple, with(circuitBoard, 250, opticalLens, 100), () -> {});
+                TechTree.node(prismCyclone, with(opticalLens, 300, borosilicateGlass, 150), () -> {});
+                TechTree.node(abyssLance, with(molybdenumOre, 500, tungstenAlloy, 200), () -> {});
+                TechTree.node(haloBeam, with(opticalLens, 400, circuitBoard, 300, tungstenAlloy, 250), () -> {});
+                TechTree.node(veilSegment, with(carbonFiber, 200, nickelAlloy, 150), () -> {});
+                TechTree.node(prismRepair, with(nickelOre, 200, borosilicateGlass, 100), () -> {});
 
                 /* 新增炮塔 */
-                TechTree.node(mirrorShotgun, with(prismCrystal, 300, facetPlate, 200), () -> {});
-                TechTree.node(prismMortar, with(prismCrystal, 400, mirrorAlloy, 200), () -> {});
-                TechTree.node(voidPulsar, with(voidOre, 900, resonantAlloy, 500), () -> {});
-                TechTree.node(auroraRail, with(prismLens, 600, echoChip, 500, abyssCore, 300), () -> {});
+                TechTree.node(mirrorShotgun, with(nickelOre, 300, aluminumPlate, 200), () -> {});
+                TechTree.node(prismMortar, with(nickelOre, 400, nickelAlloy, 200), () -> {});
+                TechTree.node(voidPulsar, with(molybdenumOre, 900, tungstenAlloy, 500), () -> {});
+                TechTree.node(auroraRail, with(opticalLens, 600, circuitBoard, 500, plutonium, 300), () -> {});
             });
 
             /* ================= 单位生产 ================= */
-            TechTree.node(shardAssembler, with(mirrorShard, 150, facetPlate, 200), () -> {
-                TechTree.node(mite, with(facetPlate, 30), () -> {});
-                TechTree.node(rusthound, with(rustOre, 40, facetPlate, 30), () -> {});
-                TechTree.node(crawler, with(mirrorShard, 40, prismCrystal, 30), () -> {});
-                TechTree.node(dagger, with(prismCrystal, 50, facetPlate, 30), () -> {});
-                TechTree.node(duneWalker, with(wasteSteel, 80, dunePlate, 40), () -> {});
+            TechTree.node(shardAssembler, with(bauxite, 150, aluminumPlate, 200), () -> {
+                TechTree.node(mite, with(aluminumPlate, 30), () -> {});
+                TechTree.node(rusthound, with(limoniteOre, 40, aluminumPlate, 30), () -> {});
+                TechTree.node(crawler, with(bauxite, 40, nickelOre, 30), () -> {});
+                TechTree.node(dagger, with(nickelOre, 50, aluminumPlate, 30), () -> {});
+                TechTree.node(duneWalker, with(carbonSteel, 80, armorPlate, 40), () -> {});
 
-                TechTree.node(facetUpgrader, with(prismCrystal, 400, prismLens, 200), () -> {
-                    TechTree.node(nomad, with(prismCrystal, 80, mirrorAlloy, 40), () -> {});
-                    TechTree.node(sabre, with(prismCrystal, 100, mirrorAlloy, 60), () -> {});
-                    TechTree.node(mace, with(prismCrystal, 120, mirrorAlloy, 80), () -> {});
+                TechTree.node(facetUpgrader, with(nickelOre, 400, opticalLens, 200), () -> {
+                    TechTree.node(nomad, with(nickelOre, 80, nickelAlloy, 40), () -> {});
+                    TechTree.node(sabre, with(nickelOre, 100, nickelAlloy, 60), () -> {});
+                    TechTree.node(mace, with(nickelOre, 120, nickelAlloy, 80), () -> {});
 
-                    TechTree.node(prismUpgrader, with(mirrorAlloy, 600, lumenCrystal, 400), () -> {
-                        TechTree.node(mender, with(phaseGlass, 100, prismLens, 80), () -> {});
-                        TechTree.node(buster, with(phaseGlass, 150, mirrorAlloy, 100), () -> {});
-                        TechTree.node(aegis, with(phaseGlass, 200, resonanceCell, 80), () -> {});
+                    TechTree.node(prismUpgrader, with(nickelAlloy, 600, tungstenOre, 400), () -> {
+                        TechTree.node(mender, with(borosilicateGlass, 100, opticalLens, 80), () -> {});
+                        TechTree.node(buster, with(borosilicateGlass, 150, nickelAlloy, 100), () -> {});
+                        TechTree.node(aegis, with(borosilicateGlass, 200, lithiumBattery, 80), () -> {});
 
-                        TechTree.node(abyssReconstructor, with(abyssCore, 400, resonantAlloy, 600, echoChip, 500), () -> {
-                            TechTree.node(leviathan, with(abyssCore, 150, resonantAlloy, 200), () -> {});
-                            TechTree.node(ark, with(abyssCore, 250, resonantAlloy, 300), () -> {});
-                            TechTree.node(skylift, with(abyssCore, 200, veilFiber, 200), () -> {});
+                        TechTree.node(abyssReconstructor, with(plutonium, 400, tungstenAlloy, 600, circuitBoard, 500), () -> {
+                            TechTree.node(leviathan, with(plutonium, 150, tungstenAlloy, 200), () -> {});
+                            TechTree.node(ark, with(plutonium, 250, tungstenAlloy, 300), () -> {});
+                            TechTree.node(skylift, with(plutonium, 200, carbonFiber, 200), () -> {});
                         });
                     });
                 });
             });
 
-            TechTree.node(skyForge, with(prismCrystal, 300, mirrorAlloy, 200), () -> {
-                TechTree.node(vulture, with(prismCrystal, 80), () -> {});
-                TechTree.node(cinderfly, with(rustOre, 50, prismCrystal, 60), () -> {});
-                TechTree.node(wyvern, with(prismCrystal, 150, mirrorAlloy, 80), () -> {});
-                TechTree.node(specter, with(prismCrystal, 250, mirrorAlloy, 150), () -> {});
+            TechTree.node(skyForge, with(nickelOre, 300, nickelAlloy, 200), () -> {
+                TechTree.node(vulture, with(nickelOre, 80), () -> {});
+                TechTree.node(cinderfly, with(limoniteOre, 50, nickelOre, 60), () -> {});
+                TechTree.node(wyvern, with(nickelOre, 150, nickelAlloy, 80), () -> {});
+                TechTree.node(specter, with(nickelOre, 250, nickelAlloy, 150), () -> {});
             });
 
-            TechTree.node(abyssFoundry, with(voidOre, 700, veilFiber, 400, abyssCore, 300), () -> {});
+            TechTree.node(abyssFoundry, with(molybdenumOre, 700, carbonFiber, 400, plutonium, 300), () -> {});
 
-            TechTree.node(falcon, with(prismCrystal, 200, mirrorAlloy, 100), () -> {});
-            TechTree.node(nova, with(mirrorShard, 200, facetPlate, 100), () -> {});
-            TechTree.node(envoy, with(prismCrystal, 180, echoChip, 100), () -> {});
-            TechTree.node(cargo, with(facetPlate, 150, echoChip, 80), () -> {});
+            TechTree.node(falcon, with(nickelOre, 200, nickelAlloy, 100), () -> {});
+            TechTree.node(nova, with(bauxite, 200, aluminumPlate, 100), () -> {});
+            TechTree.node(envoy, with(nickelOre, 180, circuitBoard, 100), () -> {});
+            TechTree.node(cargo, with(aluminumPlate, 150, circuitBoard, 80), () -> {});
 
             /* ================= 物品图鉴 ================= */
-            TechTree.nodeProduce(mirrorShard, () -> {
-                TechTree.nodeProduce(facetPlate, () -> {});
+            TechTree.nodeProduce(bauxite, () -> {
+                TechTree.nodeProduce(aluminumPlate, () -> {});
 
-                TechTree.nodeProduce(prismCrystal, () -> {
-                    TechTree.nodeProduce(lumenCrystal, () -> {});
-                    TechTree.nodeProduce(prismLens, () -> {});
-                    TechTree.nodeProduce(phaseGlass, () -> {});
-                    TechTree.nodeProduce(echoChip, () -> {});
+                TechTree.nodeProduce(nickelOre, () -> {
+                    TechTree.nodeProduce(tungstenOre, () -> {});
+                    TechTree.nodeProduce(opticalLens, () -> {});
+                    TechTree.nodeProduce(borosilicateGlass, () -> {});
+                    TechTree.nodeProduce(circuitBoard, () -> {});
                 });
 
-                TechTree.nodeProduce(voidOre, () -> {
-                    TechTree.nodeProduce(abyssOre, () -> {});
-                    TechTree.nodeProduce(mirrorAlloy, () -> {});
-                    TechTree.nodeProduce(lumenThread, () -> {});
-                    TechTree.nodeProduce(veilFiber, () -> {});
-                    TechTree.nodeProduce(resonanceCell, () -> {});
-                    TechTree.nodeProduce(resonantAlloy, () -> {});
-                    TechTree.nodeProduce(abyssCore, () -> {});
+                TechTree.nodeProduce(molybdenumOre, () -> {
+                    TechTree.nodeProduce(uraniumOre, () -> {});
+                    TechTree.nodeProduce(nickelAlloy, () -> {});
+                    TechTree.nodeProduce(opticFiber, () -> {});
+                    TechTree.nodeProduce(carbonFiber, () -> {});
+                    TechTree.nodeProduce(lithiumBattery, () -> {});
+                    TechTree.nodeProduce(tungstenAlloy, () -> {});
+                    TechTree.nodeProduce(plutonium, () -> {});
                 });
 
-                TechTree.nodeProduce(rustOre, () -> {
-                    TechTree.nodeProduce(wasteSteel, () -> {
-                        TechTree.nodeProduce(dunePlate, () -> {});
+                TechTree.nodeProduce(limoniteOre, () -> {
+                    TechTree.nodeProduce(carbonSteel, () -> {
+                        TechTree.nodeProduce(armorPlate, () -> {});
                     });
                 });
             });

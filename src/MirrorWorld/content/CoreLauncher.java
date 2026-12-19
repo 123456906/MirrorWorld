@@ -92,13 +92,13 @@ public class CoreLauncher extends Block {
             glowColor = Color.valueOf("efe6d4");
             ringColor = Color.valueOf("d8c8a8");
             requirements(Category.effect, ItemStack.with(
-                    mirrorShard, 400,
-                    facetPlate, 250,
-                    prismCrystal, 120
+                    bauxite, 400,
+                    aluminumPlate, 250,
+                    nickelOre, 120
             ));
             // 运转输入：电力 + 资源
             consumePower(1.5f);
-            consumeItems(ItemStack.with(mirrorShard, 1));
+            consumeItems(ItemStack.with(bauxite, 1));
         }};
 
         medium = new CoreLauncher("core-launcher-medium"){{
@@ -110,13 +110,13 @@ public class CoreLauncher extends Block {
             glowColor = Color.valueOf("efe6d4");
             ringColor = Color.valueOf("dccdae");
             requirements(Category.effect, ItemStack.with(
-                    facetPlate, 900,
-                    prismCrystal, 600,
-                    mirrorAlloy, 300,
-                    echoChip, 200
+                    aluminumPlate, 900,
+                    nickelOre, 600,
+                    nickelAlloy, 300,
+                    circuitBoard, 200
             ));
             consumePower(3f);
-            consumeItems(ItemStack.with(facetPlate, 1, prismCrystal, 1));
+            consumeItems(ItemStack.with(aluminumPlate, 1, nickelOre, 1));
         }};
 
         large = new CoreLauncher("core-launcher-large"){{
@@ -128,13 +128,13 @@ public class CoreLauncher extends Block {
             glowColor = Color.valueOf("efe6d4");
             ringColor = Color.valueOf("e4d6b8");
             requirements(Category.effect, ItemStack.with(
-                    prismCrystal, 1400,
-                    mirrorAlloy, 900,
-                    phaseGlass, 450,
-                    echoChip, 500
+                    nickelOre, 1400,
+                    nickelAlloy, 900,
+                    borosilicateGlass, 450,
+                    circuitBoard, 500
             ));
             consumePower(5f);
-            consumeItems(ItemStack.with(mirrorAlloy, 1, echoChip, 1));
+            consumeItems(ItemStack.with(nickelAlloy, 1, circuitBoard, 1));
         }};
 
         finalLauncher = new CoreLauncher("core-launcher-final"){{
@@ -147,14 +147,14 @@ public class CoreLauncher extends Block {
             glowColor = Color.valueOf("efe6d4");
             ringColor = Color.valueOf("f0e2c0");
             requirements(Category.effect, ItemStack.with(
-                    voidOre, 1600,
-                    abyssCore, 600,
-                    resonantAlloy, 1000,
-                    veilFiber, 800,
-                    echoChip, 900
+                    molybdenumOre, 1600,
+                    plutonium, 600,
+                    tungstenAlloy, 1000,
+                    carbonFiber, 800,
+                    circuitBoard, 900
             ));
             consumePower(8f);
-            consumeItems(ItemStack.with(abyssCore, 1, resonantAlloy, 2));
+            consumeItems(ItemStack.with(plutonium, 1, tungstenAlloy, 2));
         }};
 
         CoreLaunchers.init();

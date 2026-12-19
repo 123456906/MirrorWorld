@@ -8,11 +8,11 @@ import mindustry.type.Liquid;
 /**
  * 镜潮（Mirror Tide）物品与流体表。
  *
- * 题材：棱晶、镜面、回声、深渊。命名沿用原版 kebab-case 规则。
+ * 题材：金属、合金与非晶材料。命名沿用原版 kebab-case 规则。
  *
- * 原矿（5）  mirror-shard / prism-crystal / lumen-crystal / void-ore / abyss-ore
- * 加工（10） facet-plate / mirror-alloy / lumen-thread / prism-lens / echo-chip
- *            phase-glass / veil-fiber / resonance-cell / resonant-alloy / abyss-core
+ * 原矿（5）  bauxite / nickel-ore / tungsten-ore / molybdenum-ore / uranium-ore
+ * 加工（10） aluminum-plate / nickel-alloy / optic-fiber / optical-lens / circuit-board
+ *            borosilicate-glass / carbon-fiber / lithium-battery / tungsten-alloy / plutonium
  * 流体（7）  mirror-fluid / lumen-solution / cryo-prism / void-essence
  *            molten-mirror / echo-plasma / phase-solvent
  *
@@ -23,14 +23,14 @@ import mindustry.type.Liquid;
 public class MrItems {
 
     /* ================= 原矿 ================= */
-    public static Item mirrorShard, prismCrystal, lumenCrystal, voidOre, abyssOre;
+    public static Item bauxite, nickelOre, tungstenOre, molybdenumOre, uraniumOre;
 
     /* ================= 废土金属 ================= */
-    public static Item rustOre, wasteSteel, dunePlate;
+    public static Item limoniteOre, carbonSteel, armorPlate;
 
     /* ================= 加工材料 ================= */
-    public static Item facetPlate, mirrorAlloy, lumenThread, prismLens, echoChip,
-            phaseGlass, veilFiber, resonanceCell, resonantAlloy, abyssCore;
+    public static Item aluminumPlate, nickelAlloy, opticFiber, opticalLens, circuitBoard,
+            borosilicateGlass, carbonFiber, lithiumBattery, tungstenAlloy, plutonium;
 
     /* ================= 流体 ================= */
     public static Liquid mirrorFluid, lumenSolution, cryoPrism, voidEssence,
@@ -46,32 +46,32 @@ public class MrItems {
          *  原矿
          * ============================================================ */
 
-        // 镜屑：最常见的浅色晶屑，硬度很低，用回声钻头即可开采。
-        mirrorShard = new Item("mirror-shard", Color.valueOf("cdeeff")) {{
+        // 铝土矿：最常见的铝系原矿，硬度很低，用基础钻头即可开采。
+        bauxite = new Item("bauxite", Color.valueOf("cdeeff")) {{
             hardness = 1;
             cost = 0.7f;
             healthScaling = 0.1f;
             flammability = 0f;
         }};
 
-        // 棱晶：带轻微电荷的紫色晶体，需要棱晶钻头。
-        prismCrystal = new Item("prism-crystal", Color.valueOf("b39dff")) {{
+        // 镍矿：带轻微电荷的硫化镍矿石，需要镍矿钻头。
+        nickelOre = new Item("nickel-ore", Color.valueOf("b39dff")) {{
             hardness = 2;
             cost = 1.0f;
             charge = 0.1f;
             healthScaling = 0.3f;
         }};
 
-        // 流明晶：会自发微光的淡黄晶体，需要流明钻头。
-        lumenCrystal = new Item("lumen-crystal", Color.valueOf("f4ffb0")) {{
+        // 钨矿：高熔点钨矿石，硬度较高，需要钨矿钻头。
+        tungstenOre = new Item("tungsten-ore", Color.valueOf("f4ffb0")) {{
             hardness = 3;
             cost = 1.4f;
             charge = 0.25f;
             healthScaling = 0.4f;
         }};
 
-        // 虚空矿：深紫色的高密度矿石，带弱放射性，需要深渊钻头。
-        voidOre = new Item("void-ore", Color.valueOf("6a4a8a")) {{
+        // 钼矿：深色高密度矿石，带弱放射性，需要深层钻头。
+        molybdenumOre = new Item("molybdenum-ore", Color.valueOf("6a4a8a")) {{
             hardness = 4;
             cost = 2.0f;
             radioactivity = 0.4f;
@@ -79,8 +79,8 @@ public class MrItems {
             healthScaling = 0.6f;
         }};
 
-        // 深渊矿：镜潮矿脉最深处的产物，需要镜面钻头。
-        abyssOre = new Item("abyss-ore", Color.valueOf("4a2a5a")) {{
+        // 铀矿：矿脉最深处的放射性矿石，需要终局钻头。
+        uraniumOre = new Item("uranium-ore", Color.valueOf("4a2a5a")) {{
             hardness = 5;
             cost = 3.0f;
             radioactivity = 0.8f;
@@ -92,21 +92,21 @@ public class MrItems {
          *  废土金属
          * ============================================================ */
 
-        // 锈矿：废土氧化铁矿石，粗糙易采，金属链的起点。
-        rustOre = new Item("rust-ore", Color.valueOf("c0783c")) {{
+        // 褐铁矿：废弃氧化铁矿石，粗糙易采，金属链的起点。
+        limoniteOre = new Item("limonite-ore", Color.valueOf("c0783c")) {{
             hardness = 2;
             cost = 0.8f;
             healthScaling = 0.3f;
         }};
 
-        // 废土钢：粗铸再生钢材，坚固耐用，装甲与重型结构的主料。
-        wasteSteel = new Item("waste-steel", Color.valueOf("8a9098")) {{
+        // 碳钢：粗铸高碳钢材，坚固耐用，装甲与重型结构的主料。
+        carbonSteel = new Item("carbon-steel", Color.valueOf("8a9098")) {{
             cost = 1.0f;
             healthScaling = 1.3f;
         }};
 
-        // 沙丘装甲板：经防锈处理的重型板材，单位与大型炮塔的装甲。
-        dunePlate = new Item("dune-plate", Color.valueOf("b09060")) {{
+        // 装甲钢板：经防锈处理的重型钢板，单位与大型炮塔的装甲。
+        armorPlate = new Item("armor-plate", Color.valueOf("b09060")) {{
             cost = 1.6f;
             healthScaling = 1.6f;
         }};
@@ -115,70 +115,70 @@ public class MrItems {
          *  加工材料
          * ============================================================ */
 
-        // 棱面板：最基础的板材，替代铜/铅板在镜潮建筑中的位置。
-        facetPlate = new Item("facet-plate", Color.valueOf("9db9c9")) {{
+        // 铝板：最基础的板材，替代铜/铅板在镜潮建筑中的位置。
+        aluminumPlate = new Item("aluminum-plate", Color.valueOf("9db9c9")) {{
             cost = 0.6f;
             healthScaling = 0.5f;
         }};
 
-        // 镜合金：中期的通用结构材料，轻且韧。
-        mirrorAlloy = new Item("mirror-alloy", Color.valueOf("8fd8e8")) {{
+        // 镍合金：中期的通用结构材料，轻且韧。
+        nickelAlloy = new Item("nickel-alloy", Color.valueOf("8fd8e8")) {{
             cost = 1.3f;
             healthScaling = 1.2f;
         }};
 
-        // 流明丝：导光又导电的细丝，用于电子与炮塔。
-        lumenThread = new Item("lumen-thread", Color.valueOf("d8ffb0")) {{
+        // 光纤：导光又导电的玻璃纤维细丝，用于电子与炮塔。
+        opticFiber = new Item("optic-fiber", Color.valueOf("d8ffb0")) {{
             cost = 1.1f;
             charge = 0.4f;
             healthScaling = 0.8f;
         }};
 
-        // 棱透镜：聚焦光束的透镜，激光炮塔的核心部件。
-        prismLens = new Item("prism-lens", Color.valueOf("a8d8ff")) {{
+        // 光学透镜：聚焦光束的玻璃透镜，激光炮塔的核心部件。
+        opticalLens = new Item("optical-lens", Color.valueOf("a8d8ff")) {{
             cost = 1.2f;
             charge = 0.2f;
             healthScaling = 1.0f;
         }};
 
-        // 回声芯片：记录与重放射击信号的芯片，用于高级瞄准与召唤设备。
-        echoChip = new Item("echo-chip", Color.valueOf("e0c8ff")) {{
+        // 电路板：记录与重放电信号的电子基板，用于高级瞄准与召唤设备。
+        circuitBoard = new Item("circuit-board", Color.valueOf("e0c8ff")) {{
             cost = 1.5f;
             charge = 0.6f;
             flammability = 0.05f;
             healthScaling = 1.2f;
         }};
 
-        // 相位玻璃：半透明的相变玻璃，可吸收激光。
-        phaseGlass = new Item("phase-glass", Color.valueOf("7fe8d8")) {{
+        // 硼硅玻璃：耐高温的半透明玻璃，可吸收激光。
+        borosilicateGlass = new Item("borosilicate-glass", Color.valueOf("7fe8d8")) {{
             cost = 1.4f;
             healthScaling = 1.4f;
         }};
 
-        // 帷幕纤维：极细的相位纤维，用于护盾与维修设备。
-        veilFiber = new Item("veil-fiber", Color.valueOf("c8b0e8")) {{
+        // 碳纤维：高强度碳纤维，用于护盾与维修设备。
+        carbonFiber = new Item("carbon-fiber", Color.valueOf("c8b0e8")) {{
             cost = 1.8f;
             flammability = 0.1f;
             healthScaling = 1.6f;
         }};
 
-        // 共振单元：把电力压缩进晶体谐振腔的储能单元。
-        resonanceCell = new Item("resonance-cell", Color.valueOf("ff9de0")) {{
+        // 锂电池：把电力储存进电芯的储能单元。
+        lithiumBattery = new Item("lithium-battery", Color.valueOf("ff9de0")) {{
             cost = 2.2f;
             charge = 1.0f;
             explosiveness = 0.3f;
             healthScaling = 1.8f;
         }};
 
-        // 共振合金：后期主力合金，兼顾强度与导能。
-        resonantAlloy = new Item("resonant-alloy", Color.valueOf("ffd8a0")) {{
+        // 钨合金：后期主力合金，兼顾强度与耐热。
+        tungstenAlloy = new Item("tungsten-alloy", Color.valueOf("ffd8a0")) {{
             cost = 2.8f;
             charge = 1.4f;
             healthScaling = 2.2f;
         }};
 
-        // 深渊核心：镜潮科技的终点材料，带强放射性与不稳定性。
-        abyssCore = new Item("abyss-core", Color.valueOf("4a2a6a")) {{
+        // 钚：镜潮科技的终点材料，带强放射性与不稳定性。
+        plutonium = new Item("plutonium", Color.valueOf("4a2a6a")) {{
             cost = 4.0f;
             radioactivity = 1.2f;
             explosiveness = 0.6f;

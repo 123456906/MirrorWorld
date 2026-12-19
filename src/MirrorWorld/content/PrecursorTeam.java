@@ -3,10 +3,14 @@ package MirrorWorld.content;
 import arc.Core;
 import arc.Events;
 import arc.graphics.Color;
+import arc.graphics.Texture;
+import arc.graphics.g2d.TextureRegion;
 import arc.util.Log;
 import arc.util.Time;
+import mindustry.game.EventType.ClientLoadEvent;
 import mindustry.game.EventType.ContentInitEvent;
 import mindustry.game.Team;
+import mindustry.ui.Fonts;
 
 import java.lang.reflect.Field;
 
@@ -120,5 +124,37 @@ public class PrecursorTeam {
                 Log.info("[precursor] reference: team-sharded found OK");
             }
         }));
+
+        // 客户端字体加载完成后，把白队图标注册成字体图标并设为白队 emoji
+        Events.on(ClientLoadEvent.class, e -> installTeamIcon());
+    }
+
+    /** 把 A 星图标注册为白队的队伍图标（用于 coloredName / 队伍列表）。 */
+    private static void installTeamIcon() {
+        try {
+            Team precursor = get();
+            if (precursor == null) return;
+
+            TextureRegion region = Core.atlas.find("team-precursor");
+            if (region == null || !region.found()) {
+                Log.err("[precursor] team icon region not found");
+                return;
+            }
+
+            // 字体图标必须来自 UI 图集页
+            TextureRegion logo = Core.atlas.find("logo");
+            Texture uiTex = logo != null && logo.found() ? logo.texture : null;
+            if (uiTex != null && region.texture != uiTex) {
+                Log.err("[precursor] team icon is not packed into UI atlas");
+                return;
+            }
+
+            // 使用私有区码位，避免与现有图标冲突
+            Fonts.registerIcon("precursor", "team-precursor", 0xE001, region);
+            precursor.emoji = Fonts.getUnicodeStr("precursor");
+            Log.info("[precursor] team icon installed (A-star icon)");
+        } catch (Throwable t) {
+            Log.err("[precursor] team icon install failed", t);
+        }
     }
 }

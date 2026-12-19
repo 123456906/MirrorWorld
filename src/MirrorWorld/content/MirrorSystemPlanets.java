@@ -45,6 +45,20 @@ public class MirrorSystemPlanets {
         // 坦特罗斯：替换为更正式的生成器（仅使用原版方块）
         Planets.tantros.generator = new TantrosGenerator();
 
+        // 原版太阳：改为白色并略微放大
+        Planets.sun.radius = 5.2f;
+        Planets.sun.meshLoader = () -> new SunMesh(
+                Planets.sun, 4,
+                5, 0.3, 1.7, 1.2, 1,
+                1f,
+                Color.valueOf("ffffff"),
+                Color.valueOf("f5f5f5"),
+                Color.valueOf("ebebeb"),
+                Color.valueOf("ffffff"),
+                Color.valueOf("f8f8f8"),
+                Color.valueOf("ffffff")
+        );
+
         // 行星本体 + 人造星环（赤道环带，MultiMesh 一起渲染）
         antichthon.meshLoader = () -> new MultiMesh(
                 new HexMesh(antichthon, 6),
@@ -66,6 +80,8 @@ public class MirrorSystemPlanets {
         // 规则
         antichthon.ruleSetter = r -> {
             r.waveTeam = Team.crux;
+            // 玩家默认队伍：白队（PrecursorTeam）
+            r.defaultTeam = PrecursorTeam.get();
             r.waves = true;
             r.fire = false;
             // 任务 9：镜界锁定为夜晚——开启光照系统并使用极暗环境光
