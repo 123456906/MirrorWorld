@@ -872,11 +872,15 @@ public class AntichthonGenerator extends PlanetGenerator {
     }
 
     /**
-     * 按黑暗度生成墙壁：在平滑后的空地上，对黑暗度较高的地块随机覆盖绯红墙系，
-     * 保留出生点安全区。随后由 inverseFloodFill 消除与主空腔不连通的独立空腔。
+     * 按黑暗度生成墙壁：
+     *   只在紧邻现有墙体的空地中，挑选最暗的一小部分（约 10%）覆盖绯红墙系，
+     *   避免把主空腔堵死或让整张图变成墙体。随后由 inverseFloodFill 消除独立空腔。
      */
     private void applyDarknessWalls(Tiles tiles, int spawnX, int spawnY) {
         int w = tiles.width, h = tiles.height;
+        Seq<Tile> candidates = new Seq<>();
+        FloatSeq vals = new FloatSeq();
+
         for (int x = 2; x < w - 2; x++) {
             for (int y = 2; y < h - 2; y++) {
                 Tile t = tiles.getn(x, y);
@@ -885,14 +889,42 @@ public class AntichthonGenerator extends PlanetGenerator {
                 if (f == null || f.isLiquid || f.liquidDrop != null) continue;
                 // 出生点周围保持开阔，避免堵住核心与初始通路
                 if (Mathf.within(x, y, spawnX, spawnY, 14f)) continue;
-
-                if (darkness(x, y) > 0.45f) {
-                    Vec3 pos = sector.rect.project(x, y);
-                    Block wall = AntichthonBlocks.pickWall(pos, seed);
-                    t.setBlock(wall != null ? wall : AntichthonBlocks.crimsonCarpetWall);
-                }
+                if (!hasSolidNeighbor(tiles, x, y, w, h)) continue;
+                candidates.add(t);
+                vals.add(darkness(x, y));
             }
         }
+
+        if (vals.size < 50) return;
+        vals.sort();
+        // 动态阈值：取最暗的约 10%，不依赖噪声绝对数值范围
+        float cutoff = vals.get((int) (vals.size * 0.90f));
+        int maxCount = Math.max(8, (int) (candidates.size * 0.10f));
+        int placed = 0;
+
+        for (int i = 0; i < candidates.size && placed < maxCount; i++) {
+            Tile t = candidates.get(i);
+            if (t == null || t.block() != Blocks.air) continue;
+            if (darkness(t.x, t.y) < cutoff) continue;
+
+            Vec3 pos = sector.rect.project(t.x, t.y);
+            Block wall = AntichthonBlocks.pickWall(pos, seed);
+            t.setBlock(wall != null ? wall : AntichthonBlocks.crimsonCarpetWall);
+            placed++;
+        }
+    }
+
+    private boolean hasSolidNeighbor(Tiles tiles, int x, int y, int w, int h) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx == 0 && dy == 0) continue;
+                int nx = x + dx, ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                Tile n = tiles.getn(nx, ny);
+                if (n != null && n.solid()) return true;
+            }
+        }
+        return false;
     }
 
     private void placeBlueprints(Tiles tiles, int count, int spawnX, int spawnY) {

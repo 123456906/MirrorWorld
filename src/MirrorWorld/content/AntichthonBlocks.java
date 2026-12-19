@@ -237,19 +237,19 @@ public class AntichthonBlocks {
             status = StatusEffects.corroded;
             statusDuration = 60f;
         }};
-        crimsonCarpetWall = wallFor("crimson-carpet", "5a1018", 3);
+        crimsonCarpetWall = wallFor("crimson-carpet", "5a1018", 2);
         crimsonCarpet.wall = crimsonCarpetWall;
 
         /* ================= 第二种墙壁生成用的墙 ================= */
         crimsonVeinWall = new StaticWall("crimson-vein-wall") {{
             mapColor.set(Color.valueOf("4a0c14"));
-            variants = 2;
+            variants = 1;
         }};
         crimsonWalls.add(crimsonVeinWall);
 
         crimsonBloomWall = new StaticWall("crimson-bloom-wall") {{
             mapColor.set(Color.valueOf("6b1420"));
-            variants = 2;
+            variants = 1;
         }};
         crimsonWalls.add(crimsonBloomWall);
 
