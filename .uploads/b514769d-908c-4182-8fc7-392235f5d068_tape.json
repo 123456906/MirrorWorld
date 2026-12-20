@@ -1,0 +1,192 @@
+{
+    "type": "PowerTurret",
+    "name": "微创",
+    "requirements": [
+        {
+            "item": "copper",
+            "amount": 100
+        },
+        {
+            "item": "lead",
+            "amount": 50
+        },
+        {
+            "item":"YHsteel"
+            "amount":150
+        },
+        {
+            "item":"DirectTranslation"
+            "amount":100
+        }
+    ],
+    "category": "turret",
+    "shootType": {
+        "type": "BasicBulletType",
+        "damage": 100,
+        "width":20
+        "height":50
+        "collidesAir": true,
+        "speed":7
+        "lifetime":120
+        "ammoMultiplier": 1.0,
+        fragBullets: 1
+      fragBullet: {
+      type: "BasicBulletType"
+        speed: 5
+        damage: 50
+        homingPower: 0.5
+        lifetime: 50
+        frontColor: "#ffffff"
+        hitSound: "none"
+        width: 18
+        height: 40
+        frontColor: "#ffffff"  
+        backColor: "#c0c0c0"     
+        trailColor: "#d0d0d0"    
+        lightColor: "#ffffff"   
+        lightOpacity: 0.9        
+        lightRadius: 40
+        lightOpacity: 0.7
+        trailWidth: 1.6
+        trailLength: 12
+        fragBullets: 1
+      fragBullet: {
+      type: "BasicBulletType"
+        speed: 3
+        damage: 40
+        homingPower: 0.5
+        lifetime: 40
+        frontColor: "#ffffff"
+        hitSound: "none"
+        width: 10
+        height: 30
+        frontColor: "#ffffff"  
+        backColor: "#c0c0c0"     
+        trailColor: "#d0d0d0"    
+        lightColor: "#ffffff"   
+        lightOpacity: 0.9        
+        lightRadius: 40
+        lightOpacity: 0.7
+        trailWidth: 1.3
+        trailLength: 8
+        fragBullets:5
+        fragBullet: {
+      type: "BasicBulletType"
+        speed: 1
+        damage: 30
+        homingPower: 0.5
+        lifetime: 30
+        frontColor: "#ffffff"
+        hitSound: "none"
+        width: 5
+        height: 10
+        frontColor: "#ffffff"  
+        backColor: "#c0c0c0"     
+        trailColor: "#d0d0d0"    
+        lightColor: "#ffffff"   
+        lightOpacity: 0.9        
+        lightRadius: 40
+        lightOpacity: 0.7
+        trailWidth: 1
+        trailLength: 5
+  }
+  }
+  }
+        "lightningType": {
+            "type": "BulletType",
+            "lifetime": 90,
+            "speed": 0.001,
+            "damage": 16.6,
+            "hitEffect": "hitLancer",
+            "despawnEffect": "none",
+            "status": "shocked",
+            "hittable": true,
+            "lightColor": "FF7F00",
+            "collidesAir": true,
+            "buildingDamageMultiplier": 0.5,
+            "shieldDamageMultiplier": 0.75
+        }
+    },
+    "reload": 75,
+    "shootCone": 40,
+    "rotateSpeed": 8,
+    "targetAir": true,
+    "range": 260,
+    "shootEffect": "lightningShoot",
+    "heatColor": "FF7F00",
+    "recoil": 1,
+    "size": 4,
+    "health": 700,
+    "shootSound": "DCkp",
+    "consumePower": 1.9,
+    "drawer": {
+    // 使用炮塔绘制器
+    "type": "DrawTurret",
+    // 部件列表
+    "parts": [
+      {
+        // 部件类型为区域部件
+        "type": "RegionPart",
+        // 不进行镜像翻转
+        "mirror": false,
+        // 部件中心X坐标偏移
+        "x": 0,
+        // 部件中心Y坐标偏移
+        "y": 0,
+        // 使用名称后缀"-顶"来寻找对应纹理
+        "suffix": "-1",
+        // 绘制层级
+        "layer": 51,
+        // 射击时X轴移动偏移
+        "moveX": -0.5,
+        // 射击时Y轴移动偏移（向
+        "moveY": -0.5
+      },
+      {
+        // 部件类型为区域部件
+        "type": "RegionPart",
+        // 不进行镜像翻转
+        "mirror": false,
+        // 部件中心X坐标偏移
+        "x": 0,
+        // 部件中心Y坐标偏移
+        "y": 0,
+        // 使用名称后缀"-顶"来寻找对应纹理
+        "suffix": "-2",
+        // 绘制层级
+        "layer": 51,
+        // 射击时X轴移动偏移
+        "moveX": 0.5,
+        // 射击时Y轴移动偏移（向
+        "moveY": -0.5
+      }
+    ]
+  }
+    "coolant": {
+        "type": "ConsumeCoolant",
+        "amount": 0.05,
+               }
+    "consumes": {
+        "power": 3
+     },
+   "shoot": {
+        // 每次射击发射1发子弹
+        "shots": 2,
+        // 多发射击时的发射间隔为5帧
+        "shotDelay": 3
+  },
+  "research": {
+    // 前置研究
+    "parent": "solar",
+    // 额外解锁条件
+    "objectives": [
+      {
+        "type": "OnSector",     // 条件类型
+        "preset": "失落哨塔"   // 区域预设
+      }
+    ]
+  },
+  
+  // 研究成本系数
+  "researchCostMultiplier": 0.1,
+}
