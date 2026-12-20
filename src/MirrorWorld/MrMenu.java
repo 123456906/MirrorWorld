@@ -372,7 +372,16 @@ public class MrMenu extends MenuRenderer {
                         // 按重要程度从上到下排列：继续游戏 → 战役 → 新游戏 → 多人 → 编辑器
                         // → 蓝图 → 数据库 → 模组 → 创意工坊 → 导览 → 设置 → 退出
                         new GlassAction("@loadgame", Icon.download, () -> guarded(() -> ui.load.show())),
-                        new GlassAction("@campaign", Icon.play, () -> guarded(() -> ui.planet.show())),
+                        new GlassAction("@campaign", Icon.play, () -> guarded(() -> {
+                            // 模组战役以 A 星为起点：跳过原版二选一界面，直接定位到 A 星 96 号
+                            // “受命于天”第一关，避免玩家只看到 Serpulo / Erekir 而找不到关卡
+                            Core.settings.put("campaignselect", true);
+                            if(MirrorSystemPlanets.antichthon != null){
+                                ui.planet.state.planet = MirrorSystemPlanets.antichthon;
+                                Core.settings.put("lastplanet", MirrorSystemPlanets.antichthon.name);
+                            }
+                            ui.planet.show();
+                        })),
                         new GlassAction("@customgame", Icon.terrain, () -> guarded(() -> ui.custom.show())),
                         new GlassAction("@joingame", Icon.add, () -> guarded(() -> ui.join.show())),
                         new GlassAction("@editor", Icon.terrain, () -> guarded(() -> ui.maps.show())),

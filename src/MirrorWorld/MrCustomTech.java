@@ -68,6 +68,10 @@ public class MrCustomTech {
     /** 用途：0 炮台 / 1 供能 / 2 护墙 / 3 维修 */
     public static final String[] PURPOSES = {"炮台", "供能", "护墙", "维修"};
 
+    static String purposeName(int i){
+        return MrUI.tr("mirror-world.tech.purpose." + i, PURPOSES[i]);
+    }
+
     /* ============================================================
      *  内容注册 + 默认底板贴图
      * ============================================================ */
@@ -207,7 +211,7 @@ public class MrCustomTech {
             public void buildConfiguration(Table table){
                 // configurable=true 时点击走原版 config 面板（consumed=true，tapped 不会触发），
                 // 必须在这里提供界面入口，否则点开是空面板
-                table.button("打开编辑器", Styles.defaultt, () -> {
+                table.button(MrUI.tr("mirror-world.tech.btn.open", "打开编辑器"), Styles.defaultt, () -> {
                     openEditor(this);
                     Vars.control.input.config.hideConfig();
                 }).size(150f, 44f);
@@ -464,7 +468,7 @@ public class MrCustomTech {
         float maxW = Math.max(420f, Math.min(560f, Core.graphics.getWidth() / Scl.scl(1f) - 60f));
 
         // 标题
-        Label title = new Label("自定义科技 // CUSTOM TECH");
+        Label title = new Label(MrUI.tr("mirror-world.tech.title", "自定义科技 // CUSTOM TECH"));
         title.setColor(accent);
         title.setFontScale(1.1f);
         panel.add(title).left().row();
@@ -484,7 +488,7 @@ public class MrCustomTech {
         Table purposeRow = new Table();
         for(int i = 0; i < PURPOSES.length; i++){
             final int p = i;
-            purposeRow.button(PURPOSES[i], () -> {
+            purposeRow.button(purposeName(i), () -> {
                 purpose = p;
                 refreshLabels();
             }).size(76f, 30f).pad(1f);
@@ -509,12 +513,12 @@ public class MrCustomTech {
         ctl.add(statsLabel).left().row();
 
         // 造价
-        ctl.add("[gray]// 系统随机造价（不满意可重掷）").left().row();
+        ctl.add(MrUI.tr("mirror-world.tech.cost.hint", "[gray]// 系统随机造价（不满意可重掷）")).left().row();
         costTable = new Table();
         ctl.add(costTable).left().row();
 
         Table rollRow = new Table();
-        rollRow.button("重掷造价", () -> {
+        rollRow.button(MrUI.tr("mirror-world.tech.btn.reroll", "重掷造价"), () -> {
             seed = (int)(Mathf.random(1f, 100000f));
             cost = rollCost(strength, seed);
             rebuildCostTable();
@@ -527,7 +531,7 @@ public class MrCustomTech {
         hex.setMaxLength(7);
         hex.setMessageText("#00ff9d");
         hexRow.add(hex).width(92f).height(30f);
-        hexRow.button("添加颜色", () -> {
+        hexRow.button(MrUI.tr("mirror-world.tech.btn.addcolor", "添加颜色"), () -> {
             int c = parseHex(hex.getText());
             if(c >= 0){
                 curColor = c;
@@ -535,7 +539,7 @@ public class MrCustomTech {
                 rebuildPalette();
                 eraser = false;
             }else{
-                toast("颜色代码无效，应为 #RRGGBB");
+                toast(MrUI.tr("mirror-world.tech.invalid.hex", "颜色代码无效，应为 #RRGGBB"));
             }
         }).height(30f).padLeft(6f);
         ctl.add(hexRow).left().padTop(6f).row();
@@ -550,10 +554,10 @@ public class MrCustomTech {
 
         // ---- 工具行 ----
         Table tools = new Table();
-        tools.button("画笔", () -> eraser = false).size(64f, 30f);
-        tools.button("橡皮", () -> eraser = true).size(64f, 30f).padLeft(6f);
-        tools.button("撤销", MrCustomTech::undo).size(64f, 30f).padLeft(6f);
-        tools.button("清空", () -> {
+        tools.button(MrUI.tr("mirror-world.tech.btn.pen", "画笔"), () -> eraser = false).size(64f, 30f);
+        tools.button(MrUI.tr("mirror-world.tech.btn.eraser", "橡皮"), () -> eraser = true).size(64f, 30f).padLeft(6f);
+        tools.button(MrUI.tr("mirror-world.tech.btn.undo", "撤销"), MrCustomTech::undo).size(64f, 30f).padLeft(6f);
+        tools.button(MrUI.tr("mirror-world.tech.btn.clear", "清空"), () -> {
             pushUndo();
             for(int i = 0; i < 256; i++) px[i] = 0;
         }).size(64f, 30f).padLeft(6f);
@@ -561,15 +565,15 @@ public class MrCustomTech {
 
         // ---- 底部按钮 ----
         Table bottom = new Table();
-        bottom.button("复制数据", () -> {
+        bottom.button(MrUI.tr("mirror-world.tech.btn.copy", "复制数据"), () -> {
             TechData d = snapshot();
             Core.app.setClipboardText(d.serialize());
-            toast("已复制自定义数据，可分享给其他人粘贴导入");
+            toast(MrUI.tr("mirror-world.tech.toast.copied", "已复制自定义数据，可分享给其他人粘贴导入"));
         }).height(34f);
-        bottom.button("导入数据", MrCustomTech::importDialog).height(34f).padLeft(6f);
+        bottom.button(MrUI.tr("mirror-world.tech.btn.import", "导入数据"), MrCustomTech::importDialog).height(34f).padLeft(6f);
         bottom.add("").expandX();
-        bottom.button("取消", MrCustomTech::closeEditor).height(34f).padLeft(6f);
-        bottom.button("应用并保存", MrCustomTech::apply).height(34f).padLeft(6f);
+        bottom.button(MrUI.tr("mirror-world.tech.btn.cancel", "取消"), MrCustomTech::closeEditor).height(34f).padLeft(6f);
+        bottom.button(MrUI.tr("mirror-world.tech.btn.apply", "应用并保存"), MrCustomTech::apply).height(34f).padLeft(6f);
         panel.add(bottom).growX().padTop(10f).row();
 
         editor.cont.add(panel).size(maxW, 400f);
@@ -596,21 +600,21 @@ public class MrCustomTech {
     }
 
     static void refreshLabels(){
-        if(purposeLabel != null) purposeLabel.setText("[accent]用途：" + PURPOSES[purpose] + "（点击切换）");
-        if(strengthLabel != null) strengthLabel.setText("[accent]强度：" + strength + " / 10");
+        if(purposeLabel != null) purposeLabel.setText(MrUI.tr("mirror-world.tech.label.purpose", "[accent]用途：{0}（点击切换）", purposeName(purpose)));
+        if(strengthLabel != null) strengthLabel.setText(MrUI.tr("mirror-world.tech.label.strength", "[accent]强度：{0} / 10", strength));
         if(statsLabel != null){
             switch(purpose){
                 case 0:
-                    statsLabel.setText("[gray]伤害 " + (int)(8 + strength * 6.5f) + " / 射程 " + (int)(90 + strength * 24f) + " / 间隔 " + (int)Math.max(8, 44 - strength * 3.4f) + " 帧");
+                    statsLabel.setText(MrUI.tr("mirror-world.tech.stats.turret", "[gray]伤害 {0} / 射程 {1} / 间隔 {2} 帧", (int)(8 + strength * 6.5f), (int)(90 + strength * 24f), (int)Math.max(8, 44 - strength * 3.4f)));
                     break;
                 case 1:
-                    statsLabel.setText("[gray]电力输出 " + (int)((0.25f + strength * 0.3f) * 60f) + " / 秒");
+                    statsLabel.setText(MrUI.tr("mirror-world.tech.stats.power", "[gray]电力输出 {0} / 秒", (int)((0.25f + strength * 0.3f) * 60f)));
                     break;
                 case 2:
-                    statsLabel.setText("[gray]生命值 " + (int)(300 + strength * 260f));
+                    statsLabel.setText(MrUI.tr("mirror-world.tech.stats.wall", "[gray]生命值 {0}", (int)(300 + strength * 260f)));
                     break;
                 default:
-                    statsLabel.setText("[gray]修复范围 " + (int)(80 + strength * 10f) + " / 修复力 " + (int)(1.5f + strength * 1.1f) * 60f / 24f + " 每秒");
+                    statsLabel.setText(MrUI.tr("mirror-world.tech.stats.repair", "[gray]修复范围 {0} / 修复力 {1} 每秒", (int)(80 + strength * 10f), (int)(1.5f + strength * 1.1f) * 60f / 24f));
                     break;
             }
         }
@@ -633,7 +637,7 @@ public class MrCustomTech {
         if(paletteTable == null) return;
         try{
             paletteTable.clearChildren();
-            paletteTable.add("[gray]调色板（自动保存用过的颜色）：").left().colspan(10).row();
+            paletteTable.add(MrUI.tr("mirror-world.tech.palette", "[gray]调色板（自动保存用过的颜色）：")).left().colspan(10).row();
             Table row = new Table();
             for(int c : palette){
                 final int col = c;
@@ -675,13 +679,13 @@ public class MrCustomTech {
 
     static void importDialog(){
         BaseDialog d = new BaseDialog("");
-        d.cont.add("[accent]粘贴自定义数据（MWT1 开头）").row();
+        d.cont.add(MrUI.tr("mirror-world.tech.import.hint", "[accent]粘贴自定义数据（MWT1 开头）")).row();
         TextField f = new TextField();
         d.cont.add(f).width(420f).height(60f).padTop(8f).row();
-        d.buttons.button("导入", () -> {
+        d.buttons.button(MrUI.tr("mirror-world.tech.btn.import.confirm", "导入"), () -> {
             TechData parsed = TechData.parse(f.getText().trim());
             if(parsed == null){
-                toast("数据无效或已损坏");
+                toast(MrUI.tr("mirror-world.tech.import.invalid", "数据无效或已损坏"));
                 return;
             }
             pushUndo();
@@ -692,10 +696,10 @@ public class MrCustomTech {
             cost = rollCost(strength, seed);
             refreshLabels();
             rebuildCostTable();
-            toast("导入成功，确认无误后点击「应用并保存」");
+            toast(MrUI.tr("mirror-world.tech.import.ok", "导入成功，确认无误后点击「应用并保存」"));
             d.hide();
         }).height(34f);
-        d.buttons.button("取消", d::hide).height(34f);
+        d.buttons.button(MrUI.tr("mirror-world.tech.btn.cancel", "取消"), d::hide).height(34f);
         d.show();
     }
 
@@ -706,7 +710,7 @@ public class MrCustomTech {
             if(!free && editing.data == null){
                 // 首次配置：支付随机造价
                 if(!canPay(cost)){
-                    toast("资源不足！需要：");
+                    toast(MrUI.tr("mirror-world.tech.no.resources", "资源不足！需要："));
                     return;
                 }
                 pay(cost);
@@ -729,7 +733,7 @@ public class MrCustomTech {
             customTech.buildVisibility = BuildVisibility.shown;
 
             closeEditor();
-            toast("已保存：数据已复制到系统剪贴板，自定义科技已加入建筑列表");
+            toast(MrUI.tr("mirror-world.tech.saved", "已保存：数据已复制到系统剪贴板，自定义科技已加入建筑列表"));
         }catch(Throwable t){
             Log.err("[MirrorWorld] custom-tech apply failed", t);
             closeEditor();

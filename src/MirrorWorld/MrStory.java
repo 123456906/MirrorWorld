@@ -76,28 +76,35 @@ public class MrStory {
         }
     }
 
-    static final Seq<Page> STAGES = Seq.with(
-            new Page("先遣队 // PROBE TEAM",
-                    "这里是赛普罗先遣队旗舰「回声号」。跃迁事故把我们抛进了未知的星域。",
-                    "核心数据库在跃迁中受损——里面只剩赛普罗本地的科技档案。铜、铅、煤、沙，还有几份残缺的图纸，仅此而已。",
-                    "窗外是一颗悬挂着巨大人造星环的行星。数据库对它一无所知。我们需要从零开始，重建一切。"),
-            new Page("数据库残响 // DATABASE ECHO",
-                    "回声核心上线。数据库分片试图匹配这颗星球的坐标——失败。",
-                    "所有已知星图里，都不存在这个星系。我们不在任何人的地图上。",
-                    "那就把「这里」写进数据库。第一行：镜潮世界，可居住。"),
-            new Page("白色信号 // WHITE SIGNAL",
-                    "接近未知结构。测量结果超出了数据库的容错范围：这不是人类的手笔。",
-                    "纯硅基逻辑阵列。白色涂装，无火控信号，无热源。它们已经沉默了很久，很久。",
-                    "在人类抵达之前，这个星系属于另一个工业文明。它们不需要氧气，也不需要——我们。"),
-            new Page("硅基回声 // SILICON ECHO",
-                    "全息阵列校准完成。投影波形与遗迹防御矩阵完全同源。",
-                    "它们在用同样的语言说话。只是，隔着数千年的静默。",
-                    "数据库新增条目：前体文明——白队。状态：休眠。敌意：未知。"),
-            new Page("档案终结 // ARCHIVE SEALED",
-                    "前体核心静默。最后一束白色信号熄灭在星环之下。",
-                    "核心舱里封存着它们的物资——锈蚀的钢材、打磨过的棱晶。它们也曾这样，一点一点地建造。",
-                    "数据库最后一行：先遣队抵达，镜界苏醒。我们不再只是路过。")
-    );
+    static Seq<Page> cachedStages;
+
+    static Seq<Page> stages(){
+        if(cachedStages == null){
+            cachedStages = Seq.with(
+                    new Page(MrUI.tr("mirror-world.story.0.title", "先遣队 // PROBE TEAM"),
+                            MrUI.tr("mirror-world.story.0.1", "这里是赛普罗先遣队旗舰「回声号」。跃迁事故把我们抛进了未知的星域。"),
+                            MrUI.tr("mirror-world.story.0.2", "核心数据库在跃迁中受损——里面只剩赛普罗本地的科技档案。铜、铅、煤、沙，还有几份残缺的图纸，仅此而已。"),
+                            MrUI.tr("mirror-world.story.0.3", "窗外是一颗悬挂着巨大人造星环的行星。数据库对它一无所知。我们需要从零开始，重建一切。")),
+                    new Page(MrUI.tr("mirror-world.story.1.title", "数据库残响 // DATABASE ECHO"),
+                            MrUI.tr("mirror-world.story.1.1", "回声核心上线。数据库分片试图匹配这颗星球的坐标——失败。"),
+                            MrUI.tr("mirror-world.story.1.2", "所有已知星图里，都不存在这个星系。我们不在任何人的地图上。"),
+                            MrUI.tr("mirror-world.story.1.3", "那就把「这里」写进数据库。第一行：镜潮世界，可居住。")),
+                    new Page(MrUI.tr("mirror-world.story.2.title", "白色信号 // WHITE SIGNAL"),
+                            MrUI.tr("mirror-world.story.2.1", "接近未知结构。测量结果超出了数据库的容错范围：这不是人类的手笔。"),
+                            MrUI.tr("mirror-world.story.2.2", "纯硅基逻辑阵列。白色涂装，无火控信号，无热源。它们已经沉默了很久，很久。"),
+                            MrUI.tr("mirror-world.story.2.3", "在人类抵达之前，这个星系属于另一个工业文明。它们不需要氧气，也不需要——我们。")),
+                    new Page(MrUI.tr("mirror-world.story.3.title", "硅基回声 // SILICON ECHO"),
+                            MrUI.tr("mirror-world.story.3.1", "全息阵列校准完成。投影波形与遗迹防御矩阵完全同源。"),
+                            MrUI.tr("mirror-world.story.3.2", "它们在用同样的语言说话。只是，隔着数千年的静默。"),
+                            MrUI.tr("mirror-world.story.3.3", "数据库新增条目：前体文明——白队。状态：休眠。敌意：未知。")),
+                    new Page(MrUI.tr("mirror-world.story.4.title", "档案终结 // ARCHIVE SEALED"),
+                            MrUI.tr("mirror-world.story.4.1", "前体核心静默。最后一束白色信号熄灭在星环之下。"),
+                            MrUI.tr("mirror-world.story.4.2", "核心舱里封存着它们的物资——锈蚀的钢材、打磨过的棱晶。它们也曾这样，一点一点地建造。"),
+                            MrUI.tr("mirror-world.story.4.3", "数据库最后一行：先遣队抵达，镜界苏醒。我们不再只是路过。"))
+            );
+        }
+        return cachedStages;
+    }
 
     /* ============================================================
      *  状态
@@ -166,7 +173,7 @@ public class MrStory {
     /** 标记第 idx 幕的触发条件已满足（无论当前进度到哪，都会按序补播）。 */
     static void arm(int idx){
         try{
-            if(idx < 0 || idx >= STAGES.size) return;
+            if(idx < 0 || idx >= stages().size) return;
             Core.settings.put("mw-story-arm-" + idx, true);
         }catch(Throwable ignored){
         }
@@ -232,7 +239,7 @@ public class MrStory {
             if(tick % 60 != 0) return;
 
             int p = progress();
-            if(p < 0 || p >= STAGES.size) return;
+            if(p < 0 || p >= stages().size) return;
             if(!armed(p)) return;
 
             // 第 2 幕：动态条件——玩家单位或核心当前帧仍接近遗迹才播
@@ -272,8 +279,8 @@ public class MrStory {
 
     public static void show(int stage){
         try{
-            if(stage < 0 || stage >= STAGES.size) return;
-            Page page = STAGES.get(stage);
+            if(stage < 0 || stage >= stages().size) return;
+            Page page = stages().get(stage);
             dialogOpen = true;
 
             BaseDialog dialog = new BaseDialog("");
@@ -318,10 +325,10 @@ public class MrStory {
 
             // 页码 + 按钮
             Table bottom = new Table();
-            bottom.add("[gray]// 传输 " + (stage + 1) + " / " + STAGES.size + " //")
+            bottom.add(MrUI.tr("mirror-world.story.page", "[gray]// 传输 {0} / {1} //", stage + 1, stages().size))
                     .left().expandX().padRight(10f);
-            bottom.button("跳过", () -> closeStage(dialog, stage));
-            bottom.button("继续传输", () -> {
+            bottom.button(MrUI.tr("mirror-world.story.skip", "跳过"), () -> closeStage(dialog, stage));
+            bottom.button(MrUI.tr("mirror-world.story.continue", "继续传输"), () -> {
                 if(typeIdx < typeFull.length()){
                     completeTyping();
                 }else{

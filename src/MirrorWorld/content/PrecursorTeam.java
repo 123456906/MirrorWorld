@@ -63,43 +63,7 @@ public class PrecursorTeam {
                 );
                 Log.info("Team 7 set to precursor (E6E6E6)");
 
-                try {
-                    Field field = Team.class.getDeclaredField("baseTeams");
-                    field.setAccessible(true);
-
-                    Team[] oldArr = (Team[]) field.get(null);
-                    if (oldArr == null) {
-                        Log.err("[precursor] baseTeams is null");
-                    } else {
-                        Log.info("[precursor] baseTeams old length = " + oldArr.length);
-
-                        boolean found = false;
-                        for (Team t : oldArr) {
-                            if (t == precursor) {
-                                found = true;
-                                break;
-                            }
-                        }
-
-                        if (!found) {
-                            Team[] newArr = new Team[oldArr.length + 1];
-                            System.arraycopy(oldArr, 0, newArr, 0, oldArr.length);
-                            newArr[oldArr.length] = precursor;
-                            field.set(null, newArr);
-
-                            Team[] checkArr = (Team[]) field.get(null);
-                            if (checkArr != null && checkArr.length == oldArr.length + 1) {
-                                Log.info("[precursor] baseTeams extended successfully!");
-                            } else {
-                                Log.err("[precursor] baseTeams NOT extended (JVM refused).");
-                            }
-                        } else {
-                            Log.info("[precursor] precursor already in baseTeams");
-                        }
-                    }
-                } catch (Exception ex) {
-                    Log.err("[precursor] reflection failed: " + ex);
-                }
+                extendBaseTeams(precursor);
             }
         });
 
@@ -127,6 +91,40 @@ public class PrecursorTeam {
 
         // 客户端字体加载完成后，把白队图标注册成字体图标并设为白队 emoji
         Events.on(ClientLoadEvent.class, e -> installTeamIcon());
+    }
+
+    /**
+     * Team.baseTeams 是 static final 数组，Java 17 下普通反射无法改写；
+     * 用 sun.misc.Unsafe 替换静态字段，让白队进入队伍列表 / 地图编辑器 / 规则对话框。
+     */
+    private static void extendBaseTeams(Team precursor) {
+        try {
+            Team[] oldArr = Team.baseTeams;
+            if (oldArr == null) return;
+            for (Team t : oldArr) {
+                if (t == precursor) return;
+            }
+
+            Team[] newArr = new Team[oldArr.length + 1];
+            System.arraycopy(oldArr, 0, newArr, 0, oldArr.length);
+            newArr[oldArr.length] = precursor;
+
+            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+            Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
+            theUnsafe.setAccessible(true);
+            Object unsafe = theUnsafe.get(null);
+
+            Field field = Team.class.getDeclaredField("baseTeams");
+            Object base = unsafeClass.getMethod("staticFieldBase", Field.class).invoke(unsafe, field);
+            long offset = (Long) unsafeClass.getMethod("staticFieldOffset", Field.class).invoke(unsafe, field);
+            unsafeClass.getMethod("putObject", Object.class, long.class, Object.class)
+                    .invoke(unsafe, base, offset, newArr);
+
+            Log.info("[precursor] baseTeams extended: " + Team.baseTeams.length);
+        } catch (Throwable ex) {
+            // 某些运行时没有可用的 Unsafe，保持原版 6 支基础队伍即可，不影响游戏
+            Log.info("[precursor] baseTeams extension skipped: " + ex);
+        }
     }
 
     /** 把 A 星图标注册为白队的队伍图标（用于 coloredName / 队伍列表）。 */

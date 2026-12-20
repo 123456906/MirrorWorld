@@ -73,8 +73,9 @@ public class MirrorWorld extends Mod {
         // 注册世界处理器的新字段：对话框（dialog open / dialog stop）
         MrLogicDialog.install();
 
-        // 反射接管原版加载画面（mod 构造器运行于加载管线中，正是替换时机）
-        swapLoadingScreen();
+        // 反射接管原版加载画面；mod 构造器运行在资源加载线程（无当前 GL 上下文），
+        // 而 LoadRenderer 构造时就会编译着色器，因此切回主线程后再替换。
+        Core.app.post(this::swapLoadingScreen);
 
         Events.on(WorldLoadEvent.class, e -> spawnPendingWarp());
 
@@ -91,6 +92,9 @@ public class MirrorWorld extends Mod {
         });
 
         Events.on(ClientLoadEvent.class, e -> {
+            // 原版首次进战役会弹出只含 Serpulo / Erekir 的“选择起始战役”窗口；
+            // 模组战役以 A 星为第一关，这里直接跳过它。
+            Core.settings.put("campaignselect", true);
             MrUI.init();
             MrPostFx.init();
             installAntichthonIcon();
@@ -271,7 +275,7 @@ public class MirrorWorld extends Mod {
         Table[] selected = {null};
 
         if (modBlocks.isEmpty()) {
-            rightDetail.add(new Label("暂无建筑")).pad(20f);
+            rightDetail.add(new Label(MrUI.tr("mirror-world.launcher.empty", "暂无建筑"))).pad(20f);
         } else {
             for (int i = 0; i < modBlocks.size; i++) {
                 Block b = modBlocks.get(i);
@@ -317,14 +321,14 @@ public class MirrorWorld extends Mod {
         panel.add(body).grow().row();
 
         Table bottom = new Table();
-        CheckBox showAgain = new CheckBox("不再显示");
+        CheckBox showAgain = new CheckBox(MrUI.tr("mirror-world.launcher.hidesetting", "不再显示"));
         showAgain.setChecked(!Core.settings.getBool(SETTING_SHOW_LAUNCHER, true));
         showAgain.changed(() -> {
             Core.settings.put(SETTING_SHOW_LAUNCHER, !showAgain.isChecked());
         });
         bottom.add(showAgain).padRight(20f);
-        bottom.button("进入游戏", Styles.defaultt, dialog::hide).size(180f, 48f).pad(8f);
-        bottom.button("加入 QQ 群 / 反馈", Styles.defaultt, () -> {
+        bottom.button(MrUI.tr("mirror-world.launcher.enter", "进入游戏"), Styles.defaultt, dialog::hide).size(180f, 48f).pad(8f);
+        bottom.button(MrUI.tr("mirror-world.launcher.qq", "加入 QQ 群 / 反馈"), Styles.defaultt, () -> {
             try {
                 // 群号 1127248641：mqqapi 直跳群名片（手机端 QQ 一键加群）
                 Core.app.openURI("mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1127248641&card_type=group&source=qrcode");
@@ -363,7 +367,7 @@ public class MirrorWorld extends Mod {
 
         String desc = b.description;
         if (desc == null || desc.isEmpty()) {
-            desc = "暂无描述";
+            desc = MrUI.tr("mirror-world.launcher.nodesc", "暂无描述");
         }
         Label descLabel = new Label(desc);
         descLabel.setWrap(true);
@@ -397,12 +401,12 @@ public class MirrorWorld extends Mod {
         carrierHud.setBackground(Styles.black6);
         carrierHud.setSize(CARRIER_W, CARRIER_H);
 
-        carrierHud.button("发射一架舰载机", Styles.defaultt, () -> {
+        carrierHud.button(MrUI.tr("mirror-world.carrier.launch", "发射一架舰载机"), Styles.defaultt, () -> {
             Unit u = Vars.player == null ? null : Vars.player.unit();
             if (u != null) MrUnits.CarrierAbility.launchOne(u);
         }).size(CARRIER_W - 16f, 42f).padBottom(6f).row();
 
-        carrierHud.button("全部发射", Styles.defaultt, () -> {
+        carrierHud.button(MrUI.tr("mirror-world.carrier.launch-all", "全部发射"), Styles.defaultt, () -> {
             Unit u = Vars.player == null ? null : Vars.player.unit();
             if (u != null) MrUnits.CarrierAbility.launchAll(u);
         }).size(CARRIER_W - 16f, 42f).row();
@@ -433,8 +437,8 @@ public class MirrorWorld extends Mod {
 
     /** 列出所有已占领区块（可跨行星），供玩家选择迁越目标。 */
     private void showWarpTargets(){
-        Dialog dialog = new Dialog("迁越");
-        dialog.cont.add("选择已占领的区块（可跨行星）").padBottom(8f).row();
+        Dialog dialog = new Dialog(MrUI.tr("mirror-world.warp.title", "迁越"));
+        dialog.cont.add(MrUI.tr("mirror-world.warp.hint", "选择已占领的区块（可跨行星）")).padBottom(8f).row();
 
         Table list = new Table();
         int count = 0;
@@ -452,11 +456,11 @@ public class MirrorWorld extends Mod {
         }
 
         if(count == 0){
-            list.add("暂无可迁越的已占领区块").pad(16f);
+            list.add(MrUI.tr("mirror-world.warp.empty", "暂无可迁越的已占领区块")).pad(16f);
         }
 
         dialog.cont.add(new ScrollPane(list)).size(490f, 380f).row();
-        dialog.cont.button("取消", Styles.defaultt, dialog::hide).size(160f, 44f).padTop(8f);
+        dialog.cont.button(MrUI.tr("mirror-world.warp.cancel", "取消"), Styles.defaultt, dialog::hide).size(160f, 44f).padTop(8f);
         dialog.show();
     }
 
@@ -470,7 +474,7 @@ public class MirrorWorld extends Mod {
 
         // 跨区块迁越涉及存档读写，多人模式下不处理
         if(Vars.net.active()){
-            Vars.ui.showInfoToast("多人模式下无法迁越", 3f);
+            Vars.ui.showInfoToast(MrUI.tr("mirror-world.warp.multiplayer", "多人模式下无法迁越"), 3f);
             return;
         }
 
@@ -515,7 +519,7 @@ public class MirrorWorld extends Mod {
         mirrorHud.setBackground(Styles.black6);
         mirrorHud.setSize(MIRROR_W, MIRROR_H);
 
-        mirrorHud.button("迁越", Styles.defaultt, () -> {
+        mirrorHud.button(MrUI.tr("mirror-world.warp.button", "迁越"), Styles.defaultt, () -> {
             if (Vars.state.isCampaign()) {
                 showWarpTargets();
             }

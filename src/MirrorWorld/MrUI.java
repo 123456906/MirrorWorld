@@ -1,5 +1,6 @@
 package MirrorWorld;
 
+import arc.Core;
 import arc.graphics.Color;
 import arc.graphics.Pixmap;
 import arc.graphics.Texture;
@@ -50,6 +51,24 @@ public final class MrUI {
     private static boolean inited;
 
     private MrUI(){
+    }
+
+    /** 读取本地化文本；缺失时回退到默认值，避免界面硬编码单一语言。 */
+    public static String tr(String key, String def){
+        try{
+            if(Core.bundle != null && Core.bundle.has(key)) return Core.bundle.get(key);
+        }catch(Throwable ignored){
+        }
+        return def;
+    }
+
+    /** 读取带参数的本地化文本；缺失时回退到默认值。 */
+    public static String tr(String key, String def, Object... args){
+        try{
+            if(Core.bundle != null && Core.bundle.has(key)) return Core.bundle.format(key, args);
+        }catch(Throwable ignored){
+        }
+        return def;
     }
 
     public static void init(){

@@ -1,21 +1,30 @@
 package MirrorWorld.content;
 
 import arc.graphics.Color;
+import arc.util.Log;
+import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.content.Planets;
 import mindustry.content.Weathers;
 import mindustry.game.Team;
 import mindustry.graphics.g3d.*;
+import mindustry.maps.Map;
+import mindustry.maps.generators.FileMapGenerator;
 import mindustry.type.Planet;
 import mindustry.type.Sector;
-import mindustry.world.meta.Env;
+import mindustry.type.SectorPreset;
 import mindustry.type.Weather;
+import mindustry.world.meta.Env;
 
 public class MirrorSystemPlanets {
     public static Planet antichthon;
+    /** A 星第一关（96 号初始区块）——“受命于天”，直接读取内置地图与其波次规则 */
+    public static SectorPreset mandateOfHeaven;
 
-    /** A 星初始区块尺寸（96×96） */
-    public static final int START_SECTOR_SIZE = 96;
+    /** A 星初始区块编号（96 号扇区） */
+    public static final int START_SECTOR = 96;
+    /** 初始区块地图尺寸（与内置的 受命于天.msav 300×300 保持一致） */
+    public static final int START_SECTOR_SIZE = 300;
 
     private static boolean loaded;
 
@@ -32,8 +41,8 @@ public class MirrorSystemPlanets {
         antichthon.generator = new AntichthonGenerator() {
             @Override
             public int getSectorSize(Sector sector) {
-                // 初始区块固定为 96×96，其余区块沿用默认计算
-                if (sector != null && sector.id == sector.planet.startSector) {
+                // 96 号初始区块使用内置地图尺寸（300×300），其余区块沿用默认计算
+                if (sector != null && sector.id == START_SECTOR) {
                     return START_SECTOR_SIZE;
                 }
                 return super.getSectorSize(sector);
@@ -52,7 +61,7 @@ public class MirrorSystemPlanets {
         antichthon.atmosphereRadIn = 0.02f;
         antichthon.atmosphereRadOut = 0.28f;
         antichthon.allowLaunchToNumbered = true;
-        antichthon.startSector = 0;
+        antichthon.startSector = START_SECTOR;
         antichthon.defaultCore = Blocks.coreShard;
 
         // 坦特罗斯：替换为更正式的生成器（仅使用原版方块）
@@ -100,9 +109,60 @@ public class MirrorSystemPlanets {
             // 任务 9：镜界锁定为夜晚——开启光照系统并使用极暗环境光
             r.lighting = true;
             r.ambientLight.set(Color.valueOf("0d0d16"));
-            r.weather.add(new Weather.WeatherEntry(Weathers.sandstorm));
+            // 沙暴只加一次：planet.applyRules 在扇区加载流程中会被调用多次（含地图规则重读）
+            boolean hasSandstorm = false;
+            for(Weather.WeatherEntry entry : r.weather){
+                if(entry.weather == Weathers.sandstorm){
+                    hasSandstorm = true;
+                    break;
+                }
+            }
+            if(!hasSandstorm) r.weather.add(new Weather.WeatherEntry(Weathers.sandstorm));
             r.env = Env.terrestrial;
             r.placeRangeCheck = true;
         };
+
+        // ========== 第一关：受命于天（绑定 A 星 96 号初始区块） ==========
+        // SectorPreset 会自动创建 FileMapGenerator，按 maps/ 下的内置地图生成区块；
+        // 地图文件 assets/maps/mandate-of-heaven.msav 里的 spawns 就是内置波次。
+        mandateOfHeaven = new SectorPreset("mandate-of-heaven", "mandate-of-heaven", antichthon, START_SECTOR);
+        mandateOfHeaven.alwaysUnlocked = true;
+        mandateOfHeaven.requireUnlock = false;
+        mandateOfHeaven.showHidden = true;
+        mandateOfHeaven.addStartingItems = true;
+        mandateOfHeaven.difficulty = 3f;
+        mandateOfHeaven.rules = r -> {
+            // 地图文件已经带入 spawns / 地形规则，这里只补齐阵营与镜界环境规则
+            r.defaultTeam = PrecursorTeam.get();
+            r.waveTeam = Team.crux;
+            r.waves = true;
+            r.fire = false;
+            r.lighting = true;
+            r.ambientLight.set(Color.valueOf("0d0d16"));
+            r.env = Env.terrestrial;
+            r.placeRangeCheck = true;
+        };
+
+        try{
+            if(mandateOfHeaven.generator == null || mandateOfHeaven.generator.map == null){
+                // 极端情况下 FileMapGenerator 没在文件树中找到地图，直接从模组 jar 读取
+                arc.files.Fi fi = Vars.tree.get("maps/mandate-of-heaven.msav");
+                if(!fi.exists() && Vars.mods != null){
+                    mindustry.mod.Mods.LoadedMod mod = Vars.mods.getMod("mirror-world");
+                    if(mod != null) fi = mod.root.child("maps").child("mandate-of-heaven.msav");
+                }
+                Map map = mindustry.io.MapIO.createMap(fi, true);
+                mandateOfHeaven.generator = new FileMapGenerator(map, mandateOfHeaven);
+            }
+            Log.info("[MirrorWorld] first sector preset ready: sector=" + mandateOfHeaven.sector.id
+                    + " map=" + mandateOfHeaven.generator.map.name()
+                    + " spawns=" + mandateOfHeaven.generator.map.rules().spawns.size
+                    + " desc=" + (mandateOfHeaven.description != null)
+                    + " hidden=" + mandateOfHeaven.isHidden()
+                    + " unlocked=" + mandateOfHeaven.unlocked());
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] first sector map bind failed: " + t);
+            t.printStackTrace();
+        }
     }
 }
