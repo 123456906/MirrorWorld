@@ -68,8 +68,28 @@ tasks.register('jarAndroid'){
     }
 }
 
+// 每次成功打包编译时把编译总次数写入 mod 版本号，并累加计数
+def compileCountFile = file("compile-count.txt")
+
+def bumpCompileCount = {
+    int count = compileCountFile.exists() ? compileCountFile.text.trim().toInteger() : 0
+    count++
+    compileCountFile.text = count.toString()
+    def modFile = file("mod.hjson")
+    if(modFile.exists()){
+        def text = modFile.getText("UTF-8")
+        def updated = text.replaceAll(/(?m)^(\s*version\s*:\s*).*$/, "\$1" + count)
+        if(updated != text) modFile.setText(updated, "UTF-8")
+    }
+}
+
 jar{
     archiveFileName = "${project.name}Desktop.jar"
+
+    outputs.upToDateWhen{ false }
+    doFirst{
+        bumpCompileCount()
+    }
 
     from{
         configurations.runtimeClasspath.collect{ it.isDirectory() ? it : zipTree(it) }
@@ -77,6 +97,7 @@ jar{
 
     from(projectDir){
         include "mod.hjson"
+        include "icon.png"
     }
 
     from("assets/"){

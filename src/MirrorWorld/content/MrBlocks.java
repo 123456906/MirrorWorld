@@ -25,28 +25,35 @@ import arc.util.Time;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
+import mindustry.content.StatusEffects;
 import mindustry.content.UnitTypes;
 import mindustry.entities.Damage;
 import mindustry.entities.Effect;
 import mindustry.entities.Units;
 import mindustry.entities.bullet.ArtilleryBulletType;
 import mindustry.entities.bullet.BasicBulletType;
+import mindustry.entities.bullet.BulletType;
 import mindustry.entities.bullet.ContinuousLaserBulletType;
 import mindustry.entities.bullet.FlakBulletType;
 import mindustry.entities.bullet.LaserBulletType;
 import mindustry.entities.bullet.LightningBulletType;
 import mindustry.entities.bullet.RailBulletType;
 import mindustry.entities.bullet.SapBulletType;
+import mindustry.entities.part.RegionPart;
 import mindustry.entities.pattern.ShootAlternate;
 import mindustry.entities.pattern.ShootSpread;
 import mindustry.entities.units.AIController;
 import mindustry.game.EventType.Trigger;
 import mindustry.game.Team;
 import mindustry.gen.Building;
+import mindustry.gen.Bullet;
 import mindustry.gen.Call;
 import mindustry.gen.Groups;
+import mindustry.gen.Healthc;
+import mindustry.gen.Hitboxc;
 import mindustry.gen.Icon;
 import mindustry.gen.Player;
+import mindustry.gen.Shieldc;
 import mindustry.gen.Sounds;
 import mindustry.gen.Tex;
 import mindustry.gen.Unit;
@@ -89,6 +96,7 @@ import mindustry.world.blocks.storage.StorageBlock;
 import mindustry.world.blocks.units.Reconstructor;
 import mindustry.world.blocks.units.RepairTurret;
 import mindustry.world.blocks.units.UnitFactory;
+import mindustry.world.draw.DrawTurret;
 import mindustry.world.meta.BuildVisibility;
 
 import static mindustry.type.ItemStack.with;
@@ -1304,21 +1312,101 @@ public class MrBlocks {
             size = 3;
             health = 380;
             requirements(Category.turret, with(bauxite, 160, aluminumPlate, 90, nickelOre, 70));
-            shootType = new BasicBulletType(4.6f, 20f) {{
-                width = 6f;
-                height = 9f;
-                lifetime = 30f;
-                backColor = paleGold.cpy().mul(0.7f);
-                frontColor = mirrorWhite;
-                hitEffect = MrFx.mirrorShards;
+            // 子弹链（含碎片子弹与闪电子弹）来自 tape.json
+            shootType = new SummonTurret.SummonBulletType(7f, 100f) {{
+                width = 20f;
+                height = 50f;
+                collidesAir = true;
+                lifetime = 120f;
+                ammoMultiplier = 1f;
+                fragBullets = 1;
+                fragBullet = new SummonTurret.SummonBulletType(5f, 50f) {{
+                    homingPower = 0.5f;
+                    lifetime = 50f;
+                    frontColor = Color.valueOf("ffffff");
+                    hitSound = Sounds.none;
+                    width = 18f;
+                    height = 40f;
+                    backColor = Color.valueOf("c0c0c0");
+                    trailColor = Color.valueOf("d0d0d0");
+                    lightColor = Color.valueOf("ffffff");
+                    lightOpacity = 0.7f;
+                    lightRadius = 40f;
+                    trailWidth = 1.6f;
+                    trailLength = 12;
+                    fragBullets = 1;
+                    fragBullet = new SummonTurret.SummonBulletType(3f, 40f) {{
+                        homingPower = 0.5f;
+                        lifetime = 40f;
+                        frontColor = Color.valueOf("ffffff");
+                        hitSound = Sounds.none;
+                        width = 10f;
+                        height = 30f;
+                        backColor = Color.valueOf("c0c0c0");
+                        trailColor = Color.valueOf("d0d0d0");
+                        lightColor = Color.valueOf("ffffff");
+                        lightOpacity = 0.7f;
+                        lightRadius = 40f;
+                        trailWidth = 1.3f;
+                        trailLength = 8;
+                        fragBullets = 5;
+                        fragBullet = new SummonTurret.SummonBulletType(1f, 30f) {{
+                            homingPower = 0.5f;
+                            lifetime = 30f;
+                            frontColor = Color.valueOf("ffffff");
+                            hitSound = Sounds.none;
+                            width = 5f;
+                            height = 10f;
+                            backColor = Color.valueOf("c0c0c0");
+                            trailColor = Color.valueOf("d0d0d0");
+                            lightColor = Color.valueOf("ffffff");
+                            lightOpacity = 0.7f;
+                            lightRadius = 40f;
+                            trailWidth = 1f;
+                            trailLength = 5;
+                        }};
+                    }};
+                }};
+                lightningType = new BulletType() {{
+                    lifetime = 90f;
+                    speed = 0.001f;
+                    damage = 16.6f;
+                    hitEffect = Fx.hitLancer;
+                    despawnEffect = Fx.none;
+                    status = StatusEffects.shocked;
+                    hittable = true;
+                    lightColor = Color.valueOf("FF7F00");
+                    collidesAir = true;
+                    buildingDamageMultiplier = 0.5f;
+                    shieldDamageMultiplier = 0.75f;
+                }};
                 shootEffect = MrFx.triPulse;
+            }};
+            // 炮塔绘制器与装饰部件来自 tape.json
+            drawer = new DrawTurret() {{
+                parts.add(new RegionPart("-1") {{
+                    mirror = false;
+                    x = 0f;
+                    y = 0f;
+                    layer = 51f;
+                    moveX = -0.5f;
+                    moveY = -0.5f;
+                }});
+                parts.add(new RegionPart("-2") {{
+                    mirror = false;
+                    x = 0f;
+                    y = 0f;
+                    layer = 51f;
+                    moveX = 0.5f;
+                    moveY = -0.5f;
+                }});
             }};
             reload = 26f;
             range = 150f;
             shootSound = Sounds.shoot;
             consumePower(1.4f);
             summonType = MrUnits.falcon;
-            summonReload = 60f * 11f;
+            summonDamage = 800f;
             maxSummoned = 2;
             summonEffect = MrFx.summonRift;
         }};
@@ -2050,10 +2138,11 @@ public class MrBlocks {
      *  召唤炮塔
      * ============================================================ */
 
-    /** 普通炮塔 + 周期性召唤护卫单位（falcon）。 */
+    /** 普通炮塔 + 对敌人累计造成足够伤害后召唤护卫单位（falcon）。 */
     public static class SummonTurret extends PowerTurret {
         public UnitType summonType;
-        public float summonReload = 60f * 12f;
+        /** 每召唤一个单位需要的累计伤害 */
+        public float summonDamage = 800f;
         public int maxSummoned = 2;
         public Effect summonEffect = MrFx.summonRift;
 
@@ -2061,9 +2150,46 @@ public class MrBlocks {
             super(name);
         }
 
+        /** 记录实际伤害的子弹：命中敌人（单位或建筑）后计入发射炮塔的伤害储存。 */
+        public static class SummonBulletType extends BasicBulletType {
+            public SummonBulletType(float speed, float damage){
+                super(speed, damage);
+            }
+
+            @Override
+            public void hitEntity(Bullet b, Hitboxc entity, float health){
+                float beforeHp = entity instanceof Healthc h ? Math.max(0f, h.health()) : health;
+                float beforeShield = entity instanceof Shieldc s ? Math.max(0f, s.shield()) : 0f;
+                super.hitEntity(b, entity, health);
+                float afterHp = entity instanceof Healthc h ? Math.max(0f, h.health()) : 0f;
+                float afterShield = entity instanceof Shieldc s ? Math.max(0f, s.shield()) : 0f;
+                float dealt = (beforeHp + beforeShield) - (afterHp + afterShield);
+                if(dealt > 0f && b.owner instanceof SummonTurretBuild build){
+                    build.addDealtDamage(dealt);
+                }
+            }
+
+            @Override
+            public void hitTile(Bullet b, Building build, float x, float y, float initialHealth, boolean direct){
+                float before = Math.max(0f, build.health());
+                super.hitTile(b, build, x, y, initialHealth, direct);
+                float after = Math.max(0f, build.health());
+                float dealt = before - after;
+                if(dealt > 0f && b.owner instanceof SummonTurretBuild shooter){
+                    shooter.addDealtDamage(dealt);
+                }
+            }
+        }
+
         public class SummonTurretBuild extends PowerTurretBuild {
             public Seq<Unit> summoned = new Seq<>();
-            public float counter;
+            public float damageStored;
+
+            /** 子弹命中敌人后累计伤害。 */
+            public void addDealtDamage(float amount){
+                if(amount <= 0f || Vars.net.client()) return;
+                damageStored = Math.min(damageStored + amount, summonDamage);
+            }
 
             @Override
             public void updateTile(){
@@ -2071,19 +2197,16 @@ public class MrBlocks {
 
                 summoned.removeAll(u -> u == null || u.dead || u.team != team);
 
-                if(summonType != null && summoned.size < maxSummoned){
-                    counter += delta();
-                    if(counter >= summonReload){
-                        counter = 0f;
-                        Unit u = summonType.create(team);
-                        if(u != null){
-                            u.set(x, y + block.size * tilesize / 2f);
-                            u.rotation = 90f;
-                            u.add();
-                            summoned.add(u);
-                            summonEffect.at(x, y, 90f);
-                            MrFx.unitPrint.at(x, y, 0f, summonType);
-                        }
+                if(!Vars.net.client() && summonType != null && summoned.size < maxSummoned && damageStored >= summonDamage){
+                    damageStored -= summonDamage;
+                    Unit u = summonType.create(team);
+                    if(u != null){
+                        u.set(x, y + block.size * tilesize / 2f);
+                        u.rotation = 90f;
+                        u.add();
+                        summoned.add(u);
+                        summonEffect.at(x, y, 90f);
+                        MrFx.unitPrint.at(x, y, 0f, summonType);
                     }
                 }
             }
@@ -2187,8 +2310,8 @@ public class MrBlocks {
         /** 转换范围（原 26 格，减半为 13 格） */
         public float triggerRange = 13f * tilesize;
         public float coreRange = 22f * tilesize;
-        /** 需要在范围内持续停留的时间（秒） */
-        public float chargeTime = 3f;
+        /** 需要在范围内持续停留的时间（Mindustry 60 时间单位 = 1 秒） */
+        public float chargeTime = 3f * Time.toSeconds;
 
         public TeamConverter(String name){
             super(name);
@@ -2434,7 +2557,8 @@ public class MrBlocks {
      */
     public static class SealChargeFx {
         private static final int IDLE = 0, CHARGING = 1, RESTORING = 2;
-        private static final long RESTORE_MILLIS = 500L;
+        /** 0.5 秒对应的 Mindustry 时间单位（60 单位 = 1 秒） */
+        private static final float RESTORE_TIME = 0.5f * Time.toSeconds;
 
         private static boolean installed;
         private static int state = IDLE;
@@ -2443,7 +2567,7 @@ public class MrBlocks {
         private static float whiteAlpha = 0f;
         private static float restoreFromScale = 1f;
         private static float restoreFromAlpha = 0f;
-        private static long restoreStart = 0L;
+        private static float restoreStart = 0f;
         private static Image overlay;
 
         private static void ensureInstalled(){
@@ -2472,7 +2596,7 @@ public class MrBlocks {
             state = RESTORING;
             restoreFromScale = Vars.renderer != null ? Vars.renderer.camerascale : baseScale;
             restoreFromAlpha = whiteAlpha;
-            restoreStart = Time.millis();
+            restoreStart = Time.time;
             if(Vars.renderer != null){
                 Vars.renderer.shakeTime = 0f;
                 Vars.renderer.shakeIntensity = 0f;
@@ -2492,8 +2616,8 @@ public class MrBlocks {
                     Vars.renderer.shake(1.2f + 2.3f * progress, 0.1f);
                     whiteAlpha = 0.72f * progress;
                 }else if(state == RESTORING){
-                    long elapsed = Time.millis() - restoreStart;
-                    float t = Mathf.clamp(elapsed / (float)RESTORE_MILLIS, 0f, 1f);
+                    float elapsed = Time.time - restoreStart;
+                    float t = Mathf.clamp(elapsed / RESTORE_TIME, 0f, 1f);
                     applyZoom(Mathf.lerp(restoreFromScale, baseScale, t));
                     whiteAlpha = Mathf.lerp(restoreFromAlpha, 0f, t);
                     if(t >= 1f){
