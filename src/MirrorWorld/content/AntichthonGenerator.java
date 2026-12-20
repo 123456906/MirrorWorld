@@ -18,14 +18,17 @@ import arc.util.noise.Ridged;
 import arc.util.noise.Simplex;
 import mindustry.ai.Astar;
 import mindustry.content.Blocks;
-import mindustry.game.Waves;
 import mindustry.game.Schematic;
 import mindustry.game.Schematic.Stile;
 import mindustry.game.Schematics;
+import mindustry.game.SpawnGroup;
 import mindustry.game.Team;
+import mindustry.game.Waves;
 import mindustry.maps.generators.PlanetGenerator;
+import mindustry.type.ItemStack;
 import mindustry.type.Planet;
 import mindustry.type.Sector;
+import mindustry.type.UnitType;
 import mindustry.world.Block;
 import mindustry.world.Tile;
 import mindustry.world.TileGen;
@@ -845,11 +848,102 @@ public class AntichthonGenerator extends PlanetGenerator {
         state.rules.winWave = winWave;
         state.rules.waveSpacing = Mathf.lerp(60f * 60f * 2.5f, 60f * 60f * 1.2f, combined);
 
+        // 第一关（初始区块）使用手工设计的固定波次表
+        if (sector != null && sector.planet != null && sector.id == sector.planet.startSector) {
+            state.rules.spawns = firstSectorSpawns();
+            return;
+        }
+
         float difficulty = Mathf.clamp(3f + combined * 9f, 3f, 12f);
         state.rules.spawns = Waves.generate(difficulty, new Rand(sector.id),
                 state.rules.attackMode,
                 state.rules.attackMode && spawner.countGroundSpawns() == 0,
                 false);
+    }
+
+    /**
+     * 第一关（A星初始区块）波次表。
+     * 字段与 SpawnGroup 对应：begin/end 生效波次，spacing 间隔，
+     * max 同屏上限，scaling 单位成长倍率，shields/shieldScaling 护盾，
+     * amount 每波数量，effect 状态效果，items 携带物品。
+     */
+    public static Seq<SpawnGroup> firstSectorSpawns(){
+        Seq<SpawnGroup> out = new Seq<>();
+        // 1~10 波：短剑主力，逐步加入爬行者
+        addSpawn(out, "dagger", 0, 10, 1, 30, 2f, 0f, 0f, 1, null, null, 0);
+        addSpawn(out, "crawler", 4, 13, 1, 40, 1.5f, 0f, 0f, 2, null, null, 0);
+        // 7~30 波：铁锤重甲
+        addSpawn(out, "mace", 7, 30, 3, 40, 2f, 0f, 0f, 1, null, null, 0);
+        // 11 波起：护盾短剑
+        addSpawn(out, "dagger", 11, Integer.MAX_VALUE, 2, 4, 1.7f, 0f, 25f, 1, null, null, 0);
+        addSpawn(out, "dagger", 12, Integer.MAX_VALUE, 2, 14, 1f, 0f, 20f, 4, null, null, 0);
+        // 12~16 波：初期空中单位
+        addSpawn(out, "flare", 12, 16, 1, 40, 1f, 0f, 0f, 1, null, null, 0);
+        // 13 波起：脉冲星与护盾耀斑
+        addSpawn(out, "pulsar", 13, Integer.MAX_VALUE, 3, 25, 0.5f, 0f, 0f, 1, null, null, 0);
+        addSpawn(out, "flare", 16, Integer.MAX_VALUE, 2, 20, 1f, 0f, 20f, 1, null, null, 0);
+        // 28~40 波：护盾铁锤
+        addSpawn(out, "mace", 28, 40, 3, 40, 1f, 0f, 20f, 1, null, null, 0);
+        // 31 波起：蜘蛛群
+        addSpawn(out, "atrax", 31, Integer.MAX_VALUE, 3, 40, 1f, 0f, 10f, 4, null, null, 0);
+        // 35~60 波：超频新星（携带爆炸混合物）
+        addSpawn(out, "nova", 35, 60, 3, 40, (float)Integer.MAX_VALUE, 0f, 0f, 4, "overdrive", "blast-compound", 60);
+        // 40 波起：堡垒 / 天顶 / 权杖
+        addSpawn(out, "fortress", 40, Integer.MAX_VALUE, 5, 20, 2f, 0f, 30f, 2, null, null, 0);
+        addSpawn(out, "horizon", 40, Integer.MAX_VALUE, 2, 40, 2f, 0f, 20f, 2, null, null, 0);
+        addSpawn(out, "scepter", 41, Integer.MAX_VALUE, 30, 40, 1f, 0f, 30f, 1, null, null, 0);
+        // 41 波起：重盾脉冲星
+        addSpawn(out, "pulsar", 41, Integer.MAX_VALUE, 5, 25, 3f, 640f, 0f, 1, null, null, 0);
+        // 42~130 波：超频短剑（携带黄炸药）
+        addSpawn(out, "dagger", 42, 130, 3, 30, (float)Integer.MAX_VALUE, 0f, 0f, 4, "overdrive", "pyratite", 100);
+        // 45 波起：超频护盾幽灵蛛
+        addSpawn(out, "spiroct", 45, Integer.MAX_VALUE, 3, 10, 1f, 100f, 30f, 1, "overdrive", null, 0);
+        // 50 波起：超频护盾耀斑 / 天顶
+        addSpawn(out, "flare", 50, Integer.MAX_VALUE, 5, 20, 3f, 100f, 10f, 4, "overdrive", null, 0);
+        addSpawn(out, "zenith", 50, Integer.MAX_VALUE, 5, 16, 3f, 0f, 30f, 2, null, null, 0);
+        // 53 波起：护盾新星
+        addSpawn(out, "nova", 53, Integer.MAX_VALUE, 4, 40, 3f, 0f, 30f, 2, null, null, 0);
+        // 81 波起：君主 / 超频类星体
+        addSpawn(out, "reign", 81, Integer.MAX_VALUE, 40, 40, 1f, 0f, 30f, 1, null, null, 0);
+        addSpawn(out, "quasar", 82, Integer.MAX_VALUE, 3, 40, 3f, 0f, 30f, 4, "overdrive", null, 0);
+        // 90 波起：护盾天顶
+        addSpawn(out, "horizon", 90, Integer.MAX_VALUE, 4, 40, 3f, 40f, 30f, 2, null, null, 0);
+        // 100 波起：晚钟 / 超频脉冲星
+        addSpawn(out, "vela", 100, Integer.MAX_VALUE, 30, 40, 1f, 0f, 30f, 1, null, null, 0);
+        addSpawn(out, "pulsar", 120, Integer.MAX_VALUE, 2, 40, 3f, 0f, 0f, 5, "overdrive", null, 0);
+        // 120 波起：日蚀 / 科沃斯
+        addSpawn(out, "antumbra", 120, Integer.MAX_VALUE, 40, 40, 1f, 0f, 30f, 1, null, null, 0);
+        addSpawn(out, "corvus", 145, Integer.MAX_VALUE, 35, 40, 1f, 100f, 30f, 1, null, null, 0);
+        // 210 波起：毒蝎
+        addSpawn(out, "toxopid", 210, Integer.MAX_VALUE, 35, 40, 1f, 1000f, 35f, 1, null, null, 0);
+        return out;
+    }
+
+    private static void addSpawn(Seq<SpawnGroup> out, String type, int begin, int end, int spacing, int max,
+                                 float scaling, float shields, float shieldScaling, int amount,
+                                 String effect, String item, int itemAmount){
+        UnitType unit = content.unit(type);
+        if (unit == null) {
+            Log.err("[MirrorWorld] first sector wave unit not found: @", type);
+            return;
+        }
+        SpawnGroup g = new SpawnGroup(unit);
+        g.begin = begin;
+        g.end = end;
+        g.spacing = spacing;
+        g.max = max;
+        g.unitScaling = scaling;
+        g.shields = shields;
+        g.shieldScaling = shieldScaling;
+        g.unitAmount = amount;
+        if (effect != null) {
+            g.effect = content.statusEffect(effect);
+        }
+        if (item != null) {
+            var it = content.item(item);
+            if (it != null) g.items = new ItemStack(it, itemAmount);
+        }
+        out.add(g);
     }
 
     /** 噪声：照抄原版 SerpuloPlanetGenerator（sector.rect 投影到星球表面 + 逐区块 seed）。 */
