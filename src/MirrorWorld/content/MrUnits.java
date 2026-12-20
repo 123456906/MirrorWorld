@@ -1,5 +1,6 @@
 package MirrorWorld.content;
 
+import MirrorWorld.MrPostFx;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.math.Mathf;
@@ -129,6 +130,10 @@ public class MrUnits {
 
             // 到达：镜潮迁越成形
             MrFx.mirrorWarpIn.at(nx, ny, ang, warpColor);
+            // 本地玩家迁越时叠加一次轻微的屏幕涟漪
+            if(!headless && player != null && unit == player.unit()){
+                MrPostFx.pulse(0.55f);
+            }
         }
     }
 
@@ -495,7 +500,7 @@ public class MrUnits {
         engineSize = 4.5f;
         engineColor = Color.valueOf("ffffff");
 
-        weapons.add(new Weapon("mirrorworld-nova-blaster") {{
+        weapons.add(new Weapon("mirror-world-nova-blaster") {{
             reload = 10;
             ejectEffect = Fx.casing1;
             bullet = new BasicBulletType() {{
@@ -522,7 +527,7 @@ public class MrUnits {
             shootSound = Sounds.unitExplode2;
         }});
 
-        weapons.add(new Weapon("mirrorworld-nova-laser") {{
+        weapons.add(new Weapon("mirror-world-nova-laser") {{
             reload = 30;
             bullet = new LaserBulletType() {{
                 damage = 55;
@@ -544,7 +549,7 @@ public class MrUnits {
             shootSound = Sounds.shootLaser;
         }});
 
-        weapons.add(new Weapon("mirrorworld-nova-sap") {{
+        weapons.add(new Weapon("mirror-world-nova-sap") {{
             bullet = new SapBulletType() {{
                 lifetime = 35f;
                 damage = 20f;
@@ -604,7 +609,7 @@ public class MrUnits {
             engineSize = 3.5f;
             engineColor = Color.valueOf("8866ff");
 
-            weapons.add(new Weapon("mirrorworld-falcon-blaster") {{
+            weapons.add(new Weapon("mirror-world-falcon-blaster") {{
                 reload = 10;
                 bullet = new BasicBulletType() {{
                     damage = 25;
@@ -627,7 +632,7 @@ public class MrUnits {
                 shootSound = Sounds.unitExplode2;
             }});
 
-            weapons.add(new Weapon("mirrorworld-falcon-laser") {{
+            weapons.add(new Weapon("mirror-world-falcon-laser") {{
                 reload = 30;
                 bullet = new LaserBulletType() {{
                     damage = 40;
@@ -671,7 +676,7 @@ public class MrUnits {
             buildSpeed = 1.6f;
             itemCapacity = 30;
 
-            weapons.add(new Weapon("mirrorworld-mite-gun") {{
+            weapons.add(new Weapon("mirror-world-mite-gun") {{
                 reload = 22f;
                 x = 4f;
                 y = 2f;
@@ -698,7 +703,7 @@ public class MrUnits {
             hitSize = 8f;
             armor = 0f;
 
-            weapons.add(new Weapon("mirrorworld-crawler-claw") {{
+            weapons.add(new Weapon("mirror-world-crawler-claw") {{
                 reload = 9f;
                 x = 3f;
                 y = 0f;
@@ -724,7 +729,7 @@ public class MrUnits {
             hitSize = 11f;
             armor = 2f;
 
-            weapons.add(new Weapon("mirrorworld-dagger-gun") {{
+            weapons.add(new Weapon("mirror-world-dagger-gun") {{
                 reload = 12f;
                 x = 5f;
                 y = 3f;
@@ -758,7 +763,7 @@ public class MrUnits {
             hitSize = 16f;
             armor = 6f;
 
-            weapons.add(new Weapon("mirrorworld-mace-cannon") {{
+            weapons.add(new Weapon("mirror-world-mace-cannon") {{
                 reload = 46f;
                 x = 7f;
                 y = 0f;
@@ -792,7 +797,7 @@ public class MrUnits {
             hitSize = 10f;
             armor = 1f;
 
-            weapons.add(new Weapon("mirrorworld-sabre-blade") {{
+            weapons.add(new Weapon("mirror-world-sabre-blade") {{
                 reload = 7f;
                 x = 4f;
                 y = 0f;
@@ -818,7 +823,7 @@ public class MrUnits {
             hitSize = 17f;
             armor = 5f;
 
-            weapons.add(new Weapon("mirrorworld-buster-siege") {{
+            weapons.add(new Weapon("mirror-world-buster-siege") {{
                 reload = 92f;
                 x = 8f;
                 y = 0f;
@@ -863,7 +868,7 @@ public class MrUnits {
                 range = 84f;
             }});
 
-            weapons.add(new Weapon("mirrorworld-mender-tool") {{
+            weapons.add(new Weapon("mirror-world-mender-tool") {{
                 reload = 40f;
                 x = 4f;
                 y = 0f;
@@ -895,7 +900,7 @@ public class MrUnits {
                 range = 110f;
             }});
 
-            weapons.add(new Weapon("mirrorworld-aegis-gun") {{
+            weapons.add(new Weapon("mirror-world-aegis-gun") {{
                 reload = 30f;
                 x = 7f;
                 y = 0f;
@@ -922,7 +927,7 @@ public class MrUnits {
             hitSize = 12f;
             armor = 3f;
 
-            weapons.add(new Weapon("mirrorworld-envoy-suppress") {{
+            weapons.add(new Weapon("mirror-world-envoy-suppress") {{
                 reload = 26f;
                 x = 5f;
                 y = 2f;
@@ -984,7 +989,7 @@ public class MrUnits {
             engineSize = 2.4f;
             engineColor = Color.valueOf("bb99ff");
 
-            weapons.add(new Weapon("mirrorworld-vulture-gun") {{
+            weapons.add(new Weapon("mirror-world-vulture-gun") {{
                 reload = 11f;
                 x = 5f;
                 y = 0f;
@@ -1028,7 +1033,7 @@ public class MrUnits {
             engineSize = 3.6f;
             engineColor = Color.valueOf("ff8a96");
 
-            weapons.add(new Weapon("mirrorworld-wyvern-laser") {{
+            weapons.add(new Weapon("mirror-world-wyvern-laser") {{
                 reload = 34f;
                 x = 8f;
                 y = 5f;
@@ -1078,7 +1083,7 @@ public class MrUnits {
             engineSize = 2f;
             engineColor = Color.valueOf("a8c8ff");
 
-            weapons.add(new Weapon("mirrorworld-specter-shot") {{
+            weapons.add(new Weapon("mirror-world-specter-shot") {{
                 reload = 28f;
                 x = 5f;
                 y = 0f;
@@ -1155,7 +1160,7 @@ public class MrUnits {
                 detectRange = 760f;
             }});
 
-            weapons.add(new Weapon("mirrorworld-leviathan-main") {{
+            weapons.add(new Weapon("mirror-world-leviathan-main") {{
                 reload = 55f;
                 x = 16f;
                 y = 0f;
@@ -1184,7 +1189,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-leviathan-broadside") {{
+            weapons.add(new Weapon("mirror-world-leviathan-broadside") {{
                 reload = 22f;
                 x = 2f;
                 y = 14f;
@@ -1209,7 +1214,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-leviathan-missiles") {{
+            weapons.add(new Weapon("mirror-world-leviathan-missiles") {{
                 reload = 90f;
                 x = 4f;
                 y = 8f;
@@ -1241,7 +1246,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-leviathan-flak") {{
+            weapons.add(new Weapon("mirror-world-leviathan-flak") {{
                 reload = 14f;
                 x = 8f;
                 y = -10f;
@@ -1293,7 +1298,7 @@ public class MrUnits {
                 reload = 60f * 10f;
             }});
 
-            weapons.add(new Weapon("mirrorworld-skylift-ciws") {{
+            weapons.add(new Weapon("mirror-world-skylift-ciws") {{
                 reload = 9f;
                 x = 6f;
                 y = 0f;
@@ -1314,7 +1319,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-skylift-broadside") {{
+            weapons.add(new Weapon("mirror-world-skylift-broadside") {{
                 reload = 30f;
                 x = 2f;
                 y = 10f;
@@ -1336,7 +1341,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-skylift-missiles") {{
+            weapons.add(new Weapon("mirror-world-skylift-missiles") {{
                 reload = 65f;
                 x = 4f;
                 y = -8f;
@@ -1391,7 +1396,7 @@ public class MrUnits {
                 maxGuardians = 3;
             }});
 
-            weapons.add(new Weapon("mirrorworld-ark-turret") {{
+            weapons.add(new Weapon("mirror-world-ark-turret") {{
                 reload = 16f;
                 x = 10f;
                 y = 0f;
@@ -1413,7 +1418,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-ark-artillery") {{
+            weapons.add(new Weapon("mirror-world-ark-artillery") {{
                 reload = 70f;
                 x = 14f;
                 y = 0f;
@@ -1442,7 +1447,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-ark-flak") {{
+            weapons.add(new Weapon("mirror-world-ark-flak") {{
                 reload = 12f;
                 x = 6f;
                 y = 8f;
@@ -1484,7 +1489,7 @@ public class MrUnits {
             mineTier = 1;
             mineSpeed = 2f;
 
-            weapons.add(new Weapon("mirrorworld-rusthound-bolt") {{
+            weapons.add(new Weapon("mirror-world-rusthound-bolt") {{
                 reload = 16f;
                 x = 4f;
                 y = 1f;
@@ -1516,7 +1521,7 @@ public class MrUnits {
             mineSpeed = 1.4f;
             itemCapacity = 40;
 
-            weapons.add(new Weapon("mirrorworld-dunewalker-mortar") {{
+            weapons.add(new Weapon("mirror-world-dunewalker-mortar") {{
                 reload = 95f;
                 x = 0f;
                 y = 2f;
@@ -1542,7 +1547,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-dunewalker-gun") {{
+            weapons.add(new Weapon("mirror-world-dunewalker-gun") {{
                 reload = 28f;
                 x = 7f;
                 y = 5f;
@@ -1578,7 +1583,7 @@ public class MrUnits {
             engineSize = 2.4f;
             engineColor = Color.valueOf("ff9a3c");
 
-            weapons.add(new Weapon("mirrorworld-cinderfly-dual") {{
+            weapons.add(new Weapon("mirror-world-cinderfly-dual") {{
                 reload = 14f;
                 x = 6f;
                 y = 0f;
@@ -1597,7 +1602,7 @@ public class MrUnits {
                 }};
             }});
 
-            weapons.add(new Weapon("mirrorworld-cinderfly-pod") {{
+            weapons.add(new Weapon("mirror-world-cinderfly-pod") {{
                 reload = 55f;
                 x = 0f;
                 y = -3f;

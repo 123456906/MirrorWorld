@@ -1,5 +1,6 @@
 package MirrorWorld.content;
 
+import MirrorWorld.MrPostFx;
 import arc.Core;
 import arc.Events;
 import arc.graphics.Color;
@@ -1319,6 +1320,12 @@ public class MrBlocks {
                 collidesAir = true;
                 lifetime = 120f;
                 ammoMultiplier = 1f;
+                trailColor = Color.valueOf("d0d0d0");
+                trailWidth = 2.2f;
+                trailLength = 10;
+                trailEffect = MrFx.shardTrail;
+                hitEffect = MrFx.impactSpark;
+                despawnEffect = MrFx.impactSpark;
                 fragBullets = 1;
                 fragBullet = new SummonTurret.SummonBulletType(5f, 50f) {{
                     homingPower = 0.5f;
@@ -1334,6 +1341,8 @@ public class MrBlocks {
                     lightRadius = 40f;
                     trailWidth = 1.6f;
                     trailLength = 12;
+                    trailEffect = MrFx.shardTrail;
+                    hitEffect = MrFx.impactSpark;
                     fragBullets = 1;
                     fragBullet = new SummonTurret.SummonBulletType(3f, 40f) {{
                         homingPower = 0.5f;
@@ -1349,6 +1358,8 @@ public class MrBlocks {
                         lightRadius = 40f;
                         trailWidth = 1.3f;
                         trailLength = 8;
+                        trailEffect = MrFx.shardTrail;
+                        hitEffect = MrFx.impactSpark;
                         fragBullets = 5;
                         fragBullet = new SummonTurret.SummonBulletType(1f, 30f) {{
                             homingPower = 0.5f;
@@ -1364,6 +1375,7 @@ public class MrBlocks {
                             lightRadius = 40f;
                             trailWidth = 1f;
                             trailLength = 5;
+                            trailEffect = MrFx.shardTrail;
                         }};
                     }};
                 }};
@@ -2408,6 +2420,8 @@ public class MrBlocks {
                 try{
                     Fx.pointShockwave.at(x, y);
                     Fx.bigShockwave.at(x, y);
+                    MrFx.sealBurst.at(x, y);
+                    MrPostFx.pulse(0.95f);
                     Sounds.explosion.at(x, y);
                 }catch(Throwable ignored){}
 
@@ -2588,10 +2602,12 @@ public class MrBlocks {
             }
             state = CHARGING;
             progress = Mathf.clamp(p, 0f, 1f);
+            MrPostFx.setCharge(progress);
         }
 
         /** 结束充能（转换完成或离开范围），开始 0.5 秒恢复。 */
         public static void finishCharge(){
+            MrPostFx.setCharge(0f);
             if(state != CHARGING) return;
             state = RESTORING;
             restoreFromScale = Vars.renderer != null ? Vars.renderer.camerascale : baseScale;
@@ -2614,7 +2630,9 @@ public class MrBlocks {
                     float zoom = baseScale * (1f + 0.85f * progress);
                     applyZoom(zoom);
                     Vars.renderer.shake(1.2f + 2.3f * progress, 0.1f);
-                    whiteAlpha = 0.72f * progress;
+                    // 白屏只做轻量底光，主要压迫感交给 MrPostFx 的涟漪与色散
+                    whiteAlpha = 0.42f * progress;
+                    MrPostFx.setCharge(progress);
                 }else if(state == RESTORING){
                     float elapsed = Time.time - restoreStart;
                     float t = Mathf.clamp(elapsed / RESTORE_TIME, 0f, 1f);
@@ -2674,6 +2692,7 @@ public class MrBlocks {
             state = IDLE;
             progress = 0f;
             whiteAlpha = 0f;
+            MrPostFx.setCharge(0f);
             if(Vars.renderer != null){
                 Vars.renderer.shakeTime = 0f;
                 Vars.renderer.shakeIntensity = 0f;

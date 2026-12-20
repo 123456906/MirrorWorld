@@ -60,6 +60,8 @@ public class MirrorWorld extends Mod {
 
     private static final String SETTING_SHOW_LAUNCHER = "mirrorworld-showlauncher";
     private static final String SETTING_ANTIALIAS = "mirrorworld-antialias";
+    private static final String SETTING_POSTFX = MrPostFx.SETTING_ENABLE;
+    private static final String SETTING_FX_DETAILS = MrPostFx.SETTING_DETAILS;
 
     // 迁越目标区块加载完成后，在新区块核心旁重新生成迁越单位
     private UnitType pendingWarpType;
@@ -90,6 +92,7 @@ public class MirrorWorld extends Mod {
 
         Events.on(ClientLoadEvent.class, e -> {
             MrUI.init();
+            MrPostFx.init();
             installAntichthonIcon();
             MrMenu.install();
             MrMenu.installDeco();
@@ -186,6 +189,15 @@ public class MirrorWorld extends Mod {
             applyLinearFilter(Core.settings.getBool(SETTING_ANTIALIAS, migrated));
         } catch (Exception ex) {
             Log.err("Failed to add antialiasing setting: " + ex);
+        }
+
+        try {
+            // 镜潮屏幕后处理（充能/迁越时的涟漪与色散）：可在设置中关闭
+            Vars.ui.settings.graphics.checkPref(SETTING_POSTFX, true);
+            // 高细节特效：关闭后跳过多余的 bloom 与火花，节省性能
+            Vars.ui.settings.graphics.checkPref(SETTING_FX_DETAILS, true);
+        } catch (Exception ex) {
+            Log.err("Failed to add fx settings: " + ex);
         }
     }
 

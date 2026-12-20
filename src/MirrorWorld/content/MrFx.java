@@ -1,11 +1,16 @@
 package MirrorWorld.content;
 
+import MirrorWorld.MrPostFx;
+import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
+import arc.math.Interp;
 import arc.math.Mathf;
+import arc.math.Rand;
 import arc.util.Time;
+import arc.util.Tmp;
 import mindustry.entities.Effect;
 import mindustry.graphics.Drawf;
 import mindustry.graphics.Layer;
@@ -29,8 +34,14 @@ import static arc.graphics.g2d.Lines.lineAngle;
  */
 public class MrFx {
 
-    public static final Color darkAmber = Color.valueOf("a89272");
-    public static final Color darkYellow = Color.valueOf("ccb894");
+    public static final Color darkAmber = Color.valueOf("c5862f");
+    public static final Color darkYellow = Color.valueOf("f2c66d");
+    /** 冷静的冰蓝副色：用于迁越、召唤与轮廓光，与暖金形成冷暖对比 */
+    public static final Color iceBlue = Color.valueOf("9fe4ff");
+    /** 深色底芯：模仿 NewHorizon 的黑色内核，让亮层在强光下仍有清晰对比 */
+    public static final Color voidInk = Color.valueOf("06080c");
+
+    private static final Rand rand = new Rand();
 
     /** 通用几何爆发：暗层黄晕 + 亮层纯白描边，随时间旋转缩放 */
     public static final Effect
@@ -50,82 +61,113 @@ public class MrFx {
             Draw.reset();
         }).layer(Layer.effect),
 
-        /** 迁越·离场：内收菱形 + 黄晕 + 随机射线 */
-        mirrorWarp = new Effect(40f, e -> {
+        /** 迁越·离场：内收菱形 + 暖金/冰蓝双层辉光 + 随机射线 */
+        mirrorWarp = new Effect(42f, e -> {
+            float fade = e.fout();
             float rot = e.rotation + Time.time * 2.2f;
-            float r = 46f * e.fout();
+            float r = 46f * fade;
 
             blurUnderlay(e.x, e.y, 4, r, rot, darkAmber);
-            Drawf.light(e.x, e.y, r * 1.5f, darkAmber, 0.6f * e.fout());
+            Drawf.light(e.x, e.y, r * 1.6f, darkAmber, 0.65f * fade);
+            if(detailed()) glowBloom(e.x, e.y, r * 1.9f, iceBlue, 0.16f * fade);
 
-            Draw.color(Color.white, 0.9f * e.fout());
-            Lines.stroke(2.6f * e.fout() + 0.4f);
+            Draw.blend(Blending.additive);
+            Draw.color(Color.white, 0.9f * fade);
+            Lines.stroke(2.6f * fade + 0.4f);
             Lines.poly(e.x, e.y, 4, r, rot);
 
-            Draw.color(Color.white, 0.5f * e.fout());
-            Lines.stroke(1.2f * e.fout());
-            Lines.poly(e.x, e.y, 4, r * 0.6f, rot + 45f);
+            Draw.color(iceBlue, 0.75f * fade);
+            Lines.stroke(1.3f * fade + 0.2f);
+            Lines.poly(e.x, e.y, 4, r * 0.72f, rot + 45f);
 
-            randLenVectors(e.id, 12, r * 0.9f, (x, y) -> lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), e.fout() * 4f));
+            Draw.color(Color.white, 0.5f * fade);
+            Lines.stroke(1.2f * fade);
+            Lines.poly(e.x, e.y, 4, r * 0.45f, -rot);
+            Draw.blend();
+
+            randLenVectors(e.id, detailed() ? 18 : 8, r * 1.05f, (x, y) -> lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), fade * 5f + 1f));
             Draw.reset();
         }).layer(Layer.effect),
 
-        /** 迁越·到场：外扩菱形 + 黄晕 */
-        mirrorWarpIn = new Effect(40f, e -> {
-            float p = e.finpow();
+        /** 迁越·到场：外扩菱形 + 冰蓝裂隙 + 暖金辉光 */
+        mirrorWarpIn = new Effect(44f, e -> {
+            float p = e.fin(Interp.pow3Out);
+            float fade = e.fout();
             float rot = e.rotation + Time.time * 2.2f;
             float r = 46f * p;
 
             blurUnderlay(e.x, e.y, 6, r, rot, darkAmber);
-            Drawf.light(e.x, e.y, r * 1.5f, darkAmber, 0.6f * e.fout());
-            Drawf.light(e.x, e.y, r * 0.8f, darkYellow, 0.7f * e.fout());
+            Drawf.light(e.x, e.y, r * 1.6f, darkAmber, 0.65f * fade);
+            Drawf.light(e.x, e.y, r * 0.8f, darkYellow, 0.7f * fade);
+            if(detailed()) glowBloom(e.x, e.y, r * 2f, iceBlue, 0.18f * fade);
 
-            Draw.color(Color.white, 0.9f * e.fout());
-            Lines.stroke(2.6f * e.fout() + 0.4f);
+            Draw.blend(Blending.additive);
+            Draw.color(Color.white, 0.92f * fade);
+            Lines.stroke(2.6f * fade + 0.4f);
             Lines.poly(e.x, e.y, 4, r, rot);
 
-            Draw.color(Color.white, 0.5f * e.fout());
-            Lines.stroke(1.2f * e.fout());
+            Draw.color(iceBlue, 0.7f * fade);
+            Lines.stroke(1.4f * fade + 0.2f);
             Lines.poly(e.x, e.y, 6, r * 0.66f, -rot);
+
+            Draw.color(Color.white, 0.5f * fade);
+            Lines.stroke(1.1f * fade);
+            Lines.poly(e.x, e.y, 4, r * 0.36f, rot * 1.5f);
+            Draw.blend();
 
             Draw.reset();
         }).layer(Layer.effect),
 
-        /** 核心召唤·迁越裂隙：召唤单位时使用，六边形 + 内菱形 + 射线 */
-        summonRift = new Effect(60f, e -> {
-            float p = e.finpow();
+        /** 核心召唤·迁越裂隙：召唤单位时使用，六边形 + 内菱形 + 竖直裂隙 + 射线 */
+        summonRift = new Effect(64f, e -> {
+            float p = e.fin(Interp.pow3Out);
+            float fade = e.fout();
             float rot = e.rotation + Time.time * 3f + e.fin() * 90f;
 
             blurUnderlay(e.x, e.y, 6, 60f * p, rot, darkAmber);
-            Drawf.light(e.x, e.y, 70f * p, darkAmber, 0.7f * e.fout());
-            Drawf.light(e.x, e.y, 40f * p, darkYellow, 0.8f * e.fout());
+            Drawf.light(e.x, e.y, 72f * p, darkAmber, 0.7f * fade);
+            Drawf.light(e.x, e.y, 40f * p, darkYellow, 0.8f * fade);
+            if(detailed()) glowBloom(e.x, e.y, 110f * p, darkYellow, 0.2f * fade);
 
-            Draw.color(Color.white, 0.9f * e.fout());
-            Lines.stroke(3f * e.fout() + 0.5f);
+            Draw.blend(Blending.additive);
+            Draw.color(Color.white, 0.9f * fade);
+            Lines.stroke(3f * fade + 0.5f);
             Lines.poly(e.x, e.y, 6, 60f * p, rot);
 
-            Draw.color(Color.white, 0.6f * e.fout());
-            Lines.stroke(1.6f * e.fout());
+            Draw.color(iceBlue, 0.7f * fade);
+            Lines.stroke(1.6f * fade);
             Lines.poly(e.x, e.y, 4, 34f * p, -rot);
 
-            randLenVectors(e.id, 16, 70f * p, (x, y) -> lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), e.fout() * 5f + 1f));
+            // 召唤光柱：菱形裂隙中心的细长竖光
+            Draw.color(Color.white, 0.55f * fade);
+            Lines.stroke(2.2f * fade + 0.3f);
+            Lines.line(e.x, e.y - 84f * p, e.x, e.y + 84f * p);
+            Draw.blend();
+
+            randLenVectors(e.id, detailed() ? 22 : 10, 74f * p, (x, y) -> lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), fade * 6f + 1f));
             Draw.reset();
         }).layer(Layer.effect),
 
-        /** 发射终端回声：外扩圆环 + 内嵌菱形，用于多配方工厂 / 发射类建筑 */
-        launchEcho = new Effect(26f, e -> {
-            float r = 4f + e.finpow() * 130f;
+        /** 发射终端回声：外扩六边形 + 内嵌菱形 + 冰蓝回声，用于多配方工厂 / 发射类建筑 */
+        launchEcho = new Effect(28f, e -> {
+            float p = e.fin(Interp.pow3Out);
+            float fade = e.fout();
+            float rot = e.rotation + Time.time * 1.5f;
+            float r = 4f + p * 130f;
 
-            blurUnderlay(e.x, e.y, 6, r, e.rotation + Time.time * 1.5f, darkYellow);
-            Drawf.light(e.x, e.y, r, darkYellow, 0.4f * e.fout());
+            blurUnderlay(e.x, e.y, 6, r, rot, darkYellow);
+            Drawf.light(e.x, e.y, r, darkYellow, 0.45f * fade);
+            if(detailed()) glowBloom(e.x, e.y, r * 1.2f, darkYellow, 0.12f * fade);
 
-            Draw.color(Color.white, 0.7f * e.fout());
-            Lines.stroke(2f * e.fout() + 0.3f);
-            Lines.poly(e.x, e.y, 6, r, e.rotation + Time.time * 1.5f);
+            Draw.blend(Blending.additive);
+            Draw.color(Color.white, 0.75f * fade);
+            Lines.stroke(2f * fade + 0.3f);
+            Lines.poly(e.x, e.y, 6, r, rot);
 
-            Draw.color(Color.white, 0.5f * e.fout());
-            Lines.stroke(1.2f * e.fout());
+            Draw.color(iceBlue, 0.55f * fade);
+            Lines.stroke(1.2f * fade);
             Lines.poly(e.x, e.y, 4, r * 0.7f, e.rotation + Time.time * 2f);
+            Draw.blend();
 
             Draw.reset();
         }).layer(Layer.effect),
@@ -537,40 +579,214 @@ public class MrFx {
     }
 
 
+    /** 高细节开关：低性能设备可在 设置 → 图形 关闭附加辉光与粒子 */
+    public static boolean detailed(){
+        return MrPostFx.detailsEnabled();
+    }
+
+    /** 加色径向辉光：比多层平面多边形更接近 NewHorizon 的 bloom 质感 */
+    public static void glowBloom(float x, float y, float radius, Color color, float alpha){
+        if(radius <= 0.1f || alpha <= 0.002f) return;
+        Blending prev = Draw.getBlend();
+        Draw.blend(Blending.additive);
+        Fill.light(x, y, 24, radius, Tmp.c1.set(color).a(Mathf.clamp(alpha)), Color.clear);
+        Fill.light(x, y, 16, radius * 0.42f,
+                Tmp.c2.set(Color.white).lerp(color, 0.45f).a(Mathf.clamp(alpha * 0.9f)), Color.clear);
+        Draw.blend(prev);
+        Draw.reset();
+    }
+
     /**
-     * 高斯模糊近似底层：先在原特效下方铺一层“同色不透明几何体”，
-     * 再叠加若干层外扩、快速衰减的半透明同色多边形来模拟高斯模糊。
-     * 所有几何特效在绘制主体之前调用它，即可获得“模糊底衬 + 锐利亮层”的镜潮风格。
+     * 分层底衬（大改革版）：
+     *   1. 深色内核：在特效中心压出暗底，让白色亮层在明亮地形上也能读出来；
+     *   2. 加色外晕：多层半透明多边形叠加，模拟 bloom；
+     *   3. 冰蓝轮廓：一圈冷色反向旋转，与暖金形成冷暖层次。
+     * 现有所有几何特效都会自动获得这套层次。
      */
     public static void blurUnderlay(float x, float y, int sides, float radius, float rotation, Color color){
         if(radius <= 0.05f) return;
-        // 只保留极淡的模糊外晕；去掉原本的 0.88 不透明实心色块，
-        // 避免攻击时出现一大坨突兀的黄色。
-        for(int i = 1; i <= 4; i++){
-            Draw.color(color, 0.055f / i);
-            Fill.poly(x, y, sides, radius + i * 2.6f, rotation + i * 3f);
+
+        Draw.color(voidInk, 0.38f * Mathf.clamp(radius / 22f, 0f, 1f));
+        Fill.poly(x, y, sides, radius * 0.88f, rotation);
+
+        if(detailed()){
+            Blending prev = Draw.getBlend();
+            Draw.blend(Blending.additive);
+            for(int i = 1; i <= 5; i++){
+                float k = i / 5f;
+                Draw.color(color, 0.13f * (1f - k * 0.72f));
+                Fill.poly(x, y, sides, radius + radius * 0.19f * i + i * 1.8f, rotation + i * 4f);
+            }
+            Draw.color(iceBlue, 0.045f);
+            Fill.poly(x, y, sides, radius * 1.24f + 4f, -rotation - 12f);
+            Draw.blend(prev);
+        }else{
+            // 低细节模式不切换混合模式，避免批处理刷新开销
+            for(int i = 1; i <= 3; i++){
+                Draw.color(color, 0.055f / i);
+                Fill.poly(x, y, sides, radius + i * 2.6f, rotation + i * 3f);
+            }
         }
         Draw.reset();
     }
 
-    /** 通用几何特效核心：暗层偏黄软光晕（高斯模糊近似）+ 亮层纯白低透明描边 */
+    /** 通用几何特效核心：暗底 + 加色 bloom + 旋转冲击环 + 纯白亮层 + 散落碎光 */
     private static void geom(Effect.EffectContainer e, int sides, float baseRadius, float spin){
-        float p = e.finpow();
+        float p = e.fin(Interp.pow3Out);
+        float fade = e.fout();
         float rot = e.rotation + Time.time * spin + e.fin() * 60f;
+        float r = baseRadius * p;
 
-        blurUnderlay(e.x, e.y, sides, baseRadius * p, rot, darkAmber);
+        blurUnderlay(e.x, e.y, sides, r, rot, darkAmber);
+        if(detailed()) glowBloom(e.x, e.y, baseRadius * 2.4f * fade, darkYellow, 0.16f * fade);
 
-        Drawf.light(e.x, e.y, baseRadius * 1.6f * p, darkAmber, 0.5f * e.fout());
-        Drawf.light(e.x, e.y, baseRadius * 0.9f * p, darkYellow, 0.65f * e.fout());
+        Drawf.light(e.x, e.y, baseRadius * 1.8f * p, darkAmber, 0.55f * fade);
+        Drawf.light(e.x, e.y, baseRadius * 0.95f * p, darkYellow, 0.7f * fade);
 
-        Draw.color(Color.white, 0.8f * e.fout());
-        Lines.stroke(2.4f * e.fout() + 0.3f);
-        Lines.poly(e.x, e.y, sides, baseRadius * p, rot);
+        Blending prev = Draw.getBlend();
+        Draw.blend(Blending.additive);
 
-        Draw.color(Color.white, 0.45f * e.fout());
-        Lines.stroke(1.2f * e.fout());
-        Lines.poly(e.x, e.y, sides, baseRadius * 0.72f * p, rot + 180f / sides);
+        // 外层扩散环：比本体膨胀更快，形成清晰的冲击波读感
+        Draw.color(darkYellow, 0.55f * fade);
+        Lines.stroke(2.2f * fade + 0.25f);
+        Lines.poly(e.x, e.y, sides, r * 1.32f, -rot * 0.65f);
 
+        // 冷色夹层
+        Draw.color(iceBlue, 0.5f * fade);
+        Lines.stroke(1.2f * fade + 0.15f);
+        Lines.poly(e.x, e.y, sides, r * 0.86f, rot + 180f / sides);
+
+        // 白色主亮层
+        Draw.color(Color.white, 0.86f * fade);
+        Lines.stroke(2.4f * fade + 0.3f);
+        Lines.poly(e.x, e.y, sides, r, rot);
+
+        Draw.color(Color.white, 0.45f * fade);
+        Lines.stroke(1.2f * fade);
+        Lines.poly(e.x, e.y, sides, r * 0.62f, rot + 180f / sides);
+        Draw.blend(prev);
+
+        if(detailed() && baseRadius >= 24f){
+            randLenVectors(e.id, 8, r * 1.1f, (x, y) -> {
+                Draw.color(Color.white, 0.65f * fade);
+                Lines.stroke(1.2f * fade + 0.15f);
+                lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 3f + fade * 4f);
+            });
+        }
         Draw.reset();
     }
+
+    /** 撞击火花：多方向短射线 + 菱形碎晶，替代单调的圆形小爆点 */
+    public static final Effect impactSpark = new Effect(22f, e -> {
+        float p = e.fin(Interp.pow2Out);
+        float fade = e.fout();
+        rand.setSeed(e.id);
+
+        Draw.blend(Blending.additive);
+        Draw.color(Color.white, 0.85f * fade);
+        Lines.stroke(1.8f * fade + 0.2f);
+        randLenVectors(e.id, detailed() ? 10 : 6, 5f + 30f * p, (x, y) -> {
+            lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 3f + fade * 6f);
+        });
+
+        Draw.color(iceBlue, 0.6f * fade);
+        Lines.stroke(1.1f * fade);
+        Lines.poly(e.x, e.y, 4, 5f + 15f * p, e.rotation + 45f + Time.time * 3f);
+
+        Draw.color(darkYellow, 0.55f * fade);
+        for(int i = 0; i < 5; i++){
+            float ang = rand.random(360f);
+            float dist = (4f + rand.random(18f)) * p;
+            Fill.poly(e.x + Mathf.cosDeg(ang) * dist, e.y + Mathf.sinDeg(ang) * dist,
+                    4, (1.4f + rand.random(1.4f)) * fade, ang + Time.time * 60f);
+        }
+        Draw.blend();
+        Draw.reset();
+    }).layer(Layer.effect);
+
+    /** 弹道碎晶拖尾：轻量菱形残影，适用于所有自制子弹 */
+    public static final Effect shardTrail = new Effect(22f, e -> {
+        float fade = e.fout();
+        float r = 7f * fade + 1.2f;
+        float rot = e.rotation + Time.time * 5f;
+
+        // 拖尾数量大，保持普通混合以避免频繁切换批处理
+        Draw.color(darkYellow, 0.24f * fade);
+        Fill.poly(e.x, e.y, 4, r * 1.5f, rot);
+        Draw.color(Color.white, 0.62f * fade);
+        Lines.stroke(1.2f * fade + 0.2f);
+        Lines.poly(e.x, e.y, 4, r, rot);
+        Draw.color(iceBlue, 0.45f * fade);
+        Fill.poly(e.x, e.y, 4, r * 0.42f, -rot);
+        Draw.reset();
+    }).layer(Layer.effect);
+
+    /** 传国玉玺完成转换：大范围多层爆闪 + 垂直光柱 + 碎菱飞散 + 冰蓝余波 */
+    public static final Effect sealBurst = new Effect(72f, e -> {
+        float p = e.fin(Interp.pow3Out);
+        float fade = e.fout();
+        float rot = e.rotation + Time.time * 1.6f;
+
+        if(detailed()) glowBloom(e.x, e.y, 170f * fade + 20f, darkYellow, 0.32f * fade);
+
+        // 深色底芯
+        Draw.color(voidInk, 0.55f * fade);
+        Fill.poly(e.x, e.y, 4, 46f * p, rot + 45f);
+
+        Draw.blend(Blending.additive);
+
+        // 双层冲击波
+        Draw.color(darkYellow, 0.75f * fade);
+        Lines.stroke(3.4f * fade + 0.6f);
+        Lines.poly(e.x, e.y, 8, 26f + 104f * p, rot);
+
+        Draw.color(iceBlue, 0.65f * fade);
+        Lines.stroke(1.9f * fade + 0.25f);
+        Lines.poly(e.x, e.y, 4, 18f + 72f * p, -rot * 1.4f);
+
+        Draw.color(Color.white, 0.9f * fade);
+        Lines.stroke(2.4f * fade + 0.4f);
+        Lines.poly(e.x, e.y, 4, 14f + 48f * p, rot + 45f);
+
+        // 垂直光柱：象征“受命于天”的升格瞬间
+        for(int s = -1; s <= 1; s += 2){
+            float off = s * 7f * fade;
+            Draw.color(Color.white, 0.72f * fade);
+            Lines.stroke(2.2f * fade + 0.4f);
+            Lines.line(e.x + off, e.y - 130f * p, e.x + off, e.y + 130f * p);
+        }
+
+        // 碎菱飞散
+        rand.setSeed(e.id);
+        int shards = detailed() ? 18 : 10;
+        for(int i = 0; i < shards; i++){
+            float ang = rand.random(360f);
+            float dist = (18f + rand.random(96f)) * p;
+            float sx = e.x + Mathf.cosDeg(ang) * dist;
+            float sy = e.y + Mathf.sinDeg(ang) * dist;
+            Draw.color(i % 3 == 0 ? iceBlue : Color.white, 0.8f * fade);
+            Lines.stroke(1.4f * fade + 0.15f);
+            Lines.poly(sx, sy, 4, 3f + 4f * fade, ang + Time.time * 80f);
+        }
+        Draw.blend();
+
+        Drawf.light(e.x, e.y, 160f * fade + 30f, darkYellow, 0.75f * fade);
+        Draw.reset();
+    }).layer(Layer.effect + 0.02f);
+
+    /** 小型环状脉冲：用于建筑待机/充能提示 */
+    public static final Effect corePulse = new Effect(26f, e -> {
+        float p = e.fin(Interp.pow3Out);
+        float fade = e.fout();
+        float rot = e.rotation + Time.time * 2f;
+        Draw.blend(Blending.additive);
+        Draw.color(darkYellow, 0.6f * fade);
+        Lines.stroke(1.8f * fade + 0.25f);
+        Lines.poly(e.x, e.y, 4, 8f + 28f * p, rot);
+        Draw.color(Color.white, 0.65f * fade);
+        Lines.stroke(1.1f * fade);
+        Lines.poly(e.x, e.y, 4, 5f + 18f * p, rot + 45f);
+        Draw.blend();
+        Draw.reset();
+    }).layer(Layer.effect);
 }
