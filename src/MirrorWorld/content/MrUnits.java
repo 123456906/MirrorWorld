@@ -5,12 +5,15 @@ import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.math.Mathf;
 import arc.util.Time;
+import mindustry.ai.types.BuilderAI;
+import mindustry.ai.types.CommandAI;
 import mindustry.content.Fx;
 import mindustry.content.StatusEffects;
 import mindustry.entities.Units;
 import mindustry.entities.abilities.Ability;
 import mindustry.entities.bullet.ArtilleryBulletType;
 import mindustry.entities.bullet.BasicBulletType;
+import mindustry.entities.bullet.LaserBoltBulletType;
 import mindustry.entities.bullet.LaserBulletType;
 import mindustry.entities.bullet.MissileBulletType;
 import mindustry.entities.bullet.SapBulletType;
@@ -581,6 +584,8 @@ public class MrUnits {
 
     /* ================= 单位字段 ================= */
 
+    /** 初级核心单位：微光核心（3×3）的伴生单位 */
+    public static UnitType coreInitiate;
     public static UnitType falcon;
 
     // 基础
@@ -703,6 +708,76 @@ public class MrUnits {
     public static void load() {
         if(loaded) return;
         loaded = true;
+
+        // 初级核心单位「初芯」：微光核心配套的飞行工程/自卫单位，贴图为玩家手绘。
+        coreInitiate = new UnitType("core-initiate") {{
+            constructor = UnitEntity::create;
+            controller = u -> u.team.isAI() ? new BuilderAI(true, 400f) : new CommandAI();
+            isEnemy = false;
+
+            targetBuildingsMobile = false;
+            lowAltitude = true;
+            flying = true;
+            mineSpeed = 7f;
+            mineTier = 1;
+            buildSpeed = 0.75f;
+            drag = 0.05f;
+            speed = 3.1f;
+            rotateSpeed = 11f;
+            baseRotateSpeed = 11f;
+            accel = 0.1f;
+            fogRadius = 0f;
+            itemCapacity = 40;
+            health = 320f;
+            armor = 1f;
+            hitSize = 12f;
+
+            engineOffset = 16f;
+            engineSize = 3f;
+            engineColor = Color.valueOf("ffd37f");
+
+            LaserBoltBulletType bolt = new LaserBoltBulletType(3f, 14) {{
+                scaleKeepVelocity = true;
+                width = 1.8f;
+                height = 5f;
+                lifetime = 55f;
+                buildingDamageMultiplier = 0f;
+                homingPower = 0.02f;
+                hitEffect = despawnEffect = Fx.hitBulletColor;
+                trailWidth = 1.2f;
+                trailLength = 4;
+                shootEffect = Fx.shootSmallColor;
+                smokeEffect = Fx.hitLaserColor;
+                backColor = trailColor = hitColor = Color.valueOf("ffd37f");
+                frontColor = Color.white;
+                lightColor = Color.valueOf("ffd37f");
+            }};
+
+            // 双联轻型自卫炮：从机体两侧的棱角处开火
+            weapons.add(new Weapon("small-basic-weapon") {{
+                reload = 22f;
+                x = 8f;
+                y = 12f;
+                top = false;
+                shootSound = Sounds.shootAlpha;
+                bullet = bolt;
+            }});
+            weapons.add(new Weapon("small-basic-weapon") {{
+                reload = 22f;
+                x = -8f;
+                y = 12f;
+                top = false;
+                shootSound = Sounds.shootAlpha;
+                bullet = bolt;
+            }});
+
+            deathExplosionEffect = Fx.blastExplosion;
+            deathSound = Sounds.explosion;
+            trailLength = 10;
+            trailColor = Color.valueOf("ffd37f").a(0.35f);
+
+            alwaysUnlocked = true;
+        }};
 
         falcon = new UnitType("falcon") {{
             constructor = UnitEntity::create;

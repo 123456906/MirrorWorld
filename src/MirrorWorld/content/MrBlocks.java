@@ -237,7 +237,8 @@ public class MrBlocks {
                 health = 2600;
                 itemCapacity = 3000;
                 requirements(Category.effect, with(bauxite, 1200, aluminumPlate, 300));
-                unitType = UnitTypes.alpha;
+                // 微光核心的伴生核心单位：玩家手绘「初芯」
+                unitType = MrUnits.coreInitiate;
                 update = true;
                 squareSprite = false;
             }
