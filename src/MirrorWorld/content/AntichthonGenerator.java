@@ -307,18 +307,6 @@ public class AntichthonGenerator extends PlanetGenerator {
         return 3200f;
     }
 
-    /** A 星初始区块尺寸（96×96） */
-    public static final int START_SECTOR_SIZE = 96;
-
-    @Override
-    public int getSectorSize(Sector sector) {
-        // 初始区块固定为 96×96，其余区块沿用默认计算
-        if (sector != null && sector.planet != null && sector.id == sector.planet.startSector) {
-            return START_SECTOR_SIZE;
-        }
-        return super.getSectorSize(sector);
-    }
-
     /* ============================================================
      *  原版 Serpulo 结构：房间（Room）系统
      *  墙壁除 genTile 的 Ridged 挖空外，还由以下步骤塑形（逐行照抄）：

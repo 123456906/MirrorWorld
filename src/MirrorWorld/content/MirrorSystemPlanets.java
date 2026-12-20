@@ -7,11 +7,15 @@ import mindustry.content.Weathers;
 import mindustry.game.Team;
 import mindustry.graphics.g3d.*;
 import mindustry.type.Planet;
+import mindustry.type.Sector;
 import mindustry.world.meta.Env;
 import mindustry.type.Weather;
 
 public class MirrorSystemPlanets {
     public static Planet antichthon;
+
+    /** A 星初始区块尺寸（96×96） */
+    public static final int START_SECTOR_SIZE = 96;
 
     private static boolean loaded;
 
@@ -25,7 +29,16 @@ public class MirrorSystemPlanets {
 
         // ========== 对地星 (Antichthon) ==========
         antichthon = new Planet("antichthon", Planets.sun, 1f, 3);
-        antichthon.generator = new MirrorWorld.content.AntichthonGenerator(); // 当前包直接调用即可
+        antichthon.generator = new AntichthonGenerator() {
+            @Override
+            public int getSectorSize(Sector sector) {
+                // 初始区块固定为 96×96，其余区块沿用默认计算
+                if (sector != null && sector.id == sector.planet.startSector) {
+                    return START_SECTOR_SIZE;
+                }
+                return super.getSectorSize(sector);
+            }
+        };
         // 名称走 bundle（planet.mirror-world-antichthon.name），不再硬编码内部名
         antichthon.visible = true;
         antichthon.accessible = true;

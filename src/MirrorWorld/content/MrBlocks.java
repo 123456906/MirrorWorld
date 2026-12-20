@@ -1,6 +1,7 @@
 package MirrorWorld.content;
 
 import arc.Core;
+import arc.Events;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
@@ -8,6 +9,7 @@ import arc.graphics.g2d.Lines;
 import arc.math.Angles;
 import arc.math.Mathf;
 import arc.math.geom.Vec2;
+import arc.scene.event.Touchable;
 import arc.scene.ui.Button;
 import arc.scene.ui.Dialog;
 import arc.scene.ui.Image;
@@ -38,6 +40,7 @@ import mindustry.entities.bullet.SapBulletType;
 import mindustry.entities.pattern.ShootAlternate;
 import mindustry.entities.pattern.ShootSpread;
 import mindustry.entities.units.AIController;
+import mindustry.game.EventType.Trigger;
 import mindustry.game.Team;
 import mindustry.gen.Building;
 import mindustry.gen.Call;
@@ -45,6 +48,7 @@ import mindustry.gen.Groups;
 import mindustry.gen.Icon;
 import mindustry.gen.Player;
 import mindustry.gen.Sounds;
+import mindustry.gen.Tex;
 import mindustry.gen.Unit;
 import mindustry.graphics.Drawf;
 import mindustry.graphics.Layer;
@@ -339,7 +343,7 @@ public class MrBlocks {
         }};
 
         /* ============================================================
-         *  白队转换器
+         *  传国玉玺
          * ============================================================ */
 
         teamConverter = new TeamConverter("team-converter") {{
@@ -2167,20 +2171,24 @@ public class MrBlocks {
     }
 
     /* ============================================================
-     *  白队转换器
+     *  传国玉玺
      * ============================================================ */
 
     /**
-     * 检测到黄队玩家进入范围时发出冲击波：
+     * 检测到黄队玩家进入范围并持续停留 3 秒后发出冲击波：
+     *   - 充能期间镜头不断放大、抖动并变白；
      *   - 瞬间把全图所有黄队建筑和单位转为白队；
      *   - 把玩家默认队伍改为白队；
      *   - 同步注册白队核心、清除游戏结束标记并立即保存区块，避免延迟导致区块丢失；
-     *   - 随后自毁。
+     *   - 随后自毁，镜头在 0.5 秒内恢复。
      * 玩家的核心机未靠近时只播放待机特效。
      */
     public static class TeamConverter extends Block {
-        public float triggerRange = 26f * tilesize;
+        /** 转换范围（原 26 格，减半为 13 格） */
+        public float triggerRange = 13f * tilesize;
         public float coreRange = 22f * tilesize;
+        /** 需要在范围内持续停留的时间（秒） */
+        public float chargeTime = 3f;
 
         public TeamConverter(String name){
             super(name);
@@ -2194,19 +2202,63 @@ public class MrBlocks {
 
         public class TeamConverterBuild extends Building {
             public boolean fired;
+            public boolean charging;
+            public float charge;
 
             @Override
             public void updateTile(){
                 if(fired) return;
                 if(Vars.net.client()) return;
 
+                boolean inRange = false;
                 for(Player p : Groups.player){
                     if(p == null || p.team() != Team.sharded) continue;
                     Unit u = p.unit();
                     if(u != null && u.isValid() && Mathf.within(x, y, u.x, u.y, triggerRange)){
-                        fire();
-                        return;
+                        inRange = true;
+                        break;
                     }
+                }
+
+                boolean localInRange = localPlayerInRange();
+
+                if(inRange){
+                    if(!charging){
+                        charging = true;
+                        charge = 0f;
+                    }
+                    charge += Time.delta;
+                    float progress = Mathf.clamp(charge / chargeTime, 0f, 1f);
+                    if(localInRange){
+                        SealChargeFx.charging(progress);
+                    }else if(SealChargeFx.isCharging()){
+                        SealChargeFx.finishCharge();
+                    }
+                    if(charge >= chargeTime){
+                        SealChargeFx.finishCharge();
+                        fire();
+                    }
+                }else if(charging){
+                    charging = false;
+                    charge = 0f;
+                    SealChargeFx.finishCharge();
+                }
+            }
+
+            /** 本机玩家是否为在范围内的黄队玩家（用于播放镜头特效）。 */
+            private boolean localPlayerInRange(){
+                Player local = Vars.player;
+                if(local == null || local.team() != Team.sharded) return false;
+                Unit u = local.unit();
+                return u != null && u.isValid() && Mathf.within(x, y, u.x, u.y, triggerRange);
+            }
+
+            @Override
+            public void onDestroyed(){
+                if(charging){
+                    charging = false;
+                    charge = 0f;
+                    SealChargeFx.finishCharge();
                 }
             }
 
@@ -2315,26 +2367,53 @@ public class MrBlocks {
                 float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 20f, 1f);
                 boolean active = nearCore();
 
-                // 底座：八角形
-                Draw.color(Color.valueOf("0e1219"));
-                Fill.poly(x, y, 8, 12.5f, 22.5f);
-                Draw.color(active ? paleGold : iceBlue, 0.85f);
-                Lines.stroke(1.5f);
-                Lines.poly(x, y, 8, 12.5f, 22.5f);
+                if(active){
+                    // 激活状态（核心机靠近）：暖金色，保留原有样式
+                    Draw.color(Color.valueOf("0e1219"));
+                    Fill.poly(x, y, 8, 12.5f, 22.5f);
+                    Draw.color(paleGold, 0.85f);
+                    Lines.stroke(1.5f);
+                    Lines.poly(x, y, 8, 12.5f, 22.5f);
 
-                // 内层旋转菱形核心
-                float r = active ? 6.5f + pulse * 1.2f : 6f + pulse * 0.5f;
-                Draw.color(active ? paleGold : iceBlue, active ? 0.55f + 0.35f * pulse : 0.25f + 0.2f * pulse);
-                Fill.poly(x, y, 4, r, 45f + Time.time * (active ? 1.2f : 0.4f));
-                Draw.color(mirrorWhite, active ? 0.9f : 0.5f);
-                Lines.stroke(1.1f);
-                Lines.poly(x, y, 4, r + 2.5f, 45f - Time.time * 0.8f);
+                    float r = 6.5f + pulse * 1.2f;
+                    Draw.color(paleGold, 0.55f + 0.35f * pulse);
+                    Fill.poly(x, y, 4, r, 45f + Time.time * 1.2f);
+                    Draw.color(mirrorWhite, 0.9f);
+                    Lines.stroke(1.1f);
+                    Lines.poly(x, y, 4, r + 2.5f, 45f - Time.time * 0.8f);
 
-                // 外围光环：核心机靠近时更亮并旋转，否则待机呼吸
-                float ringR = active ? 16f + Mathf.sin(Time.time * 4f) * 1.5f : 14.5f + pulse * 3.5f;
-                Draw.color(active ? paleGold : iceBlue, active ? 0.7f : 0.32f);
-                Lines.stroke(active ? 1.8f : 1.1f);
-                Lines.poly(x, y, 6, ringR, Time.time * (active ? 35f : 9f));
+                    float ringR = 16f + Mathf.sin(Time.time * 4f) * 1.5f;
+                    Draw.color(paleGold, 0.7f);
+                    Lines.stroke(1.8f);
+                    Lines.poly(x, y, 6, ringR, Time.time * 35f);
+                }else{
+                    // 待机特效：白色
+                    // 1) 两个菱形向相反方向旋转
+                    Draw.color(Color.white, 0.55f + 0.25f * pulse);
+                    Lines.stroke(1.4f);
+                    float spin = Time.time * 45f;
+                    Lines.poly(x, y, 4, 9.5f, spin);
+                    Lines.poly(x, y, 4, 6.5f, -spin * 1.4f);
+
+                    // 2) 建筑贴图外侧的四个直角，围绕建筑持续旋转（10 秒一圈）
+                    float rot = Time.time * 36f; // 360° / 10s
+                    float radius = 20f;
+                    float arm = 4.2f;
+                    Draw.color(Color.white, 0.75f + 0.2f * pulse);
+                    Lines.stroke(1.6f);
+                    for(int i = 0; i < 4; i++){
+                        float a = rot + 45f + i * 90f;
+                        float cx = x + Mathf.cosDeg(a) * radius;
+                        float cy = y + Mathf.sinDeg(a) * radius;
+                        // 两条互相垂直的短边，构成直角
+                        float b1 = a + 135f;
+                        float b2 = a - 135f;
+                        float lx = Mathf.cosDeg(b1) * arm, ly = Mathf.sinDeg(b1) * arm;
+                        float rx = Mathf.cosDeg(b2) * arm, ry = Mathf.sinDeg(b2) * arm;
+                        Lines.line(cx + lx, cy + ly, cx, cy);
+                        Lines.line(cx, cy, cx + rx, cy + ry);
+                    }
+                }
 
                 Draw.reset();
                 Draw.z(z);
@@ -2343,8 +2422,139 @@ public class MrBlocks {
             @Override
             public void drawLight(){
                 boolean active = nearCore();
-                Drawf.light(x, y, 72f, active ? paleGold : iceBlue, active ? 0.55f : 0.22f);
+                Drawf.light(x, y, 72f, active ? paleGold : Color.white, active ? 0.55f : 0.22f);
             }
+        }
+    }
+
+    /**
+     * 传国玉玺充能镜头特效（客户端）：
+     *   - 3 秒充能期间镜头持续放大、抖动、屏幕渐白；
+     *   - 转换完成后 0.5 秒内把镜头缩放、震屏与白屏全部恢复到原样。
+     */
+    public static class SealChargeFx {
+        private static final int IDLE = 0, CHARGING = 1, RESTORING = 2;
+        private static final long RESTORE_MILLIS = 500L;
+
+        private static boolean installed;
+        private static int state = IDLE;
+        private static float baseScale = 1f;
+        private static float progress = 0f;
+        private static float whiteAlpha = 0f;
+        private static float restoreFromScale = 1f;
+        private static float restoreFromAlpha = 0f;
+        private static long restoreStart = 0L;
+        private static Image overlay;
+
+        private static void ensureInstalled(){
+            if(installed) return;
+            installed = true;
+            Events.run(Trigger.uiDrawBegin, SealChargeFx::update);
+        }
+
+        public static boolean isCharging(){
+            return state == CHARGING;
+        }
+
+        /** 充能中：progress 为 0~1。 */
+        public static void charging(float p){
+            ensureInstalled();
+            if(state == IDLE && Vars.renderer != null){
+                baseScale = Vars.renderer.getScale();
+            }
+            state = CHARGING;
+            progress = Mathf.clamp(p, 0f, 1f);
+        }
+
+        /** 结束充能（转换完成或离开范围），开始 0.5 秒恢复。 */
+        public static void finishCharge(){
+            if(state != CHARGING) return;
+            state = RESTORING;
+            restoreFromScale = Vars.renderer != null ? Vars.renderer.camerascale : baseScale;
+            restoreFromAlpha = whiteAlpha;
+            restoreStart = Time.millis();
+            if(Vars.renderer != null){
+                Vars.renderer.shakeTime = 0f;
+                Vars.renderer.shakeIntensity = 0f;
+            }
+        }
+
+        private static void update(){
+            if(state == IDLE) return;
+            try{
+                if(Vars.renderer == null || !Vars.state.isPlaying()){
+                    reset();
+                    return;
+                }
+                if(state == CHARGING){
+                    float zoom = baseScale * (1f + 0.85f * progress);
+                    applyZoom(zoom);
+                    Vars.renderer.shake(1.2f + 2.3f * progress, 0.1f);
+                    whiteAlpha = 0.72f * progress;
+                }else if(state == RESTORING){
+                    long elapsed = Time.millis() - restoreStart;
+                    float t = Mathf.clamp(elapsed / (float)RESTORE_MILLIS, 0f, 1f);
+                    applyZoom(Mathf.lerp(restoreFromScale, baseScale, t));
+                    whiteAlpha = Mathf.lerp(restoreFromAlpha, 0f, t);
+                    if(t >= 1f){
+                        Vars.renderer.shakeTime = 0f;
+                        Vars.renderer.shakeIntensity = 0f;
+                        state = IDLE;
+                        whiteAlpha = 0f;
+                        updateOverlay();
+                        removeOverlay();
+                        return;
+                    }
+                }
+                updateOverlay();
+            }catch(Throwable t){
+                reset();
+            }
+        }
+
+        private static void applyZoom(float scale){
+            float s = scale;
+            try{
+                s = Mathf.clamp(scale, Vars.renderer.minScale(), Vars.renderer.maxScale());
+            }catch(Throwable ignored){}
+            Vars.renderer.targetscale = s;
+            Vars.renderer.camerascale = s;
+        }
+
+        private static void updateOverlay(){
+            if(Vars.ui == null || Vars.ui.hudGroup == null) return;
+            if(overlay == null){
+                overlay = new Image(Tex.whiteui);
+                overlay.touchable = Touchable.disabled;
+            }
+            if(overlay.parent == null){
+                Vars.ui.hudGroup.addChild(overlay);
+            }
+            float w = Vars.ui.hudGroup.getWidth(), h = Vars.ui.hudGroup.getHeight();
+            if(w <= 0f || h <= 0f){
+                w = Core.graphics.getWidth();
+                h = Core.graphics.getHeight();
+            }
+            overlay.setBounds(0f, 0f, w, h);
+            overlay.setColor(1f, 1f, 1f, Mathf.clamp(whiteAlpha, 0f, 1f));
+            overlay.visible = whiteAlpha > 0.001f;
+        }
+
+        private static void removeOverlay(){
+            if(overlay != null){
+                overlay.remove();
+            }
+        }
+
+        public static void reset(){
+            state = IDLE;
+            progress = 0f;
+            whiteAlpha = 0f;
+            if(Vars.renderer != null){
+                Vars.renderer.shakeTime = 0f;
+                Vars.renderer.shakeIntensity = 0f;
+            }
+            removeOverlay();
         }
     }
 
