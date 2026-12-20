@@ -664,7 +664,7 @@ public class MrBlocks {
             outputItem = new ItemStack(aluminumPlate, 1);
             craftTime = 60f;
             craftEffect = MrFx.starFlash;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             hasLiquids = false;
             requirements(Category.crafting, with(bauxite, 60, aluminumPlate, 30));
             consumeItem(bauxite, 2);
@@ -677,7 +677,7 @@ public class MrBlocks {
             outputItem = new ItemStack(opticFiber, 1);
             craftTime = 80f;
             craftEffect = MrFx.starFlash;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(bauxite, 90, aluminumPlate, 50));
             consumeItem(aluminumPlate, 1);
             consumeItem(nickelOre, 1);
@@ -690,7 +690,7 @@ public class MrBlocks {
             outputItem = new ItemStack(opticalLens, 1);
             craftTime = 90f;
             craftEffect = MrFx.prismSweep;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(nickelOre, 80, bauxite, 60));
             consumeItem(nickelOre, 2);
             consumePower(1f);
@@ -703,7 +703,7 @@ public class MrBlocks {
             outputItem = new ItemStack(carbonSteel, 1);
             craftTime = 90f;
             craftEffect = MrFx.metalImpact;
-            updateEffect = MrFx.rustSparks;
+            updateEffect = MrFx.updateDust;
             requirements(Category.crafting, with(limoniteOre, 70, bauxite, 50, aluminumPlate, 40));
             consumeItem(limoniteOre, 2);
             consumeItem(bauxite, 1);
@@ -716,7 +716,7 @@ public class MrBlocks {
             outputItem = new ItemStack(armorPlate, 1);
             craftTime = 130f;
             craftEffect = MrFx.metalImpact;
-            updateEffect = MrFx.rustSparks;
+            updateEffect = MrFx.updateDust;
             requirements(Category.crafting, with(carbonSteel, 90, aluminumPlate, 60, nickelAlloy, 40));
             consumeItem(carbonSteel, 2);
             consumeItem(limoniteOre, 1);
@@ -729,7 +729,7 @@ public class MrBlocks {
             outputItem = new ItemStack(borosilicateGlass, 1);
             craftTime = 110f;
             craftEffect = MrFx.mirrorShards;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(tungstenOre, 90, aluminumPlate, 70, bauxite, 60));
             consumeItem(tungstenOre, 2);
             consumePower(1.4f);
@@ -741,7 +741,7 @@ public class MrBlocks {
             outputItem = new ItemStack(nickelAlloy, 1);
             craftTime = 120f;
             craftEffect = MrFx.mirrorShards;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(aluminumPlate, 100, tungstenOre, 60, bauxite, 90));
             consumeItem(aluminumPlate, 2);
             consumeItem(bauxite, 2);
@@ -754,7 +754,7 @@ public class MrBlocks {
             outputLiquid = new LiquidStack(echoPlasma, 0.06f);
             craftTime = 90f;
             craftEffect = MrFx.auroraBurst;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateSteam;
             hasLiquids = true;
             liquidCapacity = 16f;
             requirements(Category.crafting, with(opticalLens, 80, molybdenumOre, 60, aluminumPlate, 60));
@@ -769,7 +769,7 @@ public class MrBlocks {
             outputLiquid = new LiquidStack(cryoPrism, 0.08f);
             craftTime = 60f;
             craftEffect = MrFx.hexBurst;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateSteam;
             hasLiquids = true;
             liquidCapacity = 12f;
             requirements(Category.crafting, with(tungstenOre, 70, aluminumPlate, 50, bauxite, 40));
@@ -783,7 +783,7 @@ public class MrBlocks {
             outputLiquid = new LiquidStack(mirrorFluid, 0.12f);
             craftTime = 70f;
             craftEffect = MrFx.mirrorShards;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             hasLiquids = true;
             liquidCapacity = 14f;
             requirements(Category.crafting, with(nickelOre, 90, tungstenOre, 70, aluminumPlate, 60));
@@ -797,7 +797,7 @@ public class MrBlocks {
             outputItem = new ItemStack(molybdenumOre, 2);
             craftTime = 100f;
             craftEffect = MrFx.mirrorShards;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(circuitBoard, 80, nickelAlloy, 60, aluminumPlate, 60));
             consumeItem(uraniumOre, 1);
             consumePower(1.5f);
@@ -809,7 +809,7 @@ public class MrBlocks {
             outputItem = new ItemStack(tungstenAlloy, 1);
             craftTime = 150f;
             craftEffect = MrFx.hexShockwave;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(aluminumPlate, 140, nickelOre, 110, tungstenOre, 80, borosilicateGlass, 40));
             consumeItem(nickelAlloy, 2);
             consumeItem(tungstenOre, 1);
@@ -822,7 +822,7 @@ public class MrBlocks {
             outputItem = new ItemStack(carbonFiber, 1);
             craftTime = 160f;
             craftEffect = MrFx.mirrorShards;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(nickelAlloy, 110, tungstenOre, 90, borosilicateGlass, 60, opticalLens, 40));
             consumeItem(borosilicateGlass, 1);
             consumeItem(opticFiber, 2);
@@ -835,7 +835,7 @@ public class MrBlocks {
             outputItem = new ItemStack(uraniumOre, 1);
             craftTime = 130f;
             craftEffect = MrFx.voidRift;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(molybdenumOre, 90, nickelAlloy, 70, circuitBoard, 40));
             consumeItem(molybdenumOre, 2);
             consumePower(1.8f);
@@ -847,7 +847,7 @@ public class MrBlocks {
             outputLiquid = new LiquidStack(moltenMirror, 0.1f);
             craftTime = 90f;
             craftEffect = MrFx.hexBurst;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateSteam;
             hasLiquids = true;
             liquidCapacity = 14f;
             requirements(Category.crafting, with(nickelAlloy, 80, aluminumPlate, 60, tungstenOre, 40));
@@ -861,7 +861,7 @@ public class MrBlocks {
             outputLiquid = new LiquidStack(phaseSolvent, 0.1f);
             craftTime = 80f;
             craftEffect = MrFx.echoPulse;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateSteam;
             hasLiquids = true;
             liquidCapacity = 12f;
             requirements(Category.crafting, with(borosilicateGlass, 60, circuitBoard, 40, bauxite, 50));
@@ -875,7 +875,7 @@ public class MrBlocks {
             outputLiquid = new LiquidStack(lumenSolution, 0.1f);
             craftTime = 80f;
             craftEffect = MrFx.mirrorShards;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateSteam;
             hasLiquids = true;
             liquidCapacity = 14f;
             requirements(Category.crafting, with(aluminumPlate, 70, circuitBoard, 30, bauxite, 50));
@@ -901,7 +901,7 @@ public class MrBlocks {
             outputItem = new ItemStack(plutonium, 2);
             craftTime = 220f;
             craftEffect = MrFx.voidRift;
-            updateEffect = MrFx.triPulse;
+            updateEffect = MrFx.updateMotes;
             requirements(Category.crafting, with(molybdenumOre, 260, carbonFiber, 180, plutonium, 40, tungstenAlloy, 120));
             consumeItem(tungstenAlloy, 2);
             consumeItem(carbonFiber, 2);

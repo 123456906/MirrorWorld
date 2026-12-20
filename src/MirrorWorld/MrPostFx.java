@@ -99,7 +99,7 @@ public final class MrPostFx {
     }
 
     private static float target(){
-        return Mathf.clamp(charge * 0.85f + pulse, 0f, 1.2f);
+        return Mathf.clamp(charge * 0.7f + pulse * 0.85f, 0f, 1.2f);
     }
 
     private static boolean active(){

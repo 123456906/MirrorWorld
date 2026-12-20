@@ -138,6 +138,121 @@ public class MrUnits {
     }
 
     /**
+     * 镜潮脉冲：NewHorizon 主动技能（如 RepulsionWaveAbility）的轻量实现——
+     * 由玩家在航母/空中母舰 HUD 上手动触发：以自身为中心释放冲击波，
+     * 对范围内敌人造成伤害并施加「消逝」与击退，同时治疗友军。
+     * 冷却期间按钮会显示剩余秒数，充满后自动就绪。
+     */
+    public static class PulseAbility extends Ability {
+        public float reload = 60f * 18f;
+        public float radius = 230f;
+        public float damage = 260f;
+        public float heal = 520f;
+        public float knockback = 24f;
+        public float slowDuration = 180f;
+        public float counter = -1f;
+
+        public static PulseAbility of(Unit unit){
+            if(unit == null) return null;
+            Ability[] list = unit.abilities();
+            if(list != null){
+                for(Ability a : list){
+                    if(a instanceof PulseAbility) return (PulseAbility)a;
+                }
+            }
+            return null;
+        }
+
+        public boolean ready(){
+            return counter >= reload;
+        }
+
+        public float progress(){
+            return Mathf.clamp(counter / Math.max(reload, 1f));
+        }
+
+        public float remainSeconds(){
+            return Math.max(0f, (reload - counter) / 60f);
+        }
+
+        @Override
+        public Ability copy(){
+            PulseAbility copy = new PulseAbility();
+            copy.reload = reload;
+            copy.radius = radius;
+            copy.damage = damage;
+            copy.heal = heal;
+            copy.knockback = knockback;
+            copy.slowDuration = slowDuration;
+            return copy;
+        }
+
+        @Override
+        public void created(Unit unit){
+            // 出厂即可使用一次
+            counter = reload;
+        }
+
+        @Override
+        public void update(Unit unit){
+            if(counter < 0f){
+                // 未收到 created 回调时，首帧直接充满，保证出厂可用
+                counter = reload;
+                return;
+            }
+            if(counter < reload){
+                counter = Math.min(reload, counter + Time.delta);
+            }
+        }
+
+        /** 玩家按钮触发：只在服务端/单人生效，避免联机本地刷伤害。 */
+        public static void trigger(Unit unit){
+            if(unit == null || unit.dead || unit.team == null || net.client()) return;
+            PulseAbility a = of(unit);
+            if(a == null || !a.ready()) return;
+            a.counter = 0f;
+
+            float x = unit.x, y = unit.y, radius = a.radius;
+            float r2 = radius * radius;
+
+            MrFx.mirrorPulse.at(x, y, 0f, Color.valueOf("9fe4ff"));
+            if(!headless){
+                Sounds.shockwaveTower.at(x, y, 1f);
+                if(player != null && unit == player.unit()){
+                    MrPostFx.pulse(0.35f);
+                }
+            }
+
+            // 敌方单位：伤害衰减 + 消逝 + 击退
+            for(Unit other : Groups.unit){
+                if(other == unit || other.dead || other.team == unit.team) continue;
+                float dx = other.x - x, dy = other.y - y;
+                float dst2 = dx * dx + dy * dy;
+                if(dst2 > r2) continue;
+
+                float dst = Mathf.sqrt(dst2);
+                float f = 1f - Mathf.clamp(dst / radius);
+                other.damage(a.damage * (0.55f + 0.45f * f));
+                other.apply(MrStatus.dissipate, a.slowDuration * (0.5f + 0.5f * f));
+                if(dst > 0.5f){
+                    other.vel.add(dx / dst * a.knockback * f, dy / dst * a.knockback * f);
+                }
+            }
+
+            // 友方单位：范围治疗
+            for(Unit ally : Groups.unit){
+                if(ally.dead || ally.team != unit.team) continue;
+                float dx = ally.x - x, dy = ally.y - y;
+                float dst2 = dx * dx + dy * dy;
+                if(dst2 > r2) continue;
+
+                float f = 1f - Mathf.clamp(Mathf.sqrt(dst2) / radius);
+                ally.heal(a.heal * (0.35f + 0.65f * f));
+            }
+        }
+    }
+
+    /**
      * 航母舰载机：
      * 先在航母上生产并待命；只有附近出现敌方单位时才按间隔自动弹射，
      * 没有敌人时必须由玩家通过 HUD 手动放出。
@@ -1298,6 +1413,13 @@ public class MrUnits {
                 reload = 60f * 10f;
             }});
 
+            abilities.add(new PulseAbility() {{
+                reload = 60f * 18f;
+                radius = 230f;
+                damage = 220f;
+                heal = 420f;
+            }});
+
             weapons.add(new Weapon("mirror-world-skylift-ciws") {{
                 reload = 9f;
                 x = 6f;
@@ -1394,6 +1516,13 @@ public class MrUnits {
             abilities.add(new CoreProxyAbility(aegis) {{
                 buildTime = 60f * 12f;
                 maxGuardians = 3;
+            }});
+
+            abilities.add(new PulseAbility() {{
+                reload = 60f * 20f;
+                radius = 250f;
+                damage = 280f;
+                heal = 560f;
             }});
 
             weapons.add(new Weapon("mirror-world-ark-turret") {{

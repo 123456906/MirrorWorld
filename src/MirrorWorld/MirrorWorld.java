@@ -50,8 +50,9 @@ public class MirrorWorld extends Mod {
 
     // 航母舰载机面板（任务 3）
     private Table carrierHud;
+    private Label pulseLabel;
     private static final float CARRIER_W = 210f;
-    private static final float CARRIER_H = 104f;
+    private static final float CARRIER_H = 164f;
 
     // 镜面地板按钮（任务 9）
     private Table mirrorHud;
@@ -409,15 +410,37 @@ public class MirrorWorld extends Mod {
         carrierHud.button(MrUI.tr("mirror-world.carrier.launch-all", "全部发射"), Styles.defaultt, () -> {
             Unit u = Vars.player == null ? null : Vars.player.unit();
             if (u != null) MrUnits.CarrierAbility.launchAll(u);
-        }).size(CARRIER_W - 16f, 42f).row();
+        }).size(CARRIER_W - 16f, 42f).padBottom(4f).row();
+
+        // NH 式主动技能：镜潮脉冲（冷却显示在下方）
+        carrierHud.button(MrUI.tr("mirror-world.carrier.pulse", "镜潮脉冲"), Styles.defaultt, () -> {
+            Unit u = Vars.player == null ? null : Vars.player.unit();
+            if (u != null) MrUnits.PulseAbility.trigger(u);
+        }).size(CARRIER_W - 16f, 42f).padBottom(2f).row();
+
+        pulseLabel = new Label(MrUI.tr("mirror-world.pulse.ready", "镜潮脉冲：就绪"));
+        pulseLabel.setAlignment(Align.center);
+        pulseLabel.setFontScale(0.85f);
+        carrierHud.add(pulseLabel).width(CARRIER_W - 16f).height(18f).row();
 
         Events.run(Trigger.update, () -> {
             if (carrierHud == null || Core.scene == null || Core.scene.root == null) return;
 
             Unit u = Vars.player == null ? null : Vars.player.unit();
-            boolean show = u != null && MrUnits.CarrierAbility.of(u) != null;
+            boolean show = u != null && (MrUnits.CarrierAbility.of(u) != null || MrUnits.PulseAbility.of(u) != null);
             boolean was = carrierHud.visible;
             carrierHud.visible = show;
+
+            if (show && pulseLabel != null) {
+                MrUnits.PulseAbility pulse = MrUnits.PulseAbility.of(u);
+                if (pulse == null) {
+                    pulseLabel.setText("");
+                } else if (pulse.ready()) {
+                    pulseLabel.setText(MrUI.tr("mirror-world.pulse.ready", "镜潮脉冲：就绪"));
+                } else {
+                    pulseLabel.setText(MrUI.tr("mirror-world.pulse.cooldown", "镜潮脉冲：{0}s", String.format("%.1f", pulse.remainSeconds())));
+                }
+            }
 
             // 出现时淡入，避免面板硬切
             if (show && !was) {

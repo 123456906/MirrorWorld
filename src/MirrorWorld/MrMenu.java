@@ -640,7 +640,7 @@ public class MrMenu extends MenuRenderer {
         }
     }
 
-    /** 主界面点击涟漪：旋转菱形 + 黄晕，与游戏内 MrFx.tapPulse 同款。 */
+    /** 主界面点击涟漪：柔和光环 + 暖色辉光，与游戏内 MrFx.tapPulse 同风格。 */
     static void drawRipples(float s){
         for(int i = ripples.size / 3 - 1; i >= 0; i--){
             float t = ripples.get(i * 3 + 2) + Time.delta;
@@ -653,26 +653,27 @@ public class MrMenu extends MenuRenderer {
             float rx = ripples.get(i * 3), ry = ripples.get(i * 3 + 1);
             float p = t / rippleLife;
             float fp = 1f - (1f - p) * (1f - p); // finpow
-            float rot = Time.time * 4f;
+            float fade = (1f - p) * (1f - p);
             // 游戏外触屏特效整体放大 2.5 倍
-            float r = (15f + 40f * fp) * s;
+            float r = (10f + 34f * fp) * s;
 
             try{
-                // 黄色软光晕（模糊层）
-                for(int k = 1; k <= 4; k++){
-                    Draw.color(MrFx.darkYellow, 0.055f / k);
-                    Fill.poly(rx, ry, 4, r * 0.6f + k * 6.5f * s, rot + k * 3f);
-                }
+                // 柔和暖色光晕（加色径向）
+                MrFx.glowBloom(rx, ry, 30f * s, MrFx.darkYellow, 0.22f * fade);
 
-                // 亮层：白色菱形描边
-                Draw.color(Color.white, 0.75f * (1f - p));
-                Lines.stroke((3.2f * (1f - p) + 0.4f) * s);
-                Lines.poly(rx, ry, 4, r, rot);
+                // 主环：白色细环向外扩散
+                Draw.color(Color.white, 0.7f * fade);
+                Lines.stroke((2.2f * fade + 0.3f) * s);
+                Lines.circle(rx, ry, r);
 
-                // 内层：反向旋转的黄菱形
-                Draw.color(MrFx.darkYellow, 0.5f * (1f - p));
-                Lines.stroke(2f * (1f - p) * s);
-                Lines.poly(rx, ry, 4, r * 0.55f, -rot + 45f);
+                // 内环：暖金细环
+                Draw.color(MrFx.darkYellow, 0.5f * fade);
+                Lines.stroke((1.4f * fade + 0.2f) * s);
+                Lines.circle(rx, ry, r * 0.58f);
+
+                // 中心白点
+                Draw.color(Color.white, 0.8f * fade);
+                Fill.circle(rx, ry, 1.8f * fade * s + 0.3f);
             }catch(Throwable ignored){
             }
             Draw.reset();
