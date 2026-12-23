@@ -2,6 +2,7 @@ package MirrorWorld;
 
 import arc.Core;
 import arc.Events;
+import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
@@ -68,7 +69,7 @@ public class MrMenu extends MenuRenderer {
 
     private float time = 0f;
     private final Mat proj = new Mat();
-    private final FloatSeq pts = new FloatSeq();
+    private static final FloatSeq pts = new FloatSeq();
 
     public MrMenu(){
         super();
@@ -80,13 +81,14 @@ public class MrMenu extends MenuRenderer {
 
     @Override
     public void render(){
-        time += Time.delta;
+        // Time.delta 的单位是“刻”（60 刻 = 1 秒），涉及速度的时间一律换算成秒
+        time += Time.delta / Time.toSeconds;
         float w = Core.graphics.getWidth(), h = Core.graphics.getHeight(), s = Scl.scl(1f);
         if(w <= 0 || h <= 0) return;
 
         // 空闲时缓慢自转；拖拽后暂停，静置 3 秒恢复
-        idleTime += Time.delta;
-        if(idleTime > 3f) spin += Time.delta * 7f;
+        idleTime += Time.delta / Time.toSeconds;
+        if(idleTime > 3f) spin += Time.delta / Time.toSeconds * 7f;
 
         proj.set(Draw.proj());
         Draw.flush();
@@ -113,7 +115,7 @@ public class MrMenu extends MenuRenderer {
                     if(seed % 7 == 0) continue;
                     float x = gx * gap + off, y = gy * gap + off;
                     float size = (1.4f + (seed % 5) * 0.7f) * s;
-                    float tw = 0.55f + 0.45f * Mathf.absin(time + seed * 1.7f, 3.5f, 1f);
+                    float tw = 0.55f + 0.45f * Mathf.absin(Time.time + seed * 1.7f, 3.5f, 1f);
                     Color sc = seed % 17 == 3 ? amber : (seed % 11 == 0 ? accentPale : Color.white);
                     Draw.color(sc, alpha * tw);
                     if(seed % 3 == 0){
@@ -127,7 +129,7 @@ public class MrMenu extends MenuRenderer {
 
         /* 3. 45° 斜向扫光 */
         float span = w + h + 500f * s;
-        float sweep = ((time * 34f * s) % span) - 250f * s;
+        float sweep = ((time * 90f * s) % span) - 250f * s;
         Draw.color(accent, 0.035f);
         Fill.quad(sweep, 0f, sweep + h, h, sweep + h + 110f * s, h, sweep + 110f * s, 0f);
 
@@ -143,8 +145,18 @@ public class MrMenu extends MenuRenderer {
             Lines.line(x, h, x + h, 0f);
         }
 
-        /* 5. 镜界行星：自转 + 倾斜 20° 的木星式立体星环 */
-        drawRingedPlanet(w, h, s);
+        /* 5. 镜界行星：自转 + 倾斜 20° 的木星式立体星环
+         *    加载页过渡期间，本体先隐藏，由过渡层绘制的“曲速平移 A 星”接管；
+         *    落位阶段（landAlpha > 0）再淡入主界面本体并与过渡层交叉淡化，避免层级跳变 */
+        if(!MrTransition.active()){
+            drawRingedPlanet(w, h, s);
+        }else{
+            float land = MrTransition.landAlpha();
+            if(land > 0.002f){
+                float[] m = planetMetrics(w, h);
+                drawAntichthon(m[0], m[1], m[2], s, spin, land);
+            }
+        }
 
         Draw.flush();
         Draw.proj(proj);
@@ -163,47 +175,58 @@ public class MrMenu extends MenuRenderer {
     /** 行星本体（自转斑块）+ 倾斜 20° 木星式立体环带。 */
     private void drawRingedPlanet(float w, float h, float s){
         float[] m = planetMetrics(w, h);
-        float px = m[0], py = m[1], pr = m[2];
-        float rot = -20f; // 星环倾角：20°
+        drawAntichthon(m[0], m[1], m[2], s, spin, 1f);
+    }
 
+    /**
+     * 主界面 / 加载页 / 过渡层共用的 A 星（安通提克）矢量图。
+     * 参数化中心、半径、自转角度与整体不透明度，保证三处绘制完全一致、可以无缝衔接。
+     */
+    public static void drawAntichthon(float px, float py, float pr, float s, float spinAngle, float alpha){
+        if(alpha <= 0.001f || pr <= 0.1f) return;
+        float rot = -20f; // 星环倾角：20°
         float cosR = Mathf.cosDeg(rot), sinR = Mathf.sinDeg(rot);
 
         // 远半环（画在行星后面）
-        ringBand(px, py, pr, cosR, sinR, s, true);
+        ringBand(px, py, pr, cosR, sinR, s, true, alpha);
 
         // 行星本体：12 边形晶体盘 + 边缘光（几何风，无圆角）
-        Fill.light(px, py, 36, pr * 1.7f, Tmp.c1.set(accent).a(0.10f), Color.clear);
-        Draw.color(Tmp.c1.set(planetFill).a(0.96f));
+        Blending prev = Draw.getBlend();
+        Draw.blend(Blending.additive);
+        Fill.light(px, py, 36, pr * 1.7f, Tmp.c1.set(accent).a(0.10f * alpha), Color.clear);
+        Draw.blend(prev);
+        Draw.color(Tmp.c1.set(planetFill).a(0.96f * alpha));
         Fill.poly(px, py, 12, pr, 0f);
-        // 自转斑块：伪大陆随 spin 移动，球缘淡出
-        drawContinents(px, py, pr);
+        // 自转斑块：伪大陆随 spinAngle 移动，球缘淡出
+        drawContinents(px, py, pr, spinAngle, alpha);
 
-        Draw.color(accent, 0.65f);
+        Draw.color(accent, 0.65f * alpha);
         Lines.stroke(2f * s);
         Lines.poly(px, py, 12, pr, 0f);
         // 内部 12 边形高光轮廓（旋转 15° 错位）
-        Draw.color(accentPale, 0.22f);
+        Draw.color(accentPale, 0.22f * alpha);
         Lines.stroke(1.2f * s);
         Lines.poly(px, py, 12, pr * 0.82f, 15f);
 
         // 近半环（前景）
-        ringBand(px, py, pr, cosR, sinR, s, false);
+        ringBand(px, py, pr, cosR, sinR, s, false, alpha);
+        Draw.reset();
     }
 
-    /** 自转的伪大陆斑块：经纬均布，随 spin 移动，背面不画。 */
-    private void drawContinents(float px, float py, float pr){
+    /** 自转的伪大陆斑块：经纬均布，随 spinAngle 移动，背面不画。 */
+    private static void drawContinents(float px, float py, float pr, float spinAngle, float alpha){
         for(int i = 0; i < 14; i++){
             int seed = Mathf.randomSeed(i * 7919 + 13, 0, 1000);
             float lon = i * 137.5f;
             float lat = Mathf.sinDeg(i * 67f + 11f) * 55f;
-            float cl = Mathf.cosDeg(lon + spin);
+            float cl = Mathf.cosDeg(lon + spinAngle);
             if(cl < 0.02f) continue;
 
             float cx = px + pr * cl * Mathf.cosDeg(lat);
             float cy = py + pr * Mathf.sinDeg(lat);
             float size = pr * (0.14f + (seed % 7) * 0.03f) * Mathf.clamp(cl + 0.35f);
 
-            Draw.color(accentDim, (0.16f + 0.10f * cl));
+            Draw.color(accentDim, (0.16f + 0.10f * cl) * alpha);
             Fill.quad(
                     cx - size, cy - size * 0.55f,
                     cx - size * 0.4f, cy + size * 0.6f,
@@ -214,7 +237,7 @@ public class MrMenu extends MenuRenderer {
     }
 
     /** 木星式立体环带：内尘环 / 主环 / 外环三层 + 高光缘线，far=true 画远半环。 */
-    private void ringBand(float px, float py, float pr, float cosR, float sinR, float s, boolean far){
+    private static void ringBand(float px, float py, float pr, float cosR, float sinR, float s, boolean far, float alpha){
         // 层定义：{内半径系数, 外半径系数, 亮度}——整体加大，且与行星拉开明显距离
         float[][] bands = {
                 {1.28f, 1.46f, 0.30f},   // 内尘环
@@ -244,7 +267,7 @@ public class MrMenu extends MenuRenderer {
                 float shadow = 0.20f + 0.80f * st * st * (3f - 2f * st);
                 // 主环段偶发琥珀面板，配合淡黄主题
                 Color col = (band[2] > 0.5f && seed % 13 == 5) ? amber : accent;
-                Draw.color(col, bright * depth * (far ? 0.4f : 0.85f) * shadow);
+                Draw.color(col, bright * depth * (far ? 0.4f : 0.85f) * shadow * alpha);
 
                 float ix0 = Mathf.cosDeg(a0) * rin, iy0 = Mathf.sinDeg(a0) * rin * 0.42f;
                 float ix1 = Mathf.cosDeg(a1) * rin, iy1 = Mathf.sinDeg(a1) * rin * 0.42f;
@@ -267,7 +290,7 @@ public class MrMenu extends MenuRenderer {
                 float ex = Mathf.cosDeg(a) * rad, ey = Mathf.sinDeg(a) * radY;
                 pts.add(px + ex * cosR - ey * sinR, py + ex * sinR + ey * cosR);
             }
-            Draw.color(accentPale, far ? 0.12f : 0.4f);
+            Draw.color(accentPale, (far ? 0.12f : 0.4f) * alpha);
             Lines.polyline(pts, false);
         }
         Draw.reset();
@@ -568,6 +591,11 @@ public class MrMenu extends MenuRenderer {
             rects.clear();
             rectMap.clear();
 
+            // 加载页 → 主界面过渡：按键从低处滑上来并慢慢显现
+            float appear = MrTransition.appear();
+            float alpha = MrTransition.buttonAlpha();
+            float slide = -(1f - appear) * 110f * s;
+
             for(int i = 0; i < actions.size; i++){
                 GlassAction a = actions.get(i);
                 if(a == null) continue;
@@ -593,35 +621,38 @@ public class MrMenu extends MenuRenderer {
                     // 偏移动画：目标 4px（随 DPI 缩放），平滑趋近（translation 不参与布局）
                     float target = hot ? 4f * s : 0f;
                     float cur = i < offsets.size ? offsets.get(i) : 0f;
-                    cur += (target - cur) * Mathf.clamp(0.18f * Time.delta);
+                    cur += (target - cur) * Mathf.clamp(8f * Time.delta / Time.toSeconds, 0f, 1f);
                     if(i < offsets.size) offsets.set(i, cur);
 
                     float dx = bx + cur;
+                    float drawY = by + slide;
 
                     // 背景：三态玻璃——默认白边 / 悬停黄边亮面 / 按下黄边深面
                     Drawable bg = down ? MrUI.btnGlassDown : hot ? MrUI.btnGlassOver : MrUI.btnGlass;
                     if(bg != null){
-                        bg.draw(dx, by, bw, bh);
+                        Draw.color(1f, 1f, 1f, alpha);
+                        bg.draw(dx, drawY, bw, bh);
                     }else{
-                        Draw.color(0f, 0f, 0f, 0.75f);
-                        Fill.crect(dx, by, bw, bh);
-                        Draw.color(accent, 0.4f);
-                        Fill.crect(dx, by, bw, 1f);
+                        Draw.color(0f, 0f, 0f, 0.75f * alpha);
+                        Fill.crect(dx, drawY, bw, bh);
+                        Draw.color(accent, 0.4f * alpha);
+                        Fill.crect(dx, drawY, bw, 1f);
                         Draw.reset();
                     }
 
                     // 图标（随按钮高度自适应）
                     if(a.icon != null){
                         float isz = bh * 0.52f;
-                        a.icon.draw(dx + 12f, by + (bh - isz) / 2f, isz, isz);
+                        Draw.color(1f, 1f, 1f, alpha);
+                        a.icon.draw(dx + 12f, drawY + (bh - isz) / 2f, isz, isz);
                     }
 
                     // 文字：setColor + 3 参 draw（原版最稳路径），失败不影响其余按钮
                     if(a.text != null){
                         try{
                             Fonts.outline.getData().setScale(Mathf.clamp(s * 0.85f, 0.6f, 1.6f));
-                            Fonts.outline.setColor(down ? accent : hot ? accentPale : Color.white);
-                            Fonts.outline.draw(a.text, dx + 12f + bh * 0.52f + 10f, by + bh / 2f - 10f, Align.left);
+                            Fonts.outline.setColor(Tmp.c1.set(down ? accent : hot ? accentPale : Color.white).a(alpha));
+                            Fonts.outline.draw(a.text, dx + 12f + bh * 0.52f + 10f, drawY + bh / 2f - 10f, Align.left);
                             Fonts.outline.setColor(Color.white);
                             Fonts.outline.getData().setScale(1f);
                         }catch(Throwable te){
@@ -642,6 +673,8 @@ public class MrMenu extends MenuRenderer {
 
     /** 主界面点击涟漪：柔和光环 + 暖色辉光，与游戏内 MrFx.tapPulse 同风格。 */
     static void drawRipples(float s){
+        float appear = MrTransition.appear();
+        if(appear <= 0.01f) return;
         for(int i = ripples.size / 3 - 1; i >= 0; i--){
             float t = ripples.get(i * 3 + 2) + Time.delta;
             if(t > rippleLife){
@@ -659,20 +692,20 @@ public class MrMenu extends MenuRenderer {
 
             try{
                 // 柔和暖色光晕（加色径向）
-                MrFx.glowBloom(rx, ry, 30f * s, MrFx.darkYellow, 0.22f * fade);
+                MrFx.glowBloom(rx, ry, 30f * s, MrFx.darkYellow, 0.22f * fade * appear);
 
                 // 主环：白色细环向外扩散
-                Draw.color(Color.white, 0.7f * fade);
+                Draw.color(Color.white, 0.7f * fade * appear);
                 Lines.stroke((2.2f * fade + 0.3f) * s);
                 Lines.circle(rx, ry, r);
 
                 // 内环：暖金细环
-                Draw.color(MrFx.darkYellow, 0.5f * fade);
+                Draw.color(MrFx.darkYellow, 0.5f * fade * appear);
                 Lines.stroke((1.4f * fade + 0.2f) * s);
                 Lines.circle(rx, ry, r * 0.58f);
 
                 // 中心白点
-                Draw.color(Color.white, 0.8f * fade);
+                Draw.color(Color.white, 0.8f * fade * appear);
                 Fill.circle(rx, ry, 1.8f * fade * s + 0.3f);
             }catch(Throwable ignored){
             }
@@ -728,10 +761,12 @@ public class MrMenu extends MenuRenderer {
             });
             deco.addChild(grab);
 
-            // 标记绘制层：四角装饰 + 已占领区块 + 交互提示
+            // 标记绘制层：四角装饰 + 已占领区块 + 交互提示 + 加载完成过渡
             deco.fill((x, y, w, h) -> {
-                drawDeco(w, h, Scl.scl(1f));
-                drawSectorMarks(w, h, Scl.scl(1f));
+                float ds = Scl.scl(1f);
+                drawDeco(w, h, ds);
+                drawSectorMarks(w, h, ds);
+                MrTransition.drawOverlay(w, h, ds);
             });
             deco.visible(() -> state.isMenu() && !ui.editor.isShown());
             ui.menuGroup.addChild(deco);
@@ -768,6 +803,12 @@ public class MrMenu extends MenuRenderer {
     /** 在行星上绘制区块标记（随自转移动，背面隐藏）+ 交互提示。 */
     static void drawSectorMarks(float w, float h, float s){
         try{
+            // 过渡期间等 A 星落位后再淡入标记，避免标记浮在星体外面
+            float markAlpha = MrTransition.active()
+                    ? Mathf.clamp((MrTransition.progress() - 0.78f) / 0.22f, 0f, 1f)
+                    : 1f;
+            if(markAlpha <= 0.01f) return;
+
             float[] m = planetMetrics(w, h);
             float px = m[0], py = m[1], pr = m[2];
             Lines.stroke(1.2f * s);
@@ -786,9 +827,9 @@ public class MrMenu extends MenuRenderer {
                 boolean base = mark[2] > 0.5f;
                 if(base) captured++;
 
-                float alpha = Mathf.clamp((cl - 0.14f) * 1.4f) * 0.95f;
+                float alpha = Mathf.clamp((cl - 0.14f) * 1.4f) * 0.95f * markAlpha;
                 if(base){
-                    float pulse = 0.75f + 0.25f * Mathf.absin(Time.time * 2f + mark[0], 2.4f, 1f);
+                    float pulse = 0.75f + 0.25f * Mathf.absin(Time.time + mark[0], 2.4f, 1f);
                     Draw.color(amber, alpha * pulse);
                     Fill.square(sx, sy, 5.2f * s, 45f);
                     Draw.color(accentPale, alpha * 0.8f);
@@ -807,7 +848,7 @@ public class MrMenu extends MenuRenderer {
                 String text = "// 拖动行星查看区块 · 已占领 " + captured + " / " + sectorMarks.size + " //";
                 try{
                     Fonts.outline.getData().setScale(0.72f);
-                    Fonts.outline.setColor(Tmp.c2.set(accentPale).a(0.75f));
+                    Fonts.outline.setColor(Tmp.c2.set(accentPale).a(0.75f * markAlpha));
                     Fonts.outline.draw(text, px - pr, py - pr - 16f * s, Align.left);
                     Fonts.outline.setColor(Color.white);
                     Fonts.outline.getData().setScale(1f);
@@ -821,20 +862,22 @@ public class MrMenu extends MenuRenderer {
     }
 
     private static void drawDeco(float w, float h, float s){
+        float appear = MrTransition.buttonAlpha();
+        if(appear <= 0.01f) return;
         float m = 22f * s, len = 58f * s, cut = len * 0.35f;
         Lines.stroke(2f * s);
-        Draw.color(accent, 0.55f);
+        Draw.color(accent, 0.55f * appear);
         //右上角与右下角括号（避开左侧按钮面板）
         corner(w - m, h - m, len, cut, -1, -1);
         corner(w - m, m, len, cut, -1, 1);
         //右下斜线组
-        Draw.color(accent, 0.30f);
+        Draw.color(accent, 0.30f * appear);
         Lines.stroke(1.4f * s);
         float bx = w - m - len - 40f * s, by = m + 4f * s;
         for(int i = 0; i < 3; i++){
             Lines.line(bx + i * 16f * s, by, bx + i * 16f * s + 44f * s, by + 44f * s);
         }
-        Draw.color(accentPale, 0.8f);
+        Draw.color(accentPale, 0.8f * appear);
         Fill.square(bx + 8f * s, by + 2f * s, 4.5f * s, 45f);
     }
 

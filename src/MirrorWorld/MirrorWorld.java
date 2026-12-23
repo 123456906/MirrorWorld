@@ -74,8 +74,10 @@ public class MirrorWorld extends Mod {
         // 注册世界处理器的新字段：对话框（dialog open / dialog stop）
         MrLogicDialog.install();
 
-        // 反射接管原版加载画面；mod 构造器运行在资源加载线程（无当前 GL 上下文），
-        // 而 LoadRenderer 构造时就会编译着色器，因此切回主线程后再替换。
+        // 反射接管加载画面：MrBoot 继承原版 LoadRenderer，完全保留原版画面与配色，
+        // 仅叠加居中放大的 A 星矢量图，并在加载完成后交给 MrTransition 做丝滑过渡。
+        // mod 构造器运行在资源加载线程（无当前 GL 上下文），而 LoadRenderer
+        // 构造时就会编译着色器，因此切回主线程后再替换。
         Core.app.post(this::swapLoadingScreen);
 
         Events.on(WorldLoadEvent.class, e -> spawnPendingWarp());
@@ -98,6 +100,8 @@ public class MirrorWorld extends Mod {
             Core.settings.put("campaignselect", true);
             MrUI.init();
             MrPostFx.init();
+            MrFxGlow.init();
+            MrTransition.init();
             installAntichthonIcon();
             MrMenu.install();
             MrMenu.installDeco();
@@ -110,7 +114,15 @@ public class MirrorWorld extends Mod {
             setupSettings();
             CoreLaunchers.install();
             if (Core.settings.getBool(SETTING_SHOW_LAUNCHER, true)) {
-                Time.runTask(10f, this::showLauncherDialog);
+                // 启动过渡期间不弹导览对话框，等加载页完全淡出、A 星落位后再显示
+                Time.runTask(10f, () -> {
+                    if (MrTransition.active()) {
+                        float remain = Math.max(0.2f, MrTransition.DURATION - MrTransition.progress() * MrTransition.DURATION);
+                        Time.runTask(remain * Time.toSeconds + 36f, this::showLauncherDialog);
+                    } else {
+                        this.showLauncherDialog();
+                    }
+                });
             }
         });
     }
@@ -167,8 +179,15 @@ public class MirrorWorld extends Mod {
             if (!(Vars.platform instanceof mindustry.ClientLauncher)) return;
             java.lang.reflect.Field f = mindustry.ClientLauncher.class.getDeclaredField("loader");
             f.setAccessible(true);
-            if (f.get(Vars.platform) instanceof MrBoot) return;
+            Object old = f.get(Vars.platform);
+            if (old instanceof MrBoot) return;
             f.set(Vars.platform, new MrBoot());
+            if (old instanceof arc.util.Disposable) {
+                try {
+                    ((arc.util.Disposable) old).dispose();
+                } catch (Throwable ignored) {
+                }
+            }
             Log.info("[MirrorWorld] custom loading screen installed");
         } catch (Throwable t) {
             Log.err("[MirrorWorld] loading screen swap failed: " + t);

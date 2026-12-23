@@ -61,8 +61,9 @@ public class MrCores {
                     float f = 0.6f + Mathf.absin(Time.time, 3f, 0.4f);
                     Draw.color(coreWarm, 0.4f * f);
                     Lines.stroke(1.5f);
-                    Lines.square(b.x, b.y, 9f, Time.time * 1.6f);
-                    Lines.square(b.x, b.y, 13f, -Time.time * 1.2f);
+                    float sec = Time.time / Time.toSeconds;
+                    Lines.square(b.x, b.y, 9f, sec * 18f);
+                    Lines.square(b.x, b.y, 13f, -sec * 14f);
                     Draw.reset();
                 }
             }

@@ -663,7 +663,7 @@ public class MrResearchDialog extends ResearchDialog {
                 // 图标：等比缩放（与原版 resizeImage 的 fit 逻辑一致，方形拉伸会压歪非方形贴图），
                 // 默认 32px 与原版相同，选中时平滑放大
                 float target = selected ? 44f : 32f;
-                iconScale += (target - iconScale) * Mathf.clamp(0.22f * Time.delta);
+                iconScale += (target - iconScale) * Mathf.clamp(10f * Time.delta / Time.toSeconds, 0f, 1f);
                 arc.graphics.g2d.TextureRegion icon = tnode.selectable
                         ? tnode.node.content.uiIcon
                         : Icon.lock.getRegion();

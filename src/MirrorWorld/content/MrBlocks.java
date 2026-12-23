@@ -1989,6 +1989,7 @@ public class MrBlocks {
 
                 float z = Draw.z();
                 float pulse = 0.5f + 0.5f * Mathf.absin(time, 22f, 1f);
+                float sec = time / Time.toSeconds;
 
                 for(IntIntMap.Entry e : cells.entries()){
                     mindustry.ctype.Content c = contentByID(e.value);
@@ -2006,13 +2007,13 @@ public class MrBlocks {
                         // 力墙投影式微光：六边形双层旋转描边 + 极淡填充
                         float r = b.size * tilesize * 0.62f;
                         Draw.color(holoColor, 0.10f + 0.05f * pulse);
-                        Fill.poly(cx, cy, 6, r, time * 0.8f);
+                        Fill.poly(cx, cy, 6, r, sec * 12f);
                         Draw.color(holoColor, 0.30f + 0.12f * pulse);
                         Lines.stroke(1.3f);
-                        Lines.poly(cx, cy, 6, r, time * 0.8f);
+                        Lines.poly(cx, cy, 6, r, sec * 12f);
                         Draw.color(holoColor, 0.16f + 0.08f * pulse);
                         Lines.stroke(0.9f);
-                        Lines.poly(cx, cy, 6, r * 0.72f, -time * 1.1f);
+                        Lines.poly(cx, cy, 6, r * 0.72f, -sec * 16f);
                     }else if(c instanceof UnitType){
                         Unit u = holoUnitMap.get(e.key);
                         if(u == null || u.dead) continue;
@@ -2020,13 +2021,13 @@ public class MrBlocks {
                         Draw.z(Layer.effect);
                         float r = u.hitSize * 0.8f;
                         Draw.color(holoColor, 0.22f + 0.10f * pulse);
-                        Fill.poly(u.x, u.y, 6, r, time * 0.9f);
+                        Fill.poly(u.x, u.y, 6, r, sec * 14f);
                         Draw.color(holoColor, 0.45f + 0.15f * pulse);
                         Lines.stroke(1.1f);
-                        Lines.poly(u.x, u.y, 6, r, time * 0.9f);
+                        Lines.poly(u.x, u.y, 6, r, sec * 14f);
                         Draw.color(Color.white, 0.2f + 0.1f * pulse);
                         Lines.stroke(0.7f);
-                        Lines.poly(u.x, u.y, 6, r * 0.7f, -time * 1.3f);
+                        Lines.poly(u.x, u.y, 6, r * 0.7f, -sec * 18f);
                     }
                 }
 
@@ -2273,7 +2274,7 @@ public class MrBlocks {
                 }
 
                 if(converted > 0){
-                    MrFx.terraform.at(x + Mathf.range(20f), y + Mathf.range(20f), Time.time * 10f % 360f);
+                    MrFx.terraform.at(x + Mathf.range(20f), y + Mathf.range(20f), (Time.time / Time.toSeconds * 30f) % 360f);
                     consume();
                 }
             }
@@ -2503,6 +2504,7 @@ public class MrBlocks {
                 float z = Draw.z();
                 Draw.z(Layer.block);
                 float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 20f, 1f);
+                float sec = Time.time / Time.toSeconds;
                 boolean active = nearCore();
 
                 if(active){
@@ -2515,26 +2517,26 @@ public class MrBlocks {
 
                     float r = 6.5f + pulse * 1.2f;
                     Draw.color(paleGold, 0.55f + 0.35f * pulse);
-                    Fill.poly(x, y, 4, r, 45f + Time.time * 1.2f);
+                    Fill.poly(x, y, 4, r, 45f + sec * 16f);
                     Draw.color(mirrorWhite, 0.9f);
                     Lines.stroke(1.1f);
-                    Lines.poly(x, y, 4, r + 2.5f, 45f - Time.time * 0.8f);
+                    Lines.poly(x, y, 4, r + 2.5f, 45f - sec * 11f);
 
-                    float ringR = 16f + Mathf.sin(Time.time * 4f) * 1.5f;
+                    float ringR = 16f + Mathf.sin(sec * 2.4f) * 1.5f;
                     Draw.color(paleGold, 0.7f);
                     Lines.stroke(1.8f);
-                    Lines.poly(x, y, 6, ringR, Time.time * 35f);
+                    Lines.poly(x, y, 6, ringR, sec * 24f);
                 }else{
                     // 待机特效：白色
                     // 1) 两个菱形向相反方向旋转
                     Draw.color(Color.white, 0.55f + 0.25f * pulse);
                     Lines.stroke(1.4f);
-                    float spin = Time.time * 45f;
+                    float spin = sec * 18f;
                     Lines.poly(x, y, 4, 9.5f, spin);
                     Lines.poly(x, y, 4, 6.5f, -spin * 1.4f);
 
                     // 2) 建筑贴图外侧的四个直角，围绕建筑持续旋转（10 秒一圈）
-                    float rot = Time.time * 36f; // 360° / 10s
+                    float rot = sec * 36f; // 360° / 10s
                     float radius = 20f;
                     float arm = 4.2f;
                     Draw.color(Color.white, 0.75f + 0.2f * pulse);
@@ -2741,7 +2743,7 @@ public class MrBlocks {
                 float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 20f, 1f);
                 Draw.color(iceBlue, 0.35f + 0.3f * pulse);
                 Lines.stroke(1.1f);
-                Lines.poly(x, y, 4, 5.5f, Time.time * 1.4f);
+                Lines.poly(x, y, 4, 5.5f, Time.time / Time.toSeconds * 18f);
                 Draw.reset();
                 Draw.z(z);
             }

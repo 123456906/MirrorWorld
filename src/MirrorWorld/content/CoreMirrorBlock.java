@@ -132,7 +132,7 @@ public class CoreMirrorBlock extends CoreBlock {
             if(shield > 0.001f){
                 float sh = shield / shieldHealth;
                 float rad = block.size * 4f + 10f;
-                float rot = Time.time * 0.6f;
+                float rot = Time.time / Time.toSeconds * 14f;
                 Draw.color(MrCores.coreWarm, (0.10f + 0.10f * sh) * (0.8f + 0.2f * Mathf.absin(Time.time, 4f, 1f)));
                 Fill.poly(x, y, 6, rad, rot);
                 Draw.color(MrCores.coreWarmPale, 0.35f * sh);
@@ -158,10 +158,11 @@ public class CoreMirrorBlock extends CoreBlock {
                 // 双层旋转方框
                 Lines.stroke(1.4f);
                 Draw.color(MrCores.coreWarmPale, 0.55f * animScl);
-                Lines.square(x, y, block.size * 4f * 0.72f, 45f + Time.time * 1.5f);
+                float sec = Time.time / Time.toSeconds;
+                Lines.square(x, y, block.size * 4f * 0.72f, 45f + sec * 20f);
                 Lines.stroke(0.9f);
                 Draw.color(MrCores.coreWarm, 0.45f * animScl);
-                Lines.square(x, y, block.size * 4f * 0.9f, 45f - Time.time * 1.1f);
+                Lines.square(x, y, block.size * 4f * 0.9f, 45f - sec * 15f);
 
                 Draw.reset();
                 Draw.z(z);

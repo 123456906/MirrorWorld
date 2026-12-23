@@ -243,13 +243,15 @@ public class CoreLauncher extends Block {
             }
 
             // 未运转：灰色待机提示（双斜线暗框）
+            float sec = time / Time.toSeconds;
+            float tsec = Time.time / Time.toSeconds;
             if(heat < 0.01f){
                 Draw.color(ringColor, 0.18f + 0.08f * pulse);
                 Lines.stroke(1.4f);
-                Lines.square(x, y, base * 0.62f, 45f + time * 0.35f);
+                Lines.square(x, y, base * 0.62f, 45f + sec * 9f);
                 Lines.stroke(1f);
                 Draw.color(ringColor, 0.30f);
-                Lines.square(x, y, base * 0.40f, 45f - time * 0.5f);
+                Lines.square(x, y, base * 0.40f, 45f - sec * 13f);
             }else{
                 // ---- 运转态：双层旋转方框 + 旋转箭头（原版 Accelerator 的 heat 表现） ----
                 Draw.z(Layer.bullet - 0.0001f);
@@ -260,19 +262,19 @@ public class CoreLauncher extends Block {
                 Lines.square(x, y, rad * 1.22f, 45f);
 
                 Lines.stroke(3f * heat);
-                Lines.square(x, y, rad, Time.time / 2f);
-                Lines.square(x, y, rad, -Time.time / 2f);
+                Lines.square(x, y, rad, tsec * 22f);
+                Lines.square(x, y, rad, -tsec * 22f);
 
                 Draw.color(glowColor, Mathf.clamp(heat * 3f));
                 if(arrowRegion != null && arrowRegion.found()){
                     for(int i = 0; i < 4; i++){
-                        float rot = i * 90f + 45f + (-Time.time / 3f) % 360f;
+                        float rot = i * 90f + 45f + (-tsec * 20f) % 360f;
                         float length = 26f * heat;
                         Draw.rect(arrowRegion, x + Angles.trnsx(rot, length), y + Angles.trnsy(rot, length), rot + 180f);
                     }
                 }else{
                     for(int i = 0; i < 4; i++){
-                        float rot = i * 90f + 45f + (-Time.time / 3f) % 360f;
+                        float rot = i * 90f + 45f + (-tsec * 20f) % 360f;
                         Drawf.tri(x + Angles.trnsx(rot, 26f * heat), y + Angles.trnsy(rot, 26f * heat),
                                 4.5f * heat, 10f * heat, rot + 180f);
                     }
@@ -281,10 +283,10 @@ public class CoreLauncher extends Block {
                 // 中心菱形核心 + 旋转内框
                 Draw.color(glowColor, 0.20f + 0.18f * pulse * heat);
                 Lines.stroke(2f);
-                Lines.square(x, y, base * 0.40f, 45f + time * 0.9f);
+                Lines.square(x, y, base * 0.40f, 45f + sec * 14f);
                 Draw.color(Color.white, 0.55f + 0.25f * pulse);
                 Lines.stroke(1.2f);
-                Lines.square(x, y, base * 0.22f, 45f - time * 1.4f);
+                Lines.square(x, y, base * 0.22f, 45f - sec * 20f);
 
                 // 软光晕（暖色）
                 Drawf.light(x, y, base * 2.0f * (0.95f + 0.08f * pulse), glowColor, 0.22f + 0.14f * pulse * heat);
