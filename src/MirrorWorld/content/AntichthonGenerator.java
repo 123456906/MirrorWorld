@@ -59,6 +59,16 @@ public class AntichthonGenerator extends PlanetGenerator {
     public static final float crimsonScale = 1.9f;
     public static final float crimsonThreshold = 0.52f;
 
+    /* ===== 高度分层参数：用于地板 / 墙面种类与极地冰层 ===== */
+    /** 极地范围（|纬度| 超过该值进入冰盖）：足够宽，太空视角才能读出极地层次 */
+    public static final float polarLatLine = 0.52f;
+    /** 极地低洼深靛干冰上限 */
+    public static final float polarDeepIndigoLine = 0.22f;
+    /** 极地靛蓝干冰上限 */
+    public static final float polarIndigoLine = 0.34f;
+    /** 极地深层干冰（亮白高地）下限 */
+    public static final float polarPeakLine = 0.48f;
+
     public static final Floor[][] marsArr = {
             {AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.rustyGravel, AntichthonBlocks.redRock, AntichthonBlocks.redRock, AntichthonBlocks.hematiteRock, AntichthonBlocks.hematiteRock},
             {AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redSand, AntichthonBlocks.redRock, AntichthonBlocks.redRock, AntichthonBlocks.redRock, AntichthonBlocks.hematiteRock, AntichthonBlocks.hematiteRock},
@@ -92,7 +102,8 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     @Override
     public float getHeight(Vec3 pos) {
-        float h = rawHeight(pos);
+        // 用综合高度代替旧的高度，让星球表面也有山脊起伏
+        float h = elevation(pos);
         return Math.max(h, 2.0f / marsArr[0].length);
     }
 
@@ -101,7 +112,9 @@ public class AntichthonGenerator extends PlanetGenerator {
         try {
             Block block = getBlock(pos, true);
             if (block != null) {
-                out.set(block.mapColor);
+                // 高度明暗：低地略暗、高地提亮，让星球远景也有层次
+                float shade = 0.88f + 0.24f * elevation(pos);
+                out.set(block.mapColor).mul(shade);
                 if (block instanceof Floor && ((Floor) block).liquidDrop != null) {
                     out.mul(0.7f);
                     out.a = 1.0f;
@@ -131,13 +144,18 @@ public class AntichthonGenerator extends PlanetGenerator {
 
             tile.floor = f;
 
-            /* ===== 墙壁生成：逐行照抄原版 SerpuloPlanetGenerator.genTile =====
-               1. tile.block = tile.floor.asFloor().wall —— 全铺地板墙；
-               2. Ridged.noise3d(seed + 1, ..., 2, 22) > 0.31 挖空成开阔地。
-               液体地板 wall 为 air，自然无墙；seed 为原版逐区块随机种子。 */
-            tile.block = f.wall;
+            float elev = elevation(pos);
 
-            if (Ridged.noise3d(seed + 1, pos.x, pos.y, pos.z, 2, 22) > 0.31f) {
+            /* ===== 墙壁生成：逐行照抄原版 SerpuloPlanetGenerator.genTile =====
+               1. tile.block = 高度对应的墙面 —— 全铺地板墙；
+               2. Ridged.noise3d(seed + 1, ..., 2, 22) > 0.31 挖空成开阔地。
+               液体地板 wall 为 air，自然无墙；seed 为原版逐区块随机种子。
+               高度越高，挖空阈值越高 —— 高地更容易保留成山体墙，低地更开阔。 */
+            Block wall = heightWall(f, elev);
+            tile.block = wall != null ? wall : f.wall;
+
+            float wallBias = Mathf.clamp((elev - 0.30f) * 0.60f, -0.09f, 0.18f);
+            if (Ridged.noise3d(seed + 1, pos.x, pos.y, pos.z, 2, 22) > 0.31f + wallBias) {
                 tile.block = Blocks.air;
             }
         }catch(Throwable e){
@@ -149,6 +167,7 @@ public class AntichthonGenerator extends PlanetGenerator {
     public Block getBlock(Vec3 pos, boolean visualOnly) {
         try {
             float height = rawHeight(pos);
+            float elev = elevation(pos);
             float px = pos.x * scl;
             float py = pos.y * scl;
             float pz = pos.z * scl;
@@ -159,8 +178,9 @@ public class AntichthonGenerator extends PlanetGenerator {
             float yRot = pos.y * TILT_COS + pos.z * TILT_SIN;
             float absLat = Math.abs(yRot + latNoise1 * 0.08f + latNoise2 * 0.03f);
 
-            if (absLat > 0.72f) {
-                return absLat > 0.85f ? AntichthonBlocks.deepDryIce : AntichthonBlocks.dryIce;
+            // 极地：不再只有白色，按高度分出深靛 / 靛蓝 / 干冰 / 深层干冰四层
+            if (absLat > polarLatLine) {
+                return polarFloor(elev, px, py, pz);
             }
 
             float rad = scl;
@@ -168,11 +188,12 @@ public class AntichthonGenerator extends PlanetGenerator {
             float tnoise = Simplex.noise3d(SEED, 7, 0.56f, 1f / 3f, px, py + 999f - 0.1f, pz);
             temp = temp + (tnoise - temp) * 0.5f;
 
-            height *= 1.2f;
-            height = Mathf.clamp(height);
+            // 高度分层：用综合高度 + 小尺度噪声扰动边界，避免等高层色带过于生硬
+            float bandNoise = Simplex.noise3d(SEED + 3030, 3, 0.5f, 1f / 1.7f, px, py + 2100f, pz) * 0.035f;
+            float bandH = Mathf.clamp(elev + bandNoise, 0f, 1f) * 1.2f;
 
             int ti = Mathf.clamp((int) (temp * marsArr.length), 0, marsArr.length - 1);
-            int hi = Mathf.clamp((int) (height * marsArr[0].length), 0, marsArr[0].length - 1);
+            int hi = Mathf.clamp((int) (bandH * marsArr[0].length), 0, marsArr[0].length - 1);
             Block res = marsArr[ti][hi];
 
             if (res == null) return Blocks.stone;
@@ -180,6 +201,9 @@ public class AntichthonGenerator extends PlanetGenerator {
             if (absLat < 0.45f) {
                 if (res == AntichthonBlocks.dryIce || res == AntichthonBlocks.deepDryIce) res = AntichthonBlocks.redSand;
                 if (res == AntichthonBlocks.paleMoss || res == AntichthonBlocks.deepPaleMoss) res = AntichthonBlocks.rustyGravel;
+            } else if (res == AntichthonBlocks.dryIce || res == AntichthonBlocks.deepDryIce) {
+                // 极地过渡带（0.45 至冰盖线）：低地冰层同样染上靛蓝，与两极连成层次
+                res = polarBlend(res, elev, px, py, pz);
             }
 
             if (absLat < 0.28f) {
@@ -257,8 +281,8 @@ public class AntichthonGenerator extends PlanetGenerator {
                 }
             }
 
-            // ===== 镜面金属地板：只在极地低地生成（任务 9） =====
-            if (!visualOnly && absLat > 0.55f && absLat < 0.72f && height < 0.34f
+            // ===== 镜面金属地板：只在极地边缘低地生成（任务 9） =====
+            if (!visualOnly && absLat > 0.42f && absLat < polarLatLine && elev < 0.30f
                     && res.asFloor() != null && !res.asFloor().isLiquid) {
                 float mirrorNoise = Simplex.noise3d(SEED + 8200, 3, 0.5f, 1f / 5f, px, py + 4200f, pz);
                 if (mirrorNoise > 0.55f) {
@@ -298,6 +322,100 @@ public class AntichthonGenerator extends PlanetGenerator {
             return Float.isNaN(result) ? 0.5f : result;
         } catch (Exception e) {
             return 0.5f;
+        }
+    }
+
+    /**
+     * 综合地形高度（0~1）：大陆基底 + 山脊隆起 + 丘陵细节。
+     * 用于地板 / 墙面种类分层、星球明暗与立体起伏。
+     */
+    private float elevation(Vec3 pos) {
+        try {
+            float base = rawHeight(pos);
+            float px = pos.x * scl, py = pos.y * scl, pz = pos.z * scl;
+
+            float ridge = Ridged.noise3d(SEED + 2024, px, py + 300f, pz, 3, 2.4f);
+            ridge = Mathf.clamp(ridge, 0f, 1f);
+            float hills = Simplex.noise3d(SEED + 2025, 4, 0.5f, 1f / 2.2f, px, py + 700f, pz) * 0.5f + 0.5f;
+            float mountain = ridge * ridge * (0.55f + 0.45f * base);
+
+            return Mathf.clamp(base * 0.72f + mountain * 0.34f + hills * 0.06f, 0f, 1f);
+        } catch (Exception e) {
+            return rawHeight(pos);
+        }
+    }
+
+    /** 极地冰层：按高度 + 噪声分出深靛 / 靛蓝 / 干冰 / 深层干冰四层。 */
+    private Floor polarFloor(float elev, float px, float py, float pz) {
+        float n = Simplex.noise3d(SEED + 1200, 3, 0.5f, 1f / 2.6f, px, py + 2500f, pz) * 0.045f;
+        float h = elev + n;
+
+        if (h < polarDeepIndigoLine) return AntichthonBlocks.deepIndigoIce;
+        if (h < polarIndigoLine) return AntichthonBlocks.indigoIce;
+        if (h > polarPeakLine) return AntichthonBlocks.deepDryIce;
+
+        // 中高地带用裂隙噪声让干冰与深层干冰交错，避免一条直线分界
+        float crack = Simplex.noise3d(SEED + 1201, 3, 0.55f, 1f / 1.1f, px, py + 2800f, pz);
+        if (h > 0.40f && crack > 0.10f) return AntichthonBlocks.deepDryIce;
+        return AntichthonBlocks.dryIce;
+    }
+
+    /** 极地过渡带：低处冰层染上靛蓝，高处保持原样。 */
+    private Block polarBlend(Block res, float elev, float px, float py, float pz) {
+        float n = Simplex.noise3d(SEED + 1200, 3, 0.5f, 1f / 2.6f, px, py + 2500f, pz) * 0.04f;
+        float h = elev + n;
+        if (h < polarDeepIndigoLine) return AntichthonBlocks.deepIndigoIce;
+        if (h < polarIndigoLine) return AntichthonBlocks.indigoIce;
+        return res;
+    }
+
+    /**
+     * 高度 + 地板共同决定墙面种类：
+     * 极地冰层随高度切换 深靛 / 靛蓝 / 干冰 / 深层干冰 墙；
+     * 其他地形随高度抬升切换为红岩墙、赤铁矿墙，形成山体与低地的层次。
+     */
+    private Block heightWall(Floor f, float elev) {
+        if (f == null || f.isLiquid || f.wall == null || f.wall == Blocks.air) return null;
+
+        // 特殊地形保持自身墙面，不被岩石墙覆盖
+        if (f == AntichthonBlocks.crimsonCarpet || f == AntichthonBlocks.olivineSand
+                || f == AntichthonBlocks.mirrorMetalFloor || f == AntichthonBlocks.lichen) {
+            return f.wall;
+        }
+        if (f == AntichthonBlocks.deepIndigoIce) return f.wall;
+        if (f == AntichthonBlocks.indigoIce) {
+            return elev < polarDeepIndigoLine ? AntichthonBlocks.deepIndigoIce.wall : f.wall;
+        }
+        if (f == AntichthonBlocks.dryIce || f == AntichthonBlocks.deepDryIce) {
+            if (elev < polarDeepIndigoLine) return AntichthonBlocks.deepIndigoIce.wall;
+            if (elev < polarIndigoLine) return AntichthonBlocks.indigoIce.wall;
+            if (elev < polarPeakLine) return AntichthonBlocks.dryIce.wall;
+            return AntichthonBlocks.deepDryIce.wall;
+        }
+        if (f == AntichthonBlocks.paleMoss || f == AntichthonBlocks.deepPaleMoss) {
+            return elev > 0.58f ? AntichthonBlocks.redRock.wall : f.wall;
+        }
+
+        if (elev > 0.60f) return AntichthonBlocks.hematiteRock.wall;
+        if (elev > 0.45f) return AntichthonBlocks.redRock.wall;
+        if (elev < 0.14f && f == AntichthonBlocks.redSand) return AntichthonBlocks.darkRedSand.wall;
+        return f.wall;
+    }
+
+    /** 最终墙体分层：cells / trimDark / inverseFloodFill 会把墙重置成 floor.wall，这里统一按高度重涂。 */
+    private void applyHeightWalls(Tiles tiles) {
+        int w = tiles.width, h = tiles.height;
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                Tile t = tiles.getn(x, y);
+                if (t == null || t.floor() == null) continue;
+                Block cur = t.block();
+                // 只重涂自然墙，保留绯红墙、遗迹、深板等人工/特殊墙
+                if (cur == null || cur != t.floor().wall) continue;
+                Vec3 pos = sector.rect.project(x, y);
+                Block wall = heightWall(t.floor(), elevation(pos));
+                if (wall != null && wall != cur) t.setBlock(wall);
+            }
         }
     }
 
@@ -512,6 +630,8 @@ public class AntichthonGenerator extends PlanetGenerator {
         applyDarknessWalls(tiles, spawnX, spawnY);
         // 只保留与主空腔（出生点所在区域）连通的空地，其余空腔全部填为墙壁
         inverseFloodFill(tiles.getn(spawnX, spawnY));
+        // 高度分层：按地形高度把自然墙重涂成对应的冰墙 / 岩墙 / 赤铁墙
+        applyHeightWalls(tiles);
         tech();
 
         /* ===== 装饰散布：蘑菇簇 / 石头 / 巨型蘑菇 ===== */

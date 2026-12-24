@@ -56,10 +56,10 @@ public class MirrorSystemPlanets {
         antichthon.defaultEnv = Env.terrestrial;
 
         // 大气与光照
-        // 大气亮度降低 1/3（RGB × 2/3，保持不透明度不变）
-        antichthon.atmosphereColor = Color.valueOf("d89070").mul(2f / 3f).a(1f);
+        // 暖色大气压暗一些，避免太空视角下把极地靛蓝干冰洗成灰白色
+        antichthon.atmosphereColor = Color.valueOf("d89070").mul(0.5f).a(1f);
         antichthon.atmosphereRadIn = 0.02f;
-        antichthon.atmosphereRadOut = 0.28f;
+        antichthon.atmosphereRadOut = 0.20f;
         antichthon.allowLaunchToNumbered = true;
         antichthon.startSector = START_SECTOR;
         antichthon.defaultCore = Blocks.coreShard;
@@ -87,16 +87,16 @@ public class MirrorSystemPlanets {
                 new RingMesh(antichthon)
         );
 
-        // 云层
+        // 云层：压薄并调淡暖色，避免暖云把地表分层（尤其两极靛蓝干冰）全部染成锈色
         Color baseColor = Color.valueOf("d89070");
-        Color c1 = baseColor.cpy().mul(0.9f);
-        c1.a = 0.75f;
-        Color c2 = Color.white.cpy().lerp(baseColor, 0.55f);
-        c2.a = 0.75f;
+        Color c1 = baseColor.cpy().lerp(Color.white, 0.35f);
+        c1.a = 0.16f;
+        Color c2 = Color.white.cpy();
+        c2.a = 0.10f;
 
         antichthon.cloudMeshLoader = () -> new MultiMesh(
-                new HexSkyMesh(antichthon, 11, 0.15f, 0.13f, 6, c1, 2, 0.45f, 0.9f, 0.38f),
-                new HexSkyMesh(antichthon, 1, 0.6f, 0.16f, 6, c2, 2, 0.45f, 1.0f, 0.41f)
+                new HexSkyMesh(antichthon, 11, 0.15f, 0.13f, 6, c1, 2, 0.45f, 0.9f, 0.53f),
+                new HexSkyMesh(antichthon, 1, 0.6f, 0.16f, 6, c2, 2, 0.45f, 1.0f, 0.59f)
         );
 
         // 规则

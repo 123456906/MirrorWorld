@@ -2,12 +2,14 @@ package MirrorWorld.content;
 
 import arc.Events;
 import arc.graphics.Color;
+import mindustry.graphics.MultiPacker;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.TextureRegion;
 import arc.math.geom.Vec3;
 import arc.struct.ObjectSet;
 import arc.util.Timer;
 import arc.util.noise.Simplex;
+import mindustry.content.Items;
 import mindustry.content.StatusEffects;
 import mindustry.game.EventType.Trigger;
 import mindustry.gen.Groups;
@@ -87,6 +89,8 @@ public class AntichthonBlocks {
 
     public static Floor redSand, darkRedSand, rustyGravel, redRock, hematiteRock;
     public static Floor dryIce, deepDryIce, paleMoss, deepPaleMoss, olivineSand, lichen;
+    /** 极地低地的靛蓝干冰 / 深靛干冰：给两极补充冷色层次 */
+    public static Floor indigoIce, deepIndigoIce;
     /** 镜面金属地板：只在极地低地生成，会反射其上的单位外观 */
     public static Floor mirrorMetalFloor;
 
@@ -196,12 +200,17 @@ public class AntichthonBlocks {
         cryoShallow = shallowLiquid("cryo-prism-shallow", cryoPrism, CacheLayer.cryofluid, "b8f4ff80");
 
         redSand = floor("red-sand", "b05a3a", "8a4530", 3);
+        // 红沙可直接被钻头开采出沙子（原版沙子，硬度 0）
+        redSand.itemDrop = Items.sand;
         darkRedSand = floor("dark-red-sand", "8a3a25", "5a2518", 3);
         rustyGravel = floor("rusty-gravel", "9a5a3a", "6a3a25", 3);
         redRock = floor("red-rock", "6a3025", "4a2018", 2);
         hematiteRock = floor("hematite-rock", "4a1a15", "2a0e08", 2);
         dryIce = floor("dry-ice", "d8e4f0", "a8b8c8", 3);
         deepDryIce = floor("deep-dry-ice", "eef4fc", "c8d8e8", 2);
+        // 极地靛蓝干冰：星球地图色单独指定，避免被 createIcons 用贴图中心灰蓝色覆盖
+        indigoIce = floor("indigo-ice", "7d96ff", "5f78e8", 3, new Color(0.14f, 0.48f, 1.00f, 1f));
+        deepIndigoIce = floor("deep-indigo-ice", "5f78e8", "4459c8", 2, new Color(0.07f, 0.28f, 0.95f, 1f));
         paleMoss = floor("pale-moss", "7a8ac8", "5a6a98", 3);
         deepPaleMoss = floor("deep-pale-moss", "5a6a98", "3a4a78", 2);
         olivineSand = floor("olivine-sand", "5a6a4a", "3a4a2a", 2);
@@ -382,7 +391,11 @@ public class AntichthonBlocks {
     /* ================= 工具 ================= */
 
     private static Floor floor(String name, String color, String wallColor, int variants){
-        Floor floor = new Floor(name);
+        return floor(name, color, wallColor, variants, null);
+    }
+
+    private static Floor floor(String name, String color, String wallColor, int variants, Color planetColor){
+        Floor floor = planetColor == null ? new Floor(name) : new MapColorFloor(name, planetColor);
         floor.mapColor.set(Color.valueOf(color));
         floor.variants = variants;
         floor.supportsOverlay = true;
@@ -392,6 +405,22 @@ public class AntichthonBlocks {
         wall.variants = variants;
         floor.wall = wall;
         return floor;
+    }
+
+    /** 地图色独立于贴图中心像素的地板：createIcons 之后重新写回星球视图用的颜色。 */
+    private static class MapColorFloor extends Floor {
+        private final Color planetColor;
+
+        MapColorFloor(String name, Color planetColor){
+            super(name);
+            this.planetColor = planetColor;
+        }
+
+        @Override
+        public void createIcons(MultiPacker packer){
+            super.createIcons(packer);
+            mapColor.set(planetColor);
+        }
     }
 
     private static StaticWall wallFor(String name, String color, int variants){
