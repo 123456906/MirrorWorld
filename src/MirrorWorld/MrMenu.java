@@ -57,7 +57,30 @@ public class MrMenu extends MenuRenderer {
     public static final Color amber = Color.valueOf("ffb35c");
     public static final Color accentDim = Color.valueOf("8a7a54");
     private static final Color bg = Color.valueOf("0a0d12");
-    private static final Color planetFill = Color.valueOf("12161f");
+
+    /* ===== 对地星（Antichthon）配色：与星系界面里的实际星球、Logo 橙色点缀同源 ===== */
+    /** 受光面地表：暖锈橙（介于星球基色 d89070 与 Logo 橙 ffa665 之间） */
+    private static final Color planetLit = Color.valueOf("d88457");
+    /** 背光面：深褐 */
+    private static final Color planetNight = Color.valueOf("2a1a1c");
+    /** 六边形地块：深锈色 / 钢蓝色（对应星系界面里的锈色与灰蓝六边形地表） */
+    private static final Color tileRust = Color.valueOf("8c4a2b");
+    private static final Color tileSlate = Color.valueOf("566070");
+    /** 大气辉光：暖橙外晕 */
+    private static final Color atmo = Color.valueOf("e89668");
+    /** 受光描边 / 受光面提亮 */
+    private static final Color rimLight = Color.valueOf("ffc79e");
+    /** 人造星环：内缘亮 → 外缘暗，与 RingMesh 的 ffe9b0 → d9c48f 一致 */
+    private static final Color ringInner = Color.valueOf("ffe9b0");
+    private static final Color ringOuter = Color.valueOf("d9c48f");
+    /** 区块标记：占领 / 未占领 */
+    private static final Color markBase = Color.valueOf("d0562c");
+    private static final Color markIdle = Color.valueOf("2a303b");
+    private static final Color markIdleLine = Color.valueOf("8a5a48");
+    /** 光源方位角（右上 35°）：星环阴影与晨昏线共用 */
+    private static final float LIGHT_AZ = 35f;
+
+    private static final FloatSeq clipA = new FloatSeq(), clipB = new FloatSeq();
 
     /** 行星自转角（度）——由渲染器与交互层共享 */
     static float spin = 0f;
@@ -190,32 +213,80 @@ public class MrMenu extends MenuRenderer {
         // 远半环（画在行星后面）
         ringBand(px, py, pr, cosR, sinR, s, true, alpha);
 
-        // 行星本体：12 边形晶体盘 + 边缘光（几何风，无圆角）
+        // 大气辉光：暖桃色外晕 + 贴近地表的淡色内晕（与星系界面的大气同色）
         Blending prev = Draw.getBlend();
         Draw.blend(Blending.additive);
-        Fill.light(px, py, 36, pr * 1.7f, Tmp.c1.set(accent).a(0.10f * alpha), Color.clear);
+        Fill.light(px, py, 40, pr * 1.95f, Tmp.c1.set(atmo).a(0.24f * alpha), Color.clear);
+        Fill.light(px, py, 40, pr * 1.30f, Tmp.c1.set(rimLight).a(0.12f * alpha), Color.clear);
         Draw.blend(prev);
-        Draw.color(Tmp.c1.set(planetFill).a(0.96f * alpha));
+
+        // 本体：受光面 12 边形晶体盘
+        Draw.color(Tmp.c1.set(planetLit).a(alpha));
         Fill.poly(px, py, 12, pr, 0f);
-        // 自转斑块：伪大陆随 spinAngle 移动，球缘淡出
+
+        // 晨昏线：背光半面分三段压暗，受光边缘分两段提亮，过渡柔和但保持几何感
+        for(int k = 0; k < 3; k++){
+            fillHalf(px, py, pr, -0.22f + k * 0.17f,
+                    Tmp.c1.set(planetNight).a((0.24f + k * 0.07f) * alpha), false);
+        }
+        for(int k = 0; k < 2; k++){
+            fillHalf(px, py, pr, 0.42f + k * 0.22f,
+                    Tmp.c1.set(rimLight).a((0.10f + k * 0.06f) * alpha), true);
+        }
+
+        // 六边形地块：随 spinAngle 自转，背面与背光面淡出
         drawContinents(px, py, pr, spinAngle, alpha);
 
-        Draw.color(accent, 0.65f * alpha);
+        // 边缘：受光描边 + 内部错位轮廓
+        Draw.color(rimLight, 0.85f * alpha);
         Lines.stroke(2f * s);
         Lines.poly(px, py, 12, pr, 0f);
-        // 内部 12 边形高光轮廓（旋转 15° 错位）
-        Draw.color(accentPale, 0.22f * alpha);
+        Draw.color(Color.white, 0.14f * alpha);
         Lines.stroke(1.2f * s);
-        Lines.poly(px, py, 12, pr * 0.82f, 15f);
+        Lines.poly(px, py, 12, pr * 0.84f, 15f);
 
         // 近半环（前景）
         ringBand(px, py, pr, cosR, sinR, s, false, alpha);
         Draw.reset();
     }
 
-    /** 自转的伪大陆斑块：经纬均布，随 spinAngle 移动，背面不画。 */
+    /** 用一条垂直于光源方向的截线（相对圆心偏移 offset·半径）裁剪 12 边形，填充背光半面（lit=false）或受光半面（lit=true）。 */
+    private static void fillHalf(float cx, float cy, float pr, float offset, Color color, boolean lit){
+        clipA.clear();
+        for(int i = 0; i < 12; i++){
+            float a = i * 30f;
+            clipA.add(cx + Mathf.cosDeg(a) * pr, cy + Mathf.sinDeg(a) * pr);
+        }
+
+        float sign = lit ? -1f : 1f;
+        float nx = Mathf.cosDeg(LIGHT_AZ) * sign, ny = Mathf.sinDeg(LIGHT_AZ) * sign;
+        float lim = offset * pr * sign;
+        clipB.clear();
+        int n = clipA.size / 2;
+        for(int i = 0; i < n; i++){
+            int j = (i + 1) % n;
+            float ax = clipA.get(i * 2), ay = clipA.get(i * 2 + 1);
+            float bx = clipA.get(j * 2), by = clipA.get(j * 2 + 1);
+            float da = (ax - cx) * nx + (ay - cy) * ny - lim;
+            float db = (bx - cx) * nx + (by - cy) * ny - lim;
+            boolean ina = da <= 0f, inb = db <= 0f;
+            if(ina) clipB.add(ax, ay);
+            if(ina != inb){
+                float t = da / (da - db);
+                clipB.add(ax + (bx - ax) * t, ay + (by - ay) * t);
+            }
+        }
+
+        if(clipB.size >= 6){
+            Draw.color(color);
+            Fill.poly(clipB);
+        }
+    }
+
+    /** 自转的六边形地块：经纬均布，随 spinAngle 移动，背面不画，背光面变暗，边缘不越出本体。 */
     private static void drawContinents(float px, float py, float pr, float spinAngle, float alpha){
-        for(int i = 0; i < 14; i++){
+        float nx = Mathf.cosDeg(LIGHT_AZ), ny = Mathf.sinDeg(LIGHT_AZ);
+        for(int i = 0; i < 22; i++){
             int seed = Mathf.randomSeed(i * 7919 + 13, 0, 1000);
             float lon = i * 137.5f;
             float lat = Mathf.sinDeg(i * 67f + 11f) * 55f;
@@ -224,32 +295,42 @@ public class MrMenu extends MenuRenderer {
 
             float cx = px + pr * cl * Mathf.cosDeg(lat);
             float cy = py + pr * Mathf.sinDeg(lat);
-            float size = pr * (0.14f + (seed % 7) * 0.03f) * Mathf.clamp(cl + 0.35f);
+            float size = pr * (0.15f + (seed % 7) * 0.03f) * Mathf.clamp(cl + 0.35f);
 
-            Draw.color(accentDim, (0.16f + 0.10f * cl) * alpha);
-            Fill.quad(
-                    cx - size, cy - size * 0.55f,
-                    cx - size * 0.4f, cy + size * 0.6f,
-                    cx + size, cy + size * 0.35f,
-                    cx + size * 0.45f, cy - size * 0.7f);
+            // 贴近球缘时收缩，保证地块不越出本体轮廓
+            float dist = (float)Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py));
+            size = Math.min(size, (pr * 0.97f - dist) * 1.05f);
+            if(size <= pr * 0.03f) continue;
+
+            // 越靠近背光面越暗
+            float day = Mathf.clamp(0.5f + 0.5f * ((cx - px) * nx + (cy - py) * ny) / pr, 0f, 1f);
+            boolean slate = i % 3 == 1;
+            float a = (slate ? 0.58f : 0.52f) * (0.55f + 0.45f * cl) * (0.35f + 0.65f * day) * alpha;
+            Draw.color(slate ? tileSlate : tileRust, a);
+            Fill.poly(cx, cy, 6, size, 0f);
+            // 六边形描边：呼应星系界面的六边形地表网格
+            Lines.stroke(1f * Scl.scl(1f));
+            Draw.color(rimLight, 0.20f * (0.4f + 0.6f * day) * alpha);
+            Lines.poly(cx, cy, 6, size, 0f);
         }
         Draw.reset();
     }
 
-    /** 木星式立体环带：内尘环 / 主环 / 外环三层 + 高光缘线，far=true 画远半环。 */
+    /** 木星式立体环带：内尘环 / 主环 / 外环三层 + 高光缘线，far=true 画远半环（环面底面，更暗）。 */
     private static void ringBand(float px, float py, float pr, float cosR, float sinR, float s, boolean far, float alpha){
-        // 层定义：{内半径系数, 外半径系数, 亮度}——整体加大，且与行星拉开明显距离
+        // 层定义与 RingMesh 的半径一致：{内半径系数, 外半径系数, 峰值亮度, 边缘亮度}
         float[][] bands = {
-                {1.28f, 1.46f, 0.30f},   // 内尘环
-                {1.46f, 1.92f, 0.85f},   // 主环
-                {2.00f, 2.24f, 0.22f}    // 外环
+                {1.28f, 1.46f, 0.50f, 0.30f},   // 内尘环
+                {1.46f, 1.92f, 1.00f, 0.55f},   // 主环
+                {2.00f, 2.24f, 0.38f, 0.18f}    // 外环
         };
         int segs = 64;
         Lines.stroke(1f * s);
 
-        for(float[] band : bands){
+        for(int li = 0; li < bands.length; li++){
+            float[] band = bands[li];
             float rin = pr * band[0], rout = pr * band[1];
-            float bright = band[2];
+            float peak = band[2], edge = band[3];
 
             for(int i = 0; i < segs; i++){
                 float a0 = i / (float)segs * 360f, a1 = (i + 1) / (float)segs * 360f;
@@ -260,26 +341,38 @@ public class MrMenu extends MenuRenderer {
                 int seed = Mathf.randomSeed(Pack2(i, 7, 3), 0, 1000);
                 if(seed % 11 == 0) continue; // 人造环的空缺段
 
-                float depth = Mathf.clamp(0.35f + 0.65f * Math.abs(Mathf.sinDeg(am)));
+                // 与 RingMesh 相同的圆周细微起伏
+                float wobble = 0.86f + 0.14f * Mathf.sinDeg(am * 13f + li * 71f);
+                float depth = Mathf.clamp(0.60f + 0.40f * Math.abs(Mathf.sinDeg(am)));
                 // 背阳阴影：光源在右上（方位 35°），阴影弧带位于对侧 215° 方位，±85° 平滑过渡
                 float da = Angles.angleDist(am, 215f);
                 float st = Mathf.clamp(da / 85f, 0f, 1f);
                 float shadow = 0.20f + 0.80f * st * st * (3f - 2f * st);
-                // 主环段偶发琥珀面板，配合淡黄主题
-                Color col = (band[2] > 0.5f && seed % 13 == 5) ? amber : accent;
-                Draw.color(col, bright * depth * (far ? 0.4f : 0.85f) * shadow * alpha);
+                float face = far ? 0.42f : 0.90f;
 
-                float ix0 = Mathf.cosDeg(a0) * rin, iy0 = Mathf.sinDeg(a0) * rin * 0.42f;
-                float ix1 = Mathf.cosDeg(a1) * rin, iy1 = Mathf.sinDeg(a1) * rin * 0.42f;
-                float ox0 = Mathf.cosDeg(a0) * rout, oy0 = Mathf.sinDeg(a0) * rout * 0.42f;
-                float ox1 = Mathf.cosDeg(a1) * rout, oy1 = Mathf.sinDeg(a1) * rout * 0.42f;
+                float ca0 = Mathf.cosDeg(a0), sa0 = Mathf.sinDeg(a0) * 0.42f;
+                float ca1 = Mathf.cosDeg(a1), sa1 = Mathf.sinDeg(a1) * 0.42f;
 
-                float x1 = px + ix0 * cosR - iy0 * sinR, y1 = py + ix0 * sinR + iy0 * cosR;
-                float x2 = px + ix1 * cosR - iy1 * sinR, y2 = py + ix1 * sinR + iy1 * cosR;
-                float x3 = px + ox1 * cosR - oy1 * sinR, y3 = py + ox1 * sinR + oy1 * cosR;
-                float x4 = px + ox0 * cosR - oy0 * sinR, y4 = py + ox0 * sinR + oy0 * cosR;
+                // 径向分两段：内缘亮、外缘暗，复刻 RingMesh 的径向渐变
+                for(int h = 0; h < 2; h++){
+                    float f0 = h * 0.5f, f1 = f0 + 0.5f, fm = f0 + 0.25f;
+                    float r0 = Mathf.lerp(rin, rout, f0), r1 = Mathf.lerp(rin, rout, f1);
+                    float b = Mathf.lerp(peak, edge, fm) * wobble;
+                    Draw.color(Tmp.c1.set(ringInner).lerp(ringOuter, fm),
+                            Mathf.clamp(b * depth * face * shadow * alpha));
 
-                Fill.quad(x1, y1, x2, y2, x3, y3, x4, y4);
+                    float ix0 = ca0 * r0, iy0 = sa0 * r0;
+                    float ix1 = ca1 * r0, iy1 = sa1 * r0;
+                    float ox0 = ca0 * r1, oy0 = sa0 * r1;
+                    float ox1 = ca1 * r1, oy1 = sa1 * r1;
+
+                    float x1 = px + ix0 * cosR - iy0 * sinR, y1 = py + ix0 * sinR + iy0 * cosR;
+                    float x2 = px + ix1 * cosR - iy1 * sinR, y2 = py + ix1 * sinR + iy1 * cosR;
+                    float x3 = px + ox1 * cosR - oy1 * sinR, y3 = py + ox1 * sinR + oy1 * cosR;
+                    float x4 = px + ox0 * cosR - oy0 * sinR, y4 = py + ox0 * sinR + oy0 * cosR;
+
+                    Fill.quad(x1, y1, x2, y2, x3, y3, x4, y4);
+                }
             }
 
             // 环缘高光线（立体感）
@@ -290,7 +383,7 @@ public class MrMenu extends MenuRenderer {
                 float ex = Mathf.cosDeg(a) * rad, ey = Mathf.sinDeg(a) * radY;
                 pts.add(px + ex * cosR - ey * sinR, py + ex * sinR + ey * cosR);
             }
-            Draw.color(accentPale, (far ? 0.12f : 0.4f) * alpha);
+            Draw.color(ringInner, (far ? 0.14f : 0.45f) * alpha);
             Lines.polyline(pts, false);
         }
         Draw.reset();
@@ -830,14 +923,14 @@ public class MrMenu extends MenuRenderer {
                 float alpha = Mathf.clamp((cl - 0.14f) * 1.4f) * 0.95f * markAlpha;
                 if(base){
                     float pulse = 0.75f + 0.25f * Mathf.absin(Time.time + mark[0], 2.4f, 1f);
-                    Draw.color(amber, alpha * pulse);
+                    Draw.color(markBase, alpha * pulse);
                     Fill.square(sx, sy, 5.2f * s, 45f);
-                    Draw.color(accentPale, alpha * 0.8f);
+                    Draw.color(Color.white, alpha * 0.9f);
                     Lines.square(sx, sy, 8.4f * s, 0f);
                 }else{
-                    Draw.color(Color.gray, alpha * 0.8f);
+                    Draw.color(markIdle, alpha * 0.85f);
                     Fill.square(sx, sy, 3.4f * s, 0f);
-                    Draw.color(accentDim, alpha * 0.55f);
+                    Draw.color(markIdleLine, alpha * 0.6f);
                     Lines.square(sx, sy, 5f * s, 0f);
                 }
             }
