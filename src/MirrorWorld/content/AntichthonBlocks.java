@@ -208,9 +208,9 @@ public class AntichthonBlocks {
         hematiteRock = floor("hematite-rock", "4a1a15", "2a0e08", 2);
         dryIce = floor("dry-ice", "d8e4f0", "a8b8c8", 3);
         deepDryIce = floor("deep-dry-ice", "eef4fc", "c8d8e8", 2);
-        // 极地靛蓝干冰：星球地图色单独指定，避免被 createIcons 用贴图中心灰蓝色覆盖
-        indigoIce = floor("indigo-ice", "7d96ff", "5f78e8", 3, new Color(0.14f, 0.48f, 1.00f, 1f));
-        deepIndigoIce = floor("deep-indigo-ice", "5f78e8", "4459c8", 2, new Color(0.07f, 0.28f, 0.95f, 1f));
+        // 极地靛蓝干冰：干冰本身偏白，只带一点浅靛蓝；星球地图色单独指定，避免被 createIcons 覆盖
+        indigoIce = floor("indigo-ice", "a8b2d8", "8c98be", 3, new Color(0.58f, 0.68f, 1.00f, 1f));
+        deepIndigoIce = floor("deep-indigo-ice", "8e9ac8", "7784b5", 2, new Color(0.45f, 0.56f, 0.96f, 1f));
         paleMoss = floor("pale-moss", "7a8ac8", "5a6a98", 3);
         deepPaleMoss = floor("deep-pale-moss", "5a6a98", "3a4a78", 2);
         olivineSand = floor("olivine-sand", "5a6a4a", "3a4a2a", 2);

@@ -102,8 +102,8 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     @Override
     public float getHeight(Vec3 pos) {
-        // 用综合高度代替旧的高度，让星球表面也有山脊起伏
-        float h = elevation(pos);
+        // 星球网格只用平滑的大陆高度；elevation 里的高频山脊会把表面挤出尖刺
+        float h = rawHeight(pos);
         return Math.max(h, 2.0f / marsArr[0].length);
     }
 
@@ -112,8 +112,8 @@ public class AntichthonGenerator extends PlanetGenerator {
         try {
             Block block = getBlock(pos, true);
             if (block != null) {
-                // 高度明暗：低地略暗、高地提亮，让星球远景也有层次
-                float shade = 0.88f + 0.24f * elevation(pos);
+                // 高度明暗：低地略暗、高地提亮，用平滑高度避免星球表面出现噪点
+                float shade = 0.88f + 0.24f * rawHeight(pos);
                 out.set(block.mapColor).mul(shade);
                 if (block instanceof Floor && ((Floor) block).liquidDrop != null) {
                     out.mul(0.7f);
