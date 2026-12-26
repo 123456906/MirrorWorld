@@ -93,11 +93,12 @@ public class MirrorSystemPlanets {
                 new RingMesh(antichthon)
         );
 
-        // 云层：与原版 Serpulo 一致（双层、alpha 0.75），颜色改为接近中性的暖白，
-        // 不再用浓暖色把整颗星球染橙，也让极地浅靛蓝冰盖能透出来
-        Color c1 = Color.valueOf("e4d8d4");
+        // 云层：与原版 Serpulo 一致（双层、alpha 0.75 保证清晰），
+        // 颜色改为偏暗的暖灰褐 / 米棕：不再接近纯白，也不会把整颗星球染橙，
+        // 同时让极地浅靛蓝冰盖能透出来
+        Color c1 = Color.valueOf("a0887a");
         c1.a = 0.75f;
-        Color c2 = Color.valueOf("f2efef");
+        Color c2 = Color.valueOf("c0aa9c");
         c2.a = 0.75f;
 
         antichthon.cloudMeshLoader = () -> new MultiMesh(

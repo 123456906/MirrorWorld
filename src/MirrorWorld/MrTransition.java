@@ -133,10 +133,11 @@ public final class MrTransition {
             if(flight > 0.002f){
                 float move = Interp.smooth2.apply(Mathf.clamp(p / 0.92f, 0f, 1f));
                 float[] m = MrMenu.planetMetrics(w, h);
-                float startR = Math.min(w, h) * MrBoot.STAR_SCALE;
-                float cx = Mathf.lerp(w / 2f, m[0], move);
-                float cy = Mathf.lerp(h / 2f, m[1], move);
-                float cr = Mathf.lerp(startR, m[2], move);
+                // 起点与加载页 A 星完全一致（同一套布局计算）
+                float[] start = MrBoot.starLayout(w, h, s);
+                float cx = Mathf.lerp(start[0], m[0], move);
+                float cy = Mathf.lerp(start[1], m[1], move);
+                float cr = Mathf.lerp(start[2], m[2], move);
 
                 // 取最短角度差，落位时与主界面星体自转无缝衔接
                 float from = loadSpin;

@@ -135,12 +135,12 @@ public class MrMenu extends MenuRenderer {
 
         /* 4. 极淡的 45° 全屏网格 */
         float gap2 = 110f * s;
-        Lines.stroke(1f * s);
-        Draw.color(accent, 0.030f);
+        Lines.stroke(1.6f * s);
+        Draw.color(accent, 0.034f);
         for(float x = -h; x < w + h; x += gap2){
             Lines.line(x, 0f, x + h, h);
         }
-        Draw.color(accent, 0.018f);
+        Draw.color(accent, 0.022f);
         for(float x = -h; x < w + h; x += gap2){
             Lines.line(x, h, x + h, 0f);
         }
@@ -201,11 +201,11 @@ public class MrMenu extends MenuRenderer {
         drawContinents(px, py, pr, spinAngle, alpha);
 
         Draw.color(accent, 0.65f * alpha);
-        Lines.stroke(2f * s);
+        Lines.stroke(Math.max(3.6f * s, pr * 0.032f));
         Lines.poly(px, py, 12, pr, 0f);
         // 内部 12 边形高光轮廓（旋转 15° 错位）
         Draw.color(accentPale, 0.22f * alpha);
-        Lines.stroke(1.2f * s);
+        Lines.stroke(Math.max(2.4f * s, pr * 0.02f));
         Lines.poly(px, py, 12, pr * 0.82f, 15f);
 
         // 近半环（前景）
@@ -245,7 +245,7 @@ public class MrMenu extends MenuRenderer {
                 {2.00f, 2.24f, 0.22f}    // 外环
         };
         int segs = 64;
-        Lines.stroke(1f * s);
+        Lines.stroke(Math.max(2.6f * s, pr * 0.02f));
 
         for(float[] band : bands){
             float rin = pr * band[0], rout = pr * band[1];
@@ -694,19 +694,19 @@ public class MrMenu extends MenuRenderer {
                 // 柔和暖色光晕（加色径向）
                 MrFx.glowBloom(rx, ry, 30f * s, MrFx.darkYellow, 0.22f * fade * appear);
 
-                // 主环：白色细环向外扩散
+                // 主环：白色粗环向外扩散
                 Draw.color(Color.white, 0.7f * fade * appear);
-                Lines.stroke((2.2f * fade + 0.3f) * s);
+                Lines.stroke((3f * fade + 0.5f) * s);
                 Lines.circle(rx, ry, r);
 
-                // 内环：暖金细环
+                // 内环：暖金粗环
                 Draw.color(MrFx.darkYellow, 0.5f * fade * appear);
-                Lines.stroke((1.4f * fade + 0.2f) * s);
+                Lines.stroke((2f * fade + 0.35f) * s);
                 Lines.circle(rx, ry, r * 0.58f);
 
                 // 中心白点
                 Draw.color(Color.white, 0.8f * fade * appear);
-                Fill.circle(rx, ry, 1.8f * fade * s + 0.3f);
+                Fill.circle(rx, ry, 2.4f * fade * s + 0.4f);
             }catch(Throwable ignored){
             }
             Draw.reset();
@@ -811,7 +811,7 @@ public class MrMenu extends MenuRenderer {
 
             float[] m = planetMetrics(w, h);
             float px = m[0], py = m[1], pr = m[2];
-            Lines.stroke(1.2f * s);
+            Lines.stroke(2f * s);
 
             int captured = 0;
             for(float[] mark : sectorMarks){
@@ -831,14 +831,14 @@ public class MrMenu extends MenuRenderer {
                 if(base){
                     float pulse = 0.75f + 0.25f * Mathf.absin(Time.time + mark[0], 2.4f, 1f);
                     Draw.color(amber, alpha * pulse);
-                    Fill.square(sx, sy, 5.2f * s, 45f);
+                    Fill.square(sx, sy, 5.6f * s, 45f);
                     Draw.color(accentPale, alpha * 0.8f);
-                    Lines.square(sx, sy, 8.4f * s, 0f);
+                    Lines.square(sx, sy, 9.6f * s, 0f);
                 }else{
                     Draw.color(Color.gray, alpha * 0.8f);
-                    Fill.square(sx, sy, 3.4f * s, 0f);
+                    Fill.square(sx, sy, 3.8f * s, 0f);
                     Draw.color(accentDim, alpha * 0.55f);
-                    Lines.square(sx, sy, 5f * s, 0f);
+                    Lines.square(sx, sy, 6.6f * s, 0f);
                 }
             }
             Draw.reset();
@@ -865,14 +865,14 @@ public class MrMenu extends MenuRenderer {
         float appear = MrTransition.buttonAlpha();
         if(appear <= 0.01f) return;
         float m = 22f * s, len = 58f * s, cut = len * 0.35f;
-        Lines.stroke(2f * s);
+        Lines.stroke(3f * s);
         Draw.color(accent, 0.55f * appear);
         //右上角与右下角括号（避开左侧按钮面板）
         corner(w - m, h - m, len, cut, -1, -1);
         corner(w - m, m, len, cut, -1, 1);
         //右下斜线组
         Draw.color(accent, 0.30f * appear);
-        Lines.stroke(1.4f * s);
+        Lines.stroke(2.2f * s);
         float bx = w - m - len - 40f * s, by = m + 4f * s;
         for(int i = 0; i < 3; i++){
             Lines.line(bx + i * 16f * s, by, bx + i * 16f * s + 44f * s, by + 44f * s);

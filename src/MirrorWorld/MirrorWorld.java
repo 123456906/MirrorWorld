@@ -74,8 +74,9 @@ public class MirrorWorld extends Mod {
         // 注册世界处理器的新字段：对话框（dialog open / dialog stop）
         MrLogicDialog.install();
 
-        // 反射接管加载画面：MrBoot 继承原版 LoadRenderer，完全保留原版画面与配色，
-        // 仅叠加居中放大的 A 星矢量图，并在加载完成后交给 MrTransition 做丝滑过渡。
+        // 反射接管加载画面：MrBoot 继承原版 LoadRenderer，复制原版绘制代码后改造——
+        // 保留原版画面与配色，按计算好的空白区域放置 A 星矢量图（不挡进度条），
+        // 加载完成后把整屏快照交给 MrTransition 做丝滑过渡。
         // mod 构造器运行在资源加载线程（无当前 GL 上下文），而 LoadRenderer
         // 构造时就会编译着色器，因此切回主线程后再替换。
         Core.app.post(this::swapLoadingScreen);
@@ -103,6 +104,7 @@ public class MirrorWorld extends Mod {
             MrFxGlow.init();
             MrTransition.init();
             installAntichthonIcon();
+            removeStartupFade();
             MrMenu.install();
             MrMenu.installDeco();
             installResearchDialog();
@@ -125,6 +127,28 @@ public class MirrorWorld extends Mod {
                 });
             }
         });
+    }
+
+    /**
+     * 移除原版启动黑幕：UI.build() 会在 Core.scene.root 最上层加一个 FadeInFragment，
+     * 从加载结束第一帧起用 40 帧把纯黑遮罩淡出。它盖在菜单与我们的加载页快照之上，
+     * 造成加载页切主菜单时先黑一下再显示动画。加载页 → 主界面的过渡已由
+     * {@link MrTransition} 负责，这里直接把这个黑幕元素摘掉。
+     */
+    private void removeStartupFade() {
+        try {
+            if (Core.scene == null || Core.scene.root == null) return;
+            Seq<Element> children = Core.scene.root.getChildren();
+            for (int i = children.size - 1; i >= 0; i--) {
+                Element e = children.get(i);
+                if (e != null && e.getClass().getName().contains("FadeInFragment")) {
+                    e.remove();
+                }
+            }
+            Log.info("[MirrorWorld] startup fade overlay removed");
+        } catch (Throwable t) {
+            Log.err("[MirrorWorld] startup fade removal failed: " + t);
+        }
     }
 
     /** 用自定义贴图替换安通提克（A星）在星图星球列表中的图标。 */
