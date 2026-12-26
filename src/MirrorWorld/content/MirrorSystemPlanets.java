@@ -1,6 +1,7 @@
 package MirrorWorld.content;
 
 import arc.graphics.Color;
+import arc.math.Mathf;
 import arc.util.Log;
 import mindustry.Vars;
 import mindustry.content.Blocks;
@@ -56,8 +57,13 @@ public class MirrorSystemPlanets {
         antichthon.defaultEnv = Env.terrestrial;
 
         // 大气与光照
-        // 与原版一致：暖色大气，内外半径 0.02 / 0.28
-        antichthon.atmosphereColor = Color.valueOf("d89070").mul(2f / 3f).a(1f);
+        // 暖色大气降低饱和（减半），保留暖色光晕但不再把整颗星球染成刺眼的橙色
+        Color atmo = Color.valueOf("d89070");
+        float atmoLum = atmo.r * 0.2126f + atmo.g * 0.7152f + atmo.b * 0.0722f;
+        atmo.r = Mathf.lerp(atmo.r, atmoLum, 0.5f);
+        atmo.g = Mathf.lerp(atmo.g, atmoLum, 0.5f);
+        atmo.b = Mathf.lerp(atmo.b, atmoLum, 0.5f);
+        antichthon.atmosphereColor = atmo.mul(2f / 3f).a(1f);
         antichthon.atmosphereRadIn = 0.02f;
         antichthon.atmosphereRadOut = 0.28f;
         antichthon.allowLaunchToNumbered = true;
@@ -87,11 +93,11 @@ public class MirrorSystemPlanets {
                 new RingMesh(antichthon)
         );
 
-        // 云层：与原版 Serpulo 一致（双层、alpha 0.75），保持云朵清晰
-        Color baseColor = Color.valueOf("d89070");
-        Color c1 = baseColor.cpy().mul(0.9f);
+        // 云层：与原版 Serpulo 一致（双层、alpha 0.75），颜色改为接近中性的暖白，
+        // 不再用浓暖色把整颗星球染橙，也让极地浅靛蓝冰盖能透出来
+        Color c1 = Color.valueOf("e4d8d4");
         c1.a = 0.75f;
-        Color c2 = baseColor.cpy().lerp(Color.white, 0.55f);
+        Color c2 = Color.valueOf("f2efef");
         c2.a = 0.75f;
 
         antichthon.cloudMeshLoader = () -> new MultiMesh(

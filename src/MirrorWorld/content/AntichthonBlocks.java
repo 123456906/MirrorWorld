@@ -88,6 +88,8 @@ public class AntichthonBlocks {
     public static Floor cryoShallow, cryoDeep;
 
     public static Floor redSand, darkRedSand, rustyGravel, redRock, hematiteRock;
+    /** 冰盖外缘的霜覆红沙：红沙与干冰的过渡色，避免暖橙与冷蓝硬切 */
+    public static Floor frostedSand;
     public static Floor dryIce, deepDryIce, paleMoss, deepPaleMoss, olivineSand, lichen;
     /** 极地低地的靛蓝干冰 / 深靛干冰：给两极补充冷色层次 */
     public static Floor indigoIce, deepIndigoIce;
@@ -206,11 +208,12 @@ public class AntichthonBlocks {
         rustyGravel = floor("rusty-gravel", "9a5a3a", "6a3a25", 3);
         redRock = floor("red-rock", "6a3025", "4a2018", 2);
         hematiteRock = floor("hematite-rock", "4a1a15", "2a0e08", 2);
+        frostedSand = floor("frosted-sand", "b68d84", "b28a82", 3);
         dryIce = floor("dry-ice", "d8e4f0", "a8b8c8", 3);
         deepDryIce = floor("deep-dry-ice", "eef4fc", "c8d8e8", 2);
-        // 极地靛蓝干冰：干冰本身偏白，只带一点浅靛蓝；星球地图色单独指定，避免被 createIcons 覆盖
-        indigoIce = floor("indigo-ice", "a8b2d8", "8c98be", 3, new Color(0.58f, 0.68f, 1.00f, 1f));
-        deepIndigoIce = floor("deep-indigo-ice", "8e9ac8", "7784b5", 2, new Color(0.45f, 0.56f, 0.96f, 1f));
+        // 极地靛蓝干冰：干冰本身偏白，只带一点很淡的靛蓝；星球地图色单独指定，避免被 createIcons 覆盖
+        indigoIce = floor("indigo-ice", "bcc2d6", "a1a9be", 3, new Color(0.79f, 0.84f, 1.00f, 1f));
+        deepIndigoIce = floor("deep-indigo-ice", "aab1cc", "929bb5", 2, new Color(0.705f, 0.76f, 0.96f, 1f));
         paleMoss = floor("pale-moss", "7a8ac8", "5a6a98", 3);
         deepPaleMoss = floor("deep-pale-moss", "5a6a98", "3a4a78", 2);
         olivineSand = floor("olivine-sand", "5a6a4a", "3a4a2a", 2);

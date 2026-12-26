@@ -115,6 +115,11 @@ public class AntichthonGenerator extends PlanetGenerator {
                 // 高度明暗：低地略暗、高地提亮，用平滑高度避免星球表面出现噪点
                 float shade = 0.88f + 0.24f * rawHeight(pos);
                 out.set(block.mapColor).mul(shade);
+                // 星球远景整体略降饱和，缓和暖橙红沙与冷蓝冰盖的对比
+                float lum = out.r * 0.2126f + out.g * 0.7152f + out.b * 0.0722f;
+                out.r = Mathf.lerp(out.r, lum, 0.20f);
+                out.g = Mathf.lerp(out.g, lum, 0.20f);
+                out.b = Mathf.lerp(out.b, lum, 0.20f);
                 if (block instanceof Floor && ((Floor) block).liquidDrop != null) {
                     out.mul(0.7f);
                     out.a = 1.0f;
@@ -204,6 +209,13 @@ public class AntichthonGenerator extends PlanetGenerator {
             } else if (res == AntichthonBlocks.dryIce || res == AntichthonBlocks.deepDryIce) {
                 // 极地过渡带（0.45 至冰盖线）：低地冰层同样染上靛蓝，与两极连成层次
                 res = polarBlend(res, elev, px, py, pz);
+            }
+
+            // ===== 霜覆过渡带：冰盖外缘用霜覆红沙衔接暖色地表与冷色冰盖，避免橙蓝硬切 =====
+            if (absLat > polarLatLine - 0.11f && res.asFloor() != null && !res.asFloor().isLiquid
+                    && res != AntichthonBlocks.indigoIce && res != AntichthonBlocks.deepIndigoIce) {
+                float frostNoise = Simplex.noise3d(SEED + 4040, 3, 0.55f, 1f / 1.5f, px, py + 1800f, pz) * 0.04f;
+                if (absLat + frostNoise > polarLatLine - 0.09f) res = AntichthonBlocks.frostedSand;
             }
 
             if (absLat < 0.28f) {
