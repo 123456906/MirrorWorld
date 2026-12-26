@@ -100,7 +100,9 @@ public class MrWorldLight{
 
     private static void update(){
         try{
-            if(Vars.state == null || !Vars.state.isPlaying() || Vars.headless || Vars.player == null){
+            // 注意：暂停时 isPlaying() 为 false（暂停菜单/空格暂停），但世界仍在渲染，
+            // 这里用 isGame() 判断，保证暂停时环境色与单位影子不会消失
+            if(Vars.state == null || !Vars.state.isGame() || Vars.state.isEditor() || Vars.headless || Vars.player == null){
                 deactivate();
                 return;
             }
