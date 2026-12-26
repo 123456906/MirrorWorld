@@ -116,7 +116,10 @@ public class MirrorSystemPlanets {
         // 规则
         antichthon.ruleSetter = r -> {
             r.waveTeam = Team.crux;
-            // 玩家默认队伍：白队（PrecursorTeam）
+            // 玩家默认队伍：白队（PrecursorTeam）。
+            // 第一关地图里的核心/建筑保存为白队，而 FileMapGenerator 生成时会校验
+            // defaultTeam 是否有核心，因此生成阶段必须保持白队；
+            // 进入第一关世界后由 MirrorWorld.enforceFirstLevelYellowTeam() 把白队建筑/单位强制转为黄队。
             r.defaultTeam = PrecursorTeam.get();
             r.waves = true;
             r.fire = false;
@@ -148,8 +151,7 @@ public class MirrorSystemPlanets {
         mandateOfHeaven.difficulty = 3f;
         mandateOfHeaven.rules = r -> {
             // 地图文件已经带入 spawns / 地形规则，这里只补齐阵营与镜界环境规则
-            // 第一关玩家队伍为黄队（Team.sharded）；其它区块仍由 antichthon.ruleSetter 设为白队
-            r.defaultTeam = Team.sharded;
+            // 第一关开局后由 MirrorWorld.enforceFirstLevelYellowTeam() 统一把白队转为黄队
             r.waveTeam = Team.crux;
             r.waves = true;
             r.fire = false;

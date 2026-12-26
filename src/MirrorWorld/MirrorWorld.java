@@ -34,9 +34,14 @@ import mindustry.Vars;
 import mindustry.content.Planets;
 import mindustry.ctype.UnlockableContent;
 import mindustry.game.EventType.*;
+import mindustry.game.Team;
 import mindustry.gen.Building;
+import mindustry.gen.Call;
+import mindustry.gen.Groups;
 import mindustry.gen.Icon;
+import mindustry.gen.Player;
 import mindustry.gen.Unit;
+import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
 import mindustry.graphics.Pal;
 import mindustry.mod.*;
 import mindustry.type.Planet;
@@ -81,7 +86,14 @@ public class MirrorWorld extends Mod {
         // 构造时就会编译着色器，因此切回主线程后再替换。
         Core.app.post(this::swapLoadingScreen);
 
-        Events.on(WorldLoadEvent.class, e -> spawnPendingWarp());
+        Events.on(WorldLoadEvent.class, e -> {
+            spawnPendingWarp();
+            // 第一关开局强制把地图里原有的白队建筑 / 单位转换为黄队
+            enforceFirstLevelYellowTeam();
+            // 玩家单位可能在世界加载后才生成，再补一次确保全部为黄队
+            Time.runTask(30f, this::enforceFirstLevelYellowTeam);
+        });
+        Events.on(PlayEvent.class, e -> enforceFirstLevelYellowTeam());
 
         // 点击屏幕特效：桌面 / 手机端在世界中点击时，于点击点绽开镜潮几何涟漪；
         // 多人时过滤他人点击（TapEvent 两端都会触发），游戏内只有自己能看到自己的特效
@@ -131,6 +143,69 @@ public class MirrorWorld extends Mod {
                 });
             }
         });
+    }
+
+    /**
+     * 第一关（「受命于天」/ A 星 96 号初始区块）开局时，强制把地图内所有白队（PrecursorTeam）
+     * 建筑与单位转换为黄队（Team.sharded），并把默认队伍设为黄队。其它区块保持白队不变。
+     */
+    private void enforceFirstLevelYellowTeam() {
+        try{
+            if(Vars.headless || Vars.net.client() || Vars.state == null || !Vars.state.isCampaign()) return;
+            Sector sector = Vars.state.getSector();
+            if(sector == null || sector.planet != MirrorSystemPlanets.antichthon || sector.id != MirrorSystemPlanets.START_SECTOR) return;
+
+            Team yellow = Team.sharded;
+            Team white = PrecursorTeam.get();
+            Vars.state.rules.defaultTeam = yellow;
+
+            // 1. 解除白队旧核心登记
+            Seq<CoreBuild> whiteCores = new Seq<>(Vars.state.teams.cores(white));
+            for(CoreBuild c : whiteCores){
+                if(c != null) Vars.state.teams.unregisterCore(c);
+            }
+
+            // 2. 地图内所有白队建筑改为黄队
+            Seq<Building> converts = new Seq<>();
+            for(Building b : Groups.build){
+                if(b != null && b.team == white) converts.add(b);
+            }
+            for(Building b : converts){
+                Call.setTeam(b, yellow);
+            }
+
+            // 3. 地图内所有白队单位改为黄队（含玩家当前单位）
+            for(Unit u : Groups.unit){
+                if(u == null || u.team != white) continue;
+                if(u.controller() instanceof Player pl) pl.team(yellow);
+                else u.team(yellow);
+            }
+            for(Player pl : Groups.player){
+                if(pl != null && pl.team() == white) pl.team(yellow);
+            }
+
+            // 4. 同步登记黄队核心并清除游戏结束标记，防止切换期间被判定为丢区块
+            for(Building b : Groups.build){
+                if(b instanceof CoreBuild core && core.team == yellow){
+                    Vars.state.teams.registerCore(core);
+                }
+            }
+            Vars.state.teams.updateActive(yellow);
+            Vars.state.teams.updateTeamStats();
+            Vars.state.gameOver = false;
+            Call.setRules(Vars.state.rules);
+
+            if(sector.info != null && converts.size > 0){
+                sector.info.hasCore = true;
+                Seq<CoreBuild> yellowCores = Vars.state.teams.cores(yellow);
+                if(yellowCores.size > 0){
+                    sector.info.bestCoreType = yellowCores.max(e -> e.block.size).block;
+                }
+                Log.info("[MirrorWorld] first level team enforced to yellow: converted " + converts.size + " buildings");
+            }
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] first level team enforce failed", t);
+        }
     }
 
     /**
