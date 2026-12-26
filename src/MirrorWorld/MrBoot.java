@@ -28,9 +28,9 @@ import static arc.Core.*;
  * 直接复制原版 LoadRenderer 的绘制代码再修改：
  *   1. 背景菱形网格、四角面板、进度条、状态文字与 Bloom 全部沿用原版；
  *   2. 中间进度条和文字额外在全屏最上层重画一次，保证永远不会被 A 星挡住；
- *   3. 居中放一个矢量 A 星（安通提克），位置与大小由 {@link #starLayout} 按原版
- *      四角面板的几何公式计算：横屏时落在进度条下方、左右两块下方面板之间的
- *      梯形空白里，竖屏时放在正中由进度条盖住，既不挡进度也不压住面板；
+ *   3. 在进度条正下方放一个矢量 A 星（安通提克），位置与大小由 {@link #starLayout}
+ *      按原版四角面板的几何公式计算：横屏落在左右下方面板之间的梯形空白里，
+ *      竖屏落在左右面板之间的中央竖列里，既不挡进度也不被进度条或面板挡住；
  *   4. 每帧整幅画面先画进离屏帧缓冲并强制 alpha=1（Bloom 着色器只写 rgb、
  *      alpha 为 0，不修复的话快照淡出时会近乎透明），再输出到屏幕；
  *      加载结束 dispose() 时把这块缓冲交给 {@link MrTransition} 做整屏淡出。
@@ -597,27 +597,36 @@ public class MrBoot extends LoadRenderer {
 
     /**
      * 计算加载页 A 星的 {cx, cy, radius}（屏幕坐标，原点在左下角）。
-     * 横屏：从原版四角面板的几何公式（1.94 视口、rad/rad2、45° 面板内缘）推出
-     * 进度条下方梯形空白区域，再用二分求能放下的最大半径，
-     * 保证不压住进度条、文字与四角面板。
-     * 竖屏：上下被面板占满，A 星放在屏幕正中，由上层重画的进度条盖住。
+     * 无论横屏还是竖屏，A 星都放在进度条正下方的空白区域：
+     * 从原版四角面板的几何公式（1.94 视口 / 竖屏全屏、rad/rad2、面板内缘）推出
+     * 可用边界，再用二分求能放下的最大半径，保证不压住进度条、文字与四角面板。
+     * 横屏：|y| ∈ [120s, rad2] 是 45° 斜边梯形，超出 rad2 后是视口外空白，全宽可用；
+     * 竖屏：|y| ∈ [120s, rad2] 同样是斜边梯形，超出 rad2 后是左右面板之间的中央竖列。
      */
     public static float[] starLayout(float w, float h, float s){
         float cx = w / 2f, cy = h / 2f;
         float bandHalf = 60f * s;   // 原版进度条半高：bsize(80s) * barScale(1.5) / 2
         float margin = 10f * s;
 
-        if(h > w || w <= 0f || h <= 0f){
-            float r = Math.max(4f * s, Math.min(w, h) * 0.13f);
-            return new float[]{cx, cy, r};
+        if(w <= 0f || h <= 0f){
+            return new float[]{cx, cy, Math.max(1f, Math.min(w, h) * 0.10f)};
         }
 
-        // 原版 aspect-fit 视口与面板参数（与 drawLoading 中完全一致）
+        boolean portrait = h > w;
+
+        // 原版视口与面板参数（与 drawLoading 中完全一致）
         float aspect = 1.94f;
-        float vw = w, vh = w / aspect;
-        if(vh > h){
+        float vw, vh;
+        if(portrait){
+            vw = w;
             vh = h;
-            vw = h * aspect;
+        }else{
+            vw = w;
+            vh = w / aspect;
+            if(vh > h){
+                vh = h;
+                vw = h * aspect;
+            }
         }
         float minDim = Math.min(vw, vh);
         float rads = 110f * s;
@@ -628,25 +637,25 @@ public class MrBoot extends LoadRenderer {
 
         // 星体最高点不能越过进度条下缘
         float topLimit = -bandHalf - margin;
-        if(rad2 <= paneInner + 6f * s){
-            // 窗口太矮，四角面板已挤到中央：退回屏幕正中
-            float r = Math.max(4f * s, Math.min(w, h) * 0.10f);
-            return new float[]{cx, cy, r};
-        }
 
         float lo = 0f, hi = Math.min(w, h) * 0.5f;
-        for(int i = 0; i < 24; i++){
-            float mid = (lo + hi) / 2f;
-            if(starFits(mid, topLimit, rad2, paneInner, mpad, margin, w)){
-                lo = mid;
-            }else{
-                hi = mid;
+        if(rad2 > paneInner + 6f * s){
+            for(int i = 0; i < 24; i++){
+                float mid = (lo + hi) / 2f;
+                if(starFits(mid, topLimit, rad2, paneInner, mpad, margin, w, h, portrait)){
+                    lo = mid;
+                }else{
+                    hi = mid;
+                }
             }
         }
 
-        if(lo < 6f * s){
-            float r = Math.max(4f * s, Math.min(w, h) * 0.10f);
-            return new float[]{cx, cy, r};
+        if(lo < 4f * s){
+            // 极端窗口（面板几乎贴到进度条）：只受屏幕与进度条边界约束，放一个尽量大的
+            float availH = Math.max(0f, h / 2f - margin - (bandHalf + margin));
+            float maxByH = availH / (2f * starMaxDy(1f));
+            float maxByW = Math.max(0f, w / 2f - margin) / 2.14f;
+            lo = Math.max(1f, Math.min(maxByH, maxByW));
         }
 
         float oy = topLimit - starMaxDy(lo);
@@ -662,8 +671,10 @@ public class MrBoot extends LoadRenderer {
     }
 
     /** 以半径 pr 放在进度条正下方时，整颗星（外环 + 本体）是否都落在空白区域内。 */
-    private static boolean starFits(float pr, float topLimit, float rad2, float paneInner, float mpad, float margin, float w){
-        float oy = topLimit - starMaxDy(pr);
+    private static boolean starFits(float pr, float topLimit, float rad2, float paneInner, float mpad, float margin, float w, float h, boolean portrait){
+        float maxDy = starMaxDy(pr);
+        float oy = topLimit - maxDy;
+        if(oy - maxDy < -h / 2f + margin) return false; // 不超出屏幕下缘
         float cosR = Mathf.cosDeg(STAR_TILT), sinR = Mathf.sinDeg(STAR_TILT);
 
         // 外环椭圆（最外圈）
@@ -673,24 +684,26 @@ public class MrBoot extends LoadRenderer {
             float ey = Mathf.sinDeg(a) * STAR_RING_OUT * STAR_RING_SQUASH * pr;
             float x = ex * cosR - ey * sinR;
             float y = oy + ex * sinR + ey * cosR;
-            if(!starPointFits(x, y, rad2, paneInner, mpad, margin, w)) return false;
+            if(!starPointFits(x, y, rad2, paneInner, mpad, margin, w, h, portrait)) return false;
         }
         // 12 边形本体
         for(int i = 0; i < 12; i++){
             float a = i * 30f;
             float x = Mathf.cosDeg(a) * pr;
             float y = oy + Mathf.sinDeg(a) * pr;
-            if(!starPointFits(x, y, rad2, paneInner, mpad, margin, w)) return false;
+            if(!starPointFits(x, y, rad2, paneInner, mpad, margin, w, h, portrait)) return false;
         }
         return true;
     }
 
     /** 星体上的点（相对屏幕中心）是否落在进度条下方的空白区域内。 */
-    private static boolean starPointFits(float x, float y, float rad2, float paneInner, float mpad, float margin, float w){
+    private static boolean starPointFits(float x, float y, float rad2, float paneInner, float mpad, float margin, float w, float h, boolean portrait){
         float ax = Math.abs(x), ay = Math.abs(y);
-        if(ay < paneInner) return ax <= w / 2f - margin;   // 面板内缘之间整行都是空的
-        if(ay > rad2) return false;                        // 不超出视口，保持画面整洁
-        return ax <= mpad + (rad2 - ay) - margin;          // 面板 45° 斜边以内
+        if(ay > h / 2f - margin) return false;              // 不超出屏幕
+        if(ay < paneInner) return ax <= w / 2f - margin;    // 面板内缘之间整行都是空的
+        if(ay <= rad2) return ax <= mpad + (rad2 - ay) - margin; // 面板斜边以内
+        // 超出 rad2：竖屏是左右面板之间的中央竖列，横屏已离开视口（无面板）
+        return portrait ? ax <= mpad - margin : ax <= w / 2f - margin;
     }
 
     @Override
