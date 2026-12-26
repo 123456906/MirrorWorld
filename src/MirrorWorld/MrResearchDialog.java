@@ -574,7 +574,7 @@ public class MrResearchDialog extends ResearchDialog {
             NodeBtn(ResearchDialog.TechTreeNode node){
                 super(node.node.content.uiIcon, Styles.nodei);
                 this.tnode = node;
-                this.iconScale = 40f;
+                this.iconScale = nodeSize * 0.7f;
                 setSize(nodeSize);
                 // 用 visible 谓词而不是在 update 里赋值：不可见的子节点会被 arc 跳过 act，
                 // 一旦在 update 中置为不可见就再也无法恢复（研究后新子节点空白的根因）
@@ -639,14 +639,19 @@ public class MrResearchDialog extends ResearchDialog {
                 boolean sel = mySelectable(tnode.node) || net.client();
 
                 float cx = x + width / 2f, cy = y + height / 2f;
-                float r = nodeSize * 0.49f;
+                // 图标尺寸：默认 0.7 倍节点尺寸，点开后 1.3 倍节点尺寸
+                float iconBase = nodeSize * 0.7f;
+                float iconSel = nodeSize * 1.3f;
+                // 菱形外接半径：使 0.7 倍图标正好内接于菱形；点开后正方形外接半径按 1.3 倍图标 + 边距计算
+                float baseRad = nodeSize * 0.5f;
+                float selRad = (iconSel + 10f) * 0.7071f;
 
                 // 选中进度：0 = 菱形，1 = 旋转 45° 后的正方形；平滑过渡
                 float step = Mathf.clamp(10f * Time.delta / Time.toSeconds, 0f, 1f);
                 selT += ((selected ? 1f : 0f) - selT) * step;
                 float eased = Interp.pow2Out.apply(Mathf.clamp(selT, 0f, 1f));
                 float rot = 45f * eased;
-                float rad = r * Mathf.lerp(1f, 1.20f, eased);
+                float rad = Mathf.lerp(baseRad, selRad, eased);
 
                 Color line = unlocked ? Pal.accent : (sel ? Color.lightGray : Pal.remove);
 
@@ -657,7 +662,7 @@ public class MrResearchDialog extends ResearchDialog {
                 // 边框：未选中为状态色（已解锁=淡黄、可选=灰白、不可选=暗红），选中渐变为纯白
                 Tmp.c1.set(line).lerp(Color.white, eased);
                 Draw.color(Tmp.c1, Mathf.lerp(unlocked ? 0.95f : 0.7f, 0.95f, eased));
-                Lines.stroke(Mathf.lerp(3.6f, 2.8f, eased));
+                Lines.stroke(Mathf.lerp(3.6f, 3.0f, eased));
                 Lines.poly(cx, cy, 4, rad, rot);
 
                 // 内部小菱形装饰（选中时淡出）
@@ -667,10 +672,8 @@ public class MrResearchDialog extends ResearchDialog {
                     Lines.poly(cx, cy, 4, rad * 0.55f, rot);
                 }
 
-                // 图标：等比缩放（与原版 resizeImage 的 fit 逻辑一致，方形拉伸会压歪非方形贴图），
-                // 默认 40px（比原版 32px 更大便于辨认建筑），选中时平滑放大到 44px（保留白色正方形描边可见）
-                float target = selected ? 44f : 40f;
-                iconScale += (target - iconScale) * step;
+                // 图标：等比缩放（与原版 resizeImage 的 fit 逻辑一致，方形拉伸会压歪非方形贴图）
+                iconScale = Mathf.lerp(iconBase, iconSel, eased);
                 arc.graphics.g2d.TextureRegion icon = tnode.selectable
                         ? tnode.node.content.uiIcon
                         : Icon.lock.getRegion();
