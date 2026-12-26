@@ -94,6 +94,15 @@ public class MirrorWorld extends Mod {
             Time.runTask(30f, this::enforceFirstLevelYellowTeam);
         });
         Events.on(PlayEvent.class, e -> enforceFirstLevelYellowTeam());
+        // 原版在读档（SaveVersion.readRules / Logic 的 SaveLoadEvent）与扇区规则重载
+        // （World.setSectorRules / Control.playSector）时都会调用 planet.applyRules()，
+        // 把 defaultTeam 重置回 A 星规则里的白队；而第一关实际使用黄队核心，
+        // 若不在这些回调之后恢复 defaultTeam，Control.playSector 会因
+        // state.rules.defaultTeam.cores().isEmpty() 误判为“无核心”并重新生成区块，导致进度丢失。
+        Events.on(SaveLoadEvent.class, e -> {
+            if(!e.isMap) restoreFirstLevelDefaultTeam();
+        });
+        Events.on(RulesLoadEvent.class, e -> restoreFirstLevelDefaultTeam());
 
         // 点击屏幕特效：桌面 / 手机端在世界中点击时，于点击点绽开镜潮几何涟漪；
         // 多人时过滤他人点击（TapEvent 两端都会触发），游戏内只有自己能看到自己的特效
@@ -145,6 +154,42 @@ public class MirrorWorld extends Mod {
         });
     }
 
+    /** 是否为第一关（「受命于天」/ A 星 96 号初始区块）。 */
+    private boolean isFirstLevelSector(Sector sector) {
+        return sector != null && sector.planet == MirrorSystemPlanets.antichthon && sector.id == MirrorSystemPlanets.START_SECTOR;
+    }
+
+    /**
+     * 原版在读档 / 扇区规则重载时会调用 planet.applyRules() 把 defaultTeam 重置回白队；
+     * 第一关的世界里只有黄队核心，这里在之后把 defaultTeam 恢复成黄队，
+     * 否则 Control.playSector 会判定“默认队伍没有核心”而重新生成区块、覆盖存档。
+     */
+    private void restoreFirstLevelDefaultTeam() {
+        try{
+            if(Vars.headless || Vars.net.client() || Vars.state == null || !Vars.state.isCampaign()) return;
+            Sector sector = Vars.state.getSector();
+            if(!isFirstLevelSector(sector)) return;
+
+            Team yellow = Team.sharded;
+            // 只有世界里确实存在黄队核心时才接管，真正无核心的新区块仍走原版流程
+            if(Vars.state.teams.cores(yellow).isEmpty()) return;
+
+            Vars.state.rules.defaultTeam = yellow;
+            Vars.state.teams.updateActive(yellow);
+            Vars.state.gameOver = false;
+
+            if(sector.info != null && sector.info.spawnPosition == 0){
+                CoreBuild core = Vars.state.teams.cores(yellow).first();
+                if(core != null){
+                    sector.info.spawnPosition = core.pos();
+                    sector.saveInfo();
+                }
+            }
+        }catch(Throwable t){
+            Log.err("[MirrorWorld] first level default team restore failed", t);
+        }
+    }
+
     /**
      * 第一关（「受命于天」/ A 星 96 号初始区块）开局时，强制把地图内所有白队（PrecursorTeam）
      * 建筑与单位转换为黄队（Team.sharded），并把默认队伍设为黄队。其它区块保持白队不变。
@@ -153,7 +198,7 @@ public class MirrorWorld extends Mod {
         try{
             if(Vars.headless || Vars.net.client() || Vars.state == null || !Vars.state.isCampaign()) return;
             Sector sector = Vars.state.getSector();
-            if(sector == null || sector.planet != MirrorSystemPlanets.antichthon || sector.id != MirrorSystemPlanets.START_SECTOR) return;
+            if(!isFirstLevelSector(sector)) return;
 
             Team yellow = Team.sharded;
             Team white = PrecursorTeam.get();
@@ -201,6 +246,7 @@ public class MirrorWorld extends Mod {
                 if(yellowCores.size > 0){
                     sector.info.bestCoreType = yellowCores.max(e -> e.block.size).block;
                 }
+                sector.saveInfo();
                 Log.info("[MirrorWorld] first level team enforced to yellow: converted " + converts.size + " buildings");
             }
         }catch(Throwable t){
