@@ -148,7 +148,8 @@ public class MirrorSystemPlanets {
         mandateOfHeaven.difficulty = 3f;
         mandateOfHeaven.rules = r -> {
             // 地图文件已经带入 spawns / 地形规则，这里只补齐阵营与镜界环境规则
-            r.defaultTeam = PrecursorTeam.get();
+            // 第一关玩家队伍为黄队（Team.sharded）；其它区块仍由 antichthon.ruleSetter 设为白队
+            r.defaultTeam = Team.sharded;
             r.waveTeam = Team.crux;
             r.waves = true;
             r.fire = false;

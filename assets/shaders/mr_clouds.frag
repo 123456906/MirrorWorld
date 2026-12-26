@@ -45,11 +45,11 @@ void main(){
     float fwd = pow(max(dot(-V, L), 0.0), 4.0);
     float rim = pow(1.0 - ndv, 2.5);
 
-    vec3 light = u_ambient * (0.03 + diff * 0.58 + wrap * 0.12);
+    vec3 light = u_ambient * (0.04 + diff * 0.86 + wrap * 0.14);
     // 逆光银边
-    light += u_ambient * fwd * 0.20 * smoothstep(-0.20, 0.30, ndl);
+    light += u_ambient * fwd * 0.24 * smoothstep(-0.20, 0.30, ndl);
     // 边缘散射
-    light += u_ambient * rim * 0.10 * smoothstep(-0.25, 0.35, ndl);
+    light += u_ambient * rim * 0.12 * smoothstep(-0.25, 0.35, ndl);
 
     vec3 col = v_color.rgb * light;
 
@@ -68,10 +68,10 @@ void main(){
         }
     }
 
-    // 与行星表面一致：软压缩 + 上限，避免云层受光面过曝泛白
+    // 与行星表面一致：轻微压缩 + 上限，避免云层受光面过曝泛白
     float peak = max(col.r, max(col.g, col.b));
-    col *= 1.0 / (1.0 + peak * 0.18);
-    col = min(col, vec3(0.78));
+    col *= 1.0 / (1.0 + peak * 0.06);
+    col = min(col, vec3(0.79));
 
     gl_FragColor = vec4(col, v_color.a * u_alpha);
 }

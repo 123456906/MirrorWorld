@@ -54,22 +54,22 @@ void main(){
     float direct = max(ndl, 0.0);
     float night = 1.0 - smoothstep(-0.30, 0.12, ndl);
 
-    // 环境光：带一点上下半球差异的微弱天光（整体压暗，避免受光面过曝触发 bloom 泛白）
+    // 环境光：带一点上下半球差异的微弱天光（亮度控制在 bloom 阈值以下，同时保持明快）
     vec3 hemi = u_ambient * mix(0.35, 0.72, 0.5 + 0.5 * N.y);
-    vec3 col = base * (hemi * 0.16 + u_ambient * diff * 0.50 + u_ambient * direct * 0.04);
+    vec3 col = base * (hemi * 0.18 + u_ambient * diff * 0.68 + u_ambient * direct * 0.05);
 
-    // 镜面高光：冰盖/海洋等低粗糙度表面有宽而柔的反光（收窄强度，只作点缀）
+    // 镜面高光：冰盖/海洋等低粗糙度表面有宽而柔的反光（只作点缀，避免过曝）
     vec3 H = normalize(L + V);
     float spec = pow(max(dot(N, H), 0.0), mix(14.0, 110.0, gloss));
     spec *= (0.12 + 0.88 * gloss) * smoothstep(-0.06, 0.22, ndl);
-    col += u_ambient * spec * 0.12;
+    col += u_ambient * spec * 0.16;
 
     // 边缘大气散射（受光侧轮廓微亮）
     float fres = pow(1.0 - ndv, 3.0);
-    col += u_ambient * fres * smoothstep(-0.30, 0.35, ndl) * 0.06;
+    col += u_ambient * fres * smoothstep(-0.30, 0.35, ndl) * 0.08;
 
     // 夜面保留极弱反光，避免死黑
-    col += base * u_ambient * night * 0.015;
+    col += base * u_ambient * night * 0.018;
 
     // 星环在行星表面的投影（仅带环行星启用）
     if(u_ringShadow > 0.001){
@@ -93,10 +93,10 @@ void main(){
         col = mix(col, v_emissive.rgb, clamp(em, 0.0, 1.0));
     }
 
-    // 软性高光压缩 + 上限：让最亮处保持在 bloom 阈值(0.8)以下，防止整颗星球泛白
+    // 轻微高光压缩 + 上限：最亮处保持在 bloom 阈值(0.8)以下，防止整颗星球泛白
     float peak = max(col.r, max(col.g, col.b));
-    col *= 1.0 / (1.0 + peak * 0.18);
-    col = min(col, vec3(0.78));
+    col *= 1.0 / (1.0 + peak * 0.06);
+    col = min(col, vec3(0.79));
 
     gl_FragColor = vec4(col, 1.0);
 }
