@@ -102,6 +102,10 @@ public class MirrorWorld extends Mod {
             MrUI.init();
             MrPostFx.init();
             MrFxGlow.init();
+            // 重写行星 / 云层 / 星环光影着色器（遍历星图里所有行星网格）
+            MrPlanetShaders.install();
+            // 游戏内轻量光影：昼夜环境色 + 随太阳高度变化的单位影子
+            MrWorldLight.init();
             MrTransition.init();
             installAntichthonIcon();
             removeStartupFade();

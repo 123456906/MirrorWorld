@@ -214,6 +214,12 @@ public class AntichthonBlocks {
         // 极地靛蓝干冰：干冰本身偏白，只带一点很淡的靛蓝；星球地图色单独指定，避免被 createIcons 覆盖
         indigoIce = floor("indigo-ice", "bcc2d6", "a1a9be", 3, new Color(0.79f, 0.84f, 1.00f, 1f));
         deepIndigoIce = floor("deep-indigo-ice", "aab1cc", "929bb5", 2, new Color(0.705f, 0.76f, 0.96f, 1f));
+        // 冰盖/霜覆地表反照率（albedo）：星球着色器据此生成冰面镜面高光
+        frostedSand.albedo = 0.12f;
+        dryIce.albedo = 0.30f;
+        deepDryIce.albedo = 0.36f;
+        indigoIce.albedo = 0.34f;
+        deepIndigoIce.albedo = 0.40f;
         paleMoss = floor("pale-moss", "7a8ac8", "5a6a98", 3);
         deepPaleMoss = floor("deep-pale-moss", "5a6a98", "3a4a78", 2);
         olivineSand = floor("olivine-sand", "5a6a4a", "3a4a2a", 2);

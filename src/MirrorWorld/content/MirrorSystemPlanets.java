@@ -55,6 +55,11 @@ public class MirrorSystemPlanets {
         antichthon.alwaysUnlocked = true;
         antichthon.bloom = false;
         antichthon.defaultEnv = Env.terrestrial;
+        // 木星环内缘已外移到 1.56R、外缘 3.64R：拉远星图相机并扩大裁剪半径，保证整圈环带完整入镜
+        antichthon.camRadius = 0.68f;
+        antichthon.clipRadius = 3.85f;
+        // 自转周期 10 分钟：游戏内可以观察到正午 → 黄昏 → 夜晚的环境色与影子变化
+        antichthon.rotateTime = 600f;
 
         // 大气与光照
         // 暖色大气降低饱和（减半），保留暖色光晕但不再把整颗星球染成刺眼的橙色
@@ -87,7 +92,9 @@ public class MirrorSystemPlanets {
                 Color.valueOf("d4d4d4")
         );
 
-        // 行星本体 + 人造星环（赤道环带，MultiMesh 一起渲染）
+        // 行星本体 + 木星式尘埃星环（MultiMesh 一起渲染）；
+        // 模组光影着色器在 ClientLoadEvent（主线程、已有 GL 上下文）中由 MrPlanetShaders.install() 统一替换，
+        // 这里先沿用原版着色器占位，避免在资源加载线程编译着色器失败
         antichthon.meshLoader = () -> new MultiMesh(
                 new HexMesh(antichthon, 6),
                 new RingMesh(antichthon)
@@ -102,8 +109,8 @@ public class MirrorSystemPlanets {
         c2.a = 0.75f;
 
         antichthon.cloudMeshLoader = () -> new MultiMesh(
-                new HexSkyMesh(antichthon, 11, 0.15f, 0.13f, 6, c1, 2, 0.45f, 0.9f, 0.38f),
-                new HexSkyMesh(antichthon, 1, 0.6f, 0.16f, 6, c2, 2, 0.45f, 1.0f, 0.41f)
+                new MrCloudMesh(antichthon, 11, 0.15f, 0.13f, 6, c1, 2, 0.45f, 0.9f, 0.38f),
+                new MrCloudMesh(antichthon, 1, 0.6f, 0.16f, 6, c2, 2, 0.45f, 1.0f, 0.41f)
         );
 
         // 规则
@@ -113,9 +120,10 @@ public class MirrorSystemPlanets {
             r.defaultTeam = PrecursorTeam.get();
             r.waves = true;
             r.fire = false;
-            // 任务 9：镜界锁定为夜晚——开启光照系统并使用极暗环境光
+            // 开启光照系统：环境色（正午暖白 → 黄昏橙红 → 夜晚深蓝）由 MrWorldLight 按太阳高度实时驱动，
+            // 这里只写一个夜晚兜底色，避免进入世界第一帧出现闪烁
             r.lighting = true;
-            r.ambientLight.set(Color.valueOf("0d0d16"));
+            r.ambientLight.set(0.075f, 0.095f, 0.19f, 0.80f);
             // 沙暴只加一次：planet.applyRules 在扇区加载流程中会被调用多次（含地图规则重读）
             boolean hasSandstorm = false;
             for(Weather.WeatherEntry entry : r.weather){
@@ -145,7 +153,8 @@ public class MirrorSystemPlanets {
             r.waves = true;
             r.fire = false;
             r.lighting = true;
-            r.ambientLight.set(Color.valueOf("0d0d16"));
+            // 环境色由 MrWorldLight 动态驱动，这里仅保留夜晚兜底色
+            r.ambientLight.set(0.075f, 0.095f, 0.19f, 0.80f);
             r.env = Env.terrestrial;
             r.placeRangeCheck = true;
         };

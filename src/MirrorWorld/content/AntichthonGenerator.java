@@ -122,11 +122,10 @@ public class AntichthonGenerator extends PlanetGenerator {
                 out.b = Mathf.lerp(out.b, lum, 0.20f);
                 if (block instanceof Floor && ((Floor) block).liquidDrop != null) {
                     out.mul(0.7f);
-                    out.a = 1.0f;
-                } else {
-                    float a = 1.0f - block.albedo;
-                    out.a = Float.isNaN(a) ? 1.0f : a;
                 }
+                // a 通道 = 1 - albedo，着色器据此计算粗糙度与镜面高光（液体同样有水面反光）
+                float a = 1.0f - block.albedo;
+                out.a = Float.isNaN(a) ? 1.0f : a;
             } else {
                 out.set(Color.valueOf("888888"));
                 out.a = 1f;
