@@ -5,6 +5,7 @@ import arc.Events;
 import arc.struct.ObjectSet;
 import arc.struct.Seq;
 import arc.util.Log;
+import arc.util.Time;
 import mindustry.game.EventType.Trigger;
 import mindustry.gen.Building;
 import mindustry.gen.Groups;
@@ -31,6 +32,8 @@ public final class CoreLaunchers {
 
     private static boolean inited;
     private static int lastCount = -1;
+    private static int cachedLevel;
+    private static float cachedTime = -1f;
 
     private CoreLaunchers(){
     }
@@ -54,6 +57,7 @@ public final class CoreLaunchers {
     public static void refresh(){
         if(headless || state == null || state.rules == null || state.rules.sector == null) return;
         lastCount = Groups.build.size();
+        cachedTime = -1f;
         Core.settings.put(key(state.rules.sector), worldLevel());
     }
 
@@ -69,6 +73,9 @@ public final class CoreLaunchers {
     }
 
     private static int worldLevel(){
+        // 同一帧内星图界面会反复查询可达性，缓存一次扫描结果
+        if(Time.time == cachedTime) return cachedLevel;
+
         int max = 0;
         for(Building b : Groups.build){
             // 只有供电、供料、核心构建完成且电网储能达标的发射器才算数
@@ -76,6 +83,8 @@ public final class CoreLaunchers {
                 max = Math.max(max, cb.launcherLevel());
             }
         }
+        cachedTime = Time.time;
+        cachedLevel = max;
         return max;
     }
 
@@ -145,7 +154,10 @@ public final class CoreLaunchers {
         return Integer.MAX_VALUE;
     }
 
-    /** 客户端安装发射拦截：没有合格发射器时不允许打开发射装载界面。 */
+    /**
+     * 客户端安装发射拦截：发射必须通过核心发射器（行星发射终端）的发射界面完成，
+     * 禁止走原版“从核心发射”的装载流程。
+     */
     public static void install(){
         if(headless) return;
         try{
@@ -161,21 +173,12 @@ public final class CoreLaunchers {
     static class GuardedLoadout extends LaunchLoadoutDialog {
         @Override
         public void show(CoreBlock core, Sector sector, Sector destination, Runnable confirm){
-            if(sector != null && destination != null && sector.planet == destination.planet && !canLaunch(sector, destination)){
-                ui.showInfoFade(Core.bundle.get("mirrorworld.launcher.blocked"));
+            // 本行星内的发射统一由核心发射器的原版发射界面执行，不允许从核心直接发射
+            if(sector != null && destination != null && sector.planet == destination.planet){
+                ui.showInfoFade(Core.bundle.get("mirror-world.launcher.blocked"));
                 return;
             }
-            super.show(core, sector, destination, () -> {
-                // 点击确认时再校验一次（可能期间储能/供料已不足）
-                if(sector != null && destination != null && sector.planet == destination.planet){
-                    if(!canLaunch(sector, destination)){
-                        ui.showInfoFade(Core.bundle.get("mirrorworld.launcher.blocked"));
-                        return;
-                    }
-                    CoreLauncher.launchFrom(sector);
-                }
-                confirm.run();
-            });
+            super.show(core, sector, destination, confirm);
         }
     }
 }

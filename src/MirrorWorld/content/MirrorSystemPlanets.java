@@ -72,6 +72,8 @@ public class MirrorSystemPlanets {
         antichthon.atmosphereRadIn = 0.02f;
         antichthon.atmosphereRadOut = 0.28f;
         antichthon.allowLaunchToNumbered = true;
+        // 行星发射终端使用原版发射界面选择本行星上的目标区块
+        antichthon.allowSelfSectorLaunch = true;
         antichthon.startSector = START_SECTOR;
         antichthon.defaultCore = Blocks.coreShard;
 

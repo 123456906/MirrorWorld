@@ -50,7 +50,7 @@ import static mindustry.type.ItemStack.with;
  * 可控核聚变：聚变核心（3x3）+ 四角聚变约束模块（2x2）。
  *
  * 玩法：
- *   1. 先放下聚变核心，核心会在四角显示缺失模块的蓝图（几何矢量幽灵 + 原版图标）；
+ *   1. 先放下聚变核心，核心会在四角显示缺失模块的几何矢量蓝图（不绘制建筑贴图）；
  *   2. 玩家需要手动在四角放上 4 个聚变约束模块；
  *   3. 向核心输入大量聚变燃料，并让电网储存 1,000,000 电力；
  *   4. 在核心面板点击「启动聚变」，消耗燃料与电网储能并进入点火流程；
@@ -61,8 +61,8 @@ import static mindustry.type.ItemStack.with;
  */
 public class FusionCore extends PowerGenerator {
 
-    public static final Color FUSION_HEAT = Color.valueOf("ff9f43");
-    public static final Color FUSION_BLUE = Color.valueOf("9fd8ff");
+    public static final Color FUSION_HEAT = Color.valueOf("ffffff");
+    public static final Color FUSION_BLUE = Color.valueOf("ffffff");
 
     public static FusionCore core;
     public static FusionModule module;
@@ -221,7 +221,7 @@ public class FusionCore extends PowerGenerator {
     public void setBars(){
         super.setBars();
 
-        addBar("heat", (FusionCoreBuild b) -> new Bar("bar.heat", Pal.lightOrange,
+        addBar("heat", (FusionCoreBuild b) -> new Bar("bar.heat", Color.white,
                 () -> b.heat / Math.max(heatOutput, 0.001f)));
 
         addBar("fusionProgress", (FusionCoreBuild b) -> new Bar(
@@ -263,12 +263,12 @@ public class FusionCore extends PowerGenerator {
         Draw.z(z);
     }
 
-    /** 在指定位置绘制一个约束模块的蓝图幽灵（几何矢量描边 + 原版图标，不绘制贴图）。 */
+    /** 在指定位置绘制一个约束模块的蓝图幽灵（纯几何矢量描边，不绘制建筑贴图）。 */
     private void drawGhostModule(float gx, float gy, float s, float pulse, float alpha, float coreX, float coreY){
         if(module == null) return;
 
-        Draw.color(Color.white, (0.16f + 0.10f * pulse) * alpha);
-        Draw.rect(module.fullIcon, gx, gy, s, s);
+        Draw.color(blueprintColor, (0.10f + 0.06f * pulse) * alpha);
+        Fill.rect(gx, gy, s, s);
 
         Draw.color(blueprintColor, (0.55f + 0.25f * pulse) * alpha);
         Lines.stroke(1.2f);
@@ -284,6 +284,14 @@ public class FusionCore extends PowerGenerator {
             Lines.line(px, py, px - sx * c, py);
             Lines.line(px, py, px, py - sy * c);
         }
+
+        // 模块的几何蓝图标记：嵌套方框 + 菱形，不使用建筑贴图
+        Draw.color(blueprintColor, (0.35f + 0.20f * pulse) * alpha);
+        Lines.stroke(1.1f);
+        Lines.square(gx, gy, s * 0.24f, 45f);
+        Lines.rect(gx - s * 0.16f, gy - s * 0.16f, s * 0.32f, s * 0.32f);
+        Draw.color(blueprintColor, (0.50f + 0.30f * pulse) * alpha);
+        Fill.poly(gx, gy, 4, s * 0.10f, 45f);
 
         // 手动绘制虚线连接到核心（不依赖 Drawf.dashLine 的版本差异）
         Draw.color(blueprintColor, 0.45f * alpha);
@@ -371,7 +379,7 @@ public class FusionCore extends PowerGenerator {
 
             Sounds.acceleratorCharge.at(this);
             Sounds.acceleratorConstruct.at(this);
-            Fx.coreLaunchConstruct.at(x, y, block.size);
+            CoreLauncher.whiteConstruct.at(x, y, block.size);
             Effect.shake(6f, 10f, this);
         }
 
@@ -396,7 +404,7 @@ public class FusionCore extends PowerGenerator {
                 fxTimer += delta();
                 if(fxTimer >= 30f){
                     fxTimer -= 30f;
-                    Fx.coreLaunchConstruct.at(x, y, block.size);
+                    CoreLauncher.whiteConstruct.at(x, y, block.size);
                 }
 
                 if(Mathf.chanceDelta(0.10f)){
@@ -411,7 +419,7 @@ public class FusionCore extends PowerGenerator {
                     warmup = 0f;
 
                     Sounds.acceleratorLaunch.at(this);
-                    Fx.launchAccelerator.at(x, y);
+                    CoreLauncher.whiteLaunchRing.at(x, y);
                     Effect.shake(10f, 14f, this);
                     for(int i = 0; i < 20; i++){
                         float a = Mathf.random(360f);
@@ -566,8 +574,8 @@ public class FusionCore extends PowerGenerator {
             float rotate = Interp.pow4In.apply(fout) * 90f;
             float rad = radius + 20f * Interp.pow4In.apply(fout);
 
-            Lines.stroke(ringStroke * fin, Pal.accent);
-            Draw.color(Pal.command, Pal.accent, fin);
+            Lines.stroke(ringStroke * fin, Color.white);
+            Draw.color(Color.white, fin);
 
             for(int i = 0; i < 4; i++){
                 float angle = i * 90f + 45f + rotate;
@@ -578,17 +586,17 @@ public class FusionCore extends PowerGenerator {
                 Lines.endLine();
             }
 
-            Draw.scl(fin);
             for(int i = 0; i < 4; i++){
                 float angle = i * 90f + rotate;
                 float px = x + Angles.trnsx(angle, rad), py = y + Angles.trnsy(angle, rad);
                 if(selectArrowRegion != null && selectArrowRegion.found()){
+                    Draw.scl(fin);
                     Draw.rect(selectArrowRegion, px, py, angle + 180f + 45f);
+                    Draw.scl();
                 }else{
-                    Drawf.tri(px, py, 4f, 8f, angle + 180f);
+                    Drawf.tri(px, py, 4f * fin, 8f * fin, angle + 180f);
                 }
             }
-            Draw.scl();
         }
 
         @Override

@@ -1137,6 +1137,16 @@ public class AntichthonGenerator extends PlanetGenerator {
         return launchReach.contains(sector.id);
     }
 
+    /**
+     * 行星发射终端（原版 LaunchAnimator 发射界面）可选的目标区块：
+     * 必须位于当前发射器的射程与核心尺寸限制内。
+     */
+    @Override
+    public boolean allowAcceleratorLanding(Sector sector){
+        if(state == null || state.rules == null || state.rules.sector == null) return false;
+        return CoreLaunchers.canLaunch(state.rules.sector, sector);
+    }
+
     private void rebuildLaunchReach(Planet p){
         launchCachePlanet = p;
         launchCacheTime = Time.time;
