@@ -1,7 +1,7 @@
 package MirrorWorld.content;
 
 import arc.Core;
-import arc.func.*;
+import arc.Events;
 import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
@@ -11,6 +11,7 @@ import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
 import arc.math.Interp;
 import arc.math.Mathf;
+import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
 import arc.struct.*;
 import arc.util.Eachable;
@@ -18,11 +19,17 @@ import arc.util.Time;
 import arc.util.Tmp;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
+import mindustry.content.Blocks;
 import mindustry.content.Fx;
 import mindustry.core.UI;
 import mindustry.entities.*;
 import mindustry.entities.units.*;
+import mindustry.game.EventType.TapEvent;
+import mindustry.game.EventType.Trigger;
+import mindustry.game.Team;
 import mindustry.gen.Building;
+import mindustry.gen.Call;
+import mindustry.gen.Groups;
 import mindustry.gen.Icon;
 import mindustry.gen.Sounds;
 import mindustry.graphics.Drawf;
@@ -47,27 +54,59 @@ import static mindustry.Vars.*;
 import static mindustry.type.ItemStack.with;
 
 /**
- * 可控核聚变：聚变核心（3x3）+ 四角聚变约束模块（2x2）。
+ * 可控核聚变：聚变蓝图模块（2x2）+ 聚变核心模块（4x4）+ 聚变管道模块（2x2）。
  *
  * 玩法：
- *   1. 先放下聚变核心，核心会在四角显示缺失模块的几何矢量蓝图（不绘制建筑贴图）；
- *   2. 玩家需要手动在四角放上 4 个聚变约束模块；
- *   3. 向核心输入大量聚变燃料，并让电网储存 1,000,000 电力；
- *   4. 在核心面板点击「启动聚变」，消耗燃料与电网储能并进入点火流程；
- *   5. 点火完成后持续输出大量电力（{@link #powerProduction}）与热量（{@link #heatOutput}）。
+ *   1. 先放下 2x2 的聚变蓝图模块，它会显示需要建造的建筑：
+ *      1 个 4x4 核心模块与 12 个 2x2 管道模块（半透明、缩小的建筑贴图）；
+ *   2. 点击蓝图可放大并显示建筑名称；
+ *   3. 玩家手动按蓝图放好核心模块与管道模块后，蓝图模块自动爆炸并播放白色特效；
+ *   4. 向核心输入大量聚变燃料，并让电网储存 1,000,000 电力；
+ *   5. 在核心面板点击「启动聚变」，消耗燃料与电网储能并进入点火流程；
+ *   6. 点火完成后持续输出大量电力（{@link #powerProduction}）与热量（{@link #heatOutput}）。
+ *
+ * 布局（以蓝图模块原点为基准，每个 P 为 2x2 管道，C 为核心 4x4，B 为蓝图模块 2x2）：
+ * <pre>
+ *     P P P P
+ *     P . B . P
+ *     P C C P
+ *   P P C C P P
+ * </pre>
  *
  * 视觉参考原版 Accelerator / ImpactReactor：全直角几何矢量底座、旋转方框与箭头、
- * 充能环、闪电与加色辉光，不绘制任何自定义贴图。
+ * 充能环、闪电与白色加色辉光，不绘制任何自定义贴图。
  */
 public class FusionCore extends PowerGenerator {
 
     public static final Color FUSION_HEAT = Color.valueOf("ffffff");
     public static final Color FUSION_BLUE = Color.valueOf("ffffff");
 
+    public static FusionBlueprint blueprint;
     public static FusionCore core;
-    public static FusionModule module;
+    public static FusionPipe pipe;
 
     private static boolean loaded;
+
+    /** 管道模块相对核心原点（核心建筑中心 tile）的偏移；管道 2x2 的原点即其左下角 tile。 */
+    public static final int[][] pipeOffsets = {
+            {-5, -1}, {-3, -1}, {-3, 1}, {-3, 3},
+            {5, -1}, {3, -1}, {3, 1}, {3, 3},
+            {-3, 5}, {-1, 5}, {1, 5}, {3, 5}
+    };
+    /** 需要的管道模块数量。 */
+    public static final int pipeCount = pipeOffsets.length;
+    /** 蓝图模块相对核心原点的偏移（核心正上方居中）。 */
+    public static final int blueprintOffsetX = 0, blueprintOffsetY = 3;
+
+    /** 蓝图完成时的白色几何爆炸特效 */
+    public static final Effect whiteExplosion = new Effect(30f, e -> {
+        Draw.color(Color.white, e.fout());
+        Lines.stroke(3f * e.fout());
+        Lines.circle(e.x, e.y, 6f + e.finpow() * 46f);
+        Angles.randLenVectors(e.id, 10, 6f + 40f * e.finpow(), (x, y) -> {
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 2f + 6f * e.fout());
+        });
+    });
 
     /** 启动时需要核心内备齐的聚变燃料 */
     public ItemStack[] startupItems = {};
@@ -127,9 +166,20 @@ public class FusionCore extends PowerGenerator {
 
         MrItems.load();
 
+        blueprint = new FusionBlueprint("fusion-blueprint"){{
+            size = 2;
+            health = 800;
+            armor = 2f;
+            requirements(Category.power, with(
+                    tungstenAlloy, 100,
+                    borosilicateGlass, 80,
+                    circuitBoard, 60
+            ));
+        }};
+
         core = new FusionCore("fusion-core"){{
-            size = 3;
-            health = 5200;
+            size = 4;
+            health = 7200;
             armor = 6f;
             startupItems = with(
                     uraniumOre, 2000,
@@ -155,17 +205,61 @@ public class FusionCore extends PowerGenerator {
             ));
         }};
 
-        module = new FusionModule("fusion-module"){{
+        pipe = new FusionPipe("fusion-pipe"){{
             size = 2;
             health = 1400;
             armor = 4f;
             requirements(Category.power, with(
-                    tungstenAlloy, 300,
-                    borosilicateGlass, 150,
-                    lithiumBattery, 100,
-                    circuitBoard, 120
+                    tungstenAlloy, 120,
+                    borosilicateGlass, 60,
+                    lithiumBattery, 40,
+                    circuitBoard, 50
             ));
         }};
+
+        // 由核心坐标系推导蓝图坐标系，保证两处布局完全一致
+        blueprint.coreOffsetX = -blueprintOffsetX;
+        blueprint.coreOffsetY = -blueprintOffsetY;
+        blueprint.pipeOffsets = new int[pipeCount][2];
+        for(int i = 0; i < pipeCount; i++){
+            blueprint.pipeOffsets[i][0] = pipeOffsets[i][0] + blueprint.coreOffsetX;
+            blueprint.pipeOffsets[i][1] = pipeOffsets[i][1] + blueprint.coreOffsetY;
+        }
+
+        if(!headless){
+            // 蓝图幽灵独立于建筑自身的绘制范围，避免蓝图本体离开屏幕后幽灵消失
+            Events.run(Trigger.draw, () -> {
+                if(state == null || state.isMenu() || world == null) return;
+                Draw.draw(Layer.blockOver, () -> {
+                    for(Building b : Groups.build){
+                        if(b instanceof FusionBlueprint.FusionBlueprintBuild bb && bb.isValid()){
+                            if(!Core.camera.bounds(Tmp.r1).overlaps(bb.x - 8f * tilesize, bb.y - 8f * tilesize, 16f * tilesize, 16f * tilesize)) continue;
+                            bb.drawGhosts();
+                        }
+                    }
+                });
+            });
+
+            // 点击蓝图幽灵：放大并显示建筑名称
+            Events.on(TapEvent.class, e -> {
+                if(state == null || state.isMenu() || e.tile == null || e.player == null || !e.player.isLocal()) return;
+                // 建造模式下点击用于放置建筑，不拦截
+                if(control.input.block != null) return;
+
+                FusionBlueprint.FusionBlueprintBuild hit = null;
+                for(Building b : Groups.build){
+                    if(b instanceof FusionBlueprint.FusionBlueprintBuild bb && bb.isValid() && bb.selectAt(e.tile.x, e.tile.y)){
+                        hit = bb;
+                        break;
+                    }
+                }
+                for(Building b : Groups.build){
+                    if(b instanceof FusionBlueprint.FusionBlueprintBuild bb && bb != hit){
+                        bb.clearSelection();
+                    }
+                }
+            });
+        }
     }
 
     @Override
@@ -245,62 +339,13 @@ public class FusionCore extends PowerGenerator {
     public void drawPlace(int x, int y, int rotation, boolean valid){
         super.drawPlace(x, y, rotation, valid);
 
-        if(module == null) return;
-        float cx = x * tilesize + offset;
-        float cy = y * tilesize + offset;
-        float dist = 2.5f * tilesize;
-        float ghostSize = module.size * tilesize;
-        float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 18f, 1f);
-        float z = Draw.z();
-
-        for(int i = 0; i < 4; i++){
-            float sx = (i % 2 == 0) ? -1f : 1f;
-            float sy = (i / 2 == 0) ? -1f : 1f;
-            Draw.z(z);
-            drawGhostModule(cx + sx * dist, cy + sy * dist, ghostSize, pulse, valid ? 1f : 0.55f, cx, cy);
+        // 放置核心时显示周围管道位置的蓝图（半透明缩小的建筑贴图）
+        if(pipe == null) return;
+        float alpha = valid ? 1f : 0.4f;
+        for(int[] o : pipeOffsets){
+            FusionBlueprint.drawGhostAt(x + o[0], y + o[1], pipe, 0f, alpha, null);
         }
         Draw.reset();
-        Draw.z(z);
-    }
-
-    /** 在指定位置绘制一个约束模块的蓝图幽灵（纯几何矢量描边，不绘制建筑贴图）。 */
-    private void drawGhostModule(float gx, float gy, float s, float pulse, float alpha, float coreX, float coreY){
-        if(module == null) return;
-
-        Draw.color(blueprintColor, (0.10f + 0.06f * pulse) * alpha);
-        Fill.rect(gx, gy, s, s);
-
-        Draw.color(blueprintColor, (0.55f + 0.25f * pulse) * alpha);
-        Lines.stroke(1.2f);
-        Lines.rect(gx - s / 2f, gy - s / 2f, s, s);
-
-        Lines.stroke(2.2f);
-        float c = s * 0.22f;
-        float h = s / 2f;
-        for(int i = 0; i < 4; i++){
-            float sx = (i % 2 == 0) ? -1f : 1f;
-            float sy = (i / 2 == 0) ? -1f : 1f;
-            float px = gx + sx * h, py = gy + sy * h;
-            Lines.line(px, py, px - sx * c, py);
-            Lines.line(px, py, px, py - sy * c);
-        }
-
-        // 模块的几何蓝图标记：嵌套方框 + 菱形，不使用建筑贴图
-        Draw.color(blueprintColor, (0.35f + 0.20f * pulse) * alpha);
-        Lines.stroke(1.1f);
-        Lines.square(gx, gy, s * 0.24f, 45f);
-        Lines.rect(gx - s * 0.16f, gy - s * 0.16f, s * 0.32f, s * 0.32f);
-        Draw.color(blueprintColor, (0.50f + 0.30f * pulse) * alpha);
-        Fill.poly(gx, gy, 4, s * 0.10f, 45f);
-
-        // 手动绘制虚线连接到核心（不依赖 Drawf.dashLine 的版本差异）
-        Draw.color(blueprintColor, 0.45f * alpha);
-        Lines.stroke(1f);
-        int segments = 8;
-        float dx = (coreX - gx) / segments, dy = (coreY - gy) / segments;
-        for(int i = 0; i < segments; i += 2){
-            Lines.line(gx + dx * i, gy + dy * i, gx + dx * (i + 1), gy + dy * (i + 1));
-        }
     }
 
     public class FusionCoreBuild extends GeneratorBuild implements HeatBlock {
@@ -312,25 +357,23 @@ public class FusionCore extends PowerGenerator {
         public float totalProgress;
         public float fxTimer;
 
+        public boolean hasPipe(int dx, int dy){
+            int px = tile.x + dx, py = tile.y + dy;
+            Tile t = world.tile(px, py);
+            return t != null && t.build != null && t.build.block == FusionCore.pipe
+                    && t.build.tileX() == px && t.build.tileY() == py;
+        }
+
         public int moduleCount(){
             int count = 0;
-            for(int i = 0; i < 4; i++){
-                int sx = (i % 2 == 0) ? -1 : 1;
-                int sy = (i / 2 == 0) ? -1 : 1;
-                if(hasModule(sx, sy)) count++;
+            for(int[] o : pipeOffsets){
+                if(hasPipe(o[0], o[1])) count++;
             }
             return count;
         }
 
-        public boolean hasModule(int sx, int sy){
-            int mx = tile.x + (sx < 0 ? -3 : 2);
-            int my = tile.y + (sy < 0 ? -3 : 2);
-            Tile t = world.tile(mx, my);
-            return t != null && t.build instanceof FusionModule.FusionModuleBuild;
-        }
-
         public boolean allModulesPresent(){
-            return moduleCount() == 4;
+            return moduleCount() == pipeCount;
         }
 
         public boolean hasPowerBuffer(){
@@ -341,7 +384,7 @@ public class FusionCore extends PowerGenerator {
             return !running && !igniting && allModulesPresent() && items.has(startupItems, 1f) && hasPowerBuffer();
         }
 
-        /** 点火/运行强度 0~1，供约束模块同步发光。 */
+        /** 点火/运行强度 0~1，供管道模块同步发光。 */
         public float glow(){
             if(running) return Mathf.clamp(warmup);
             if(igniting) return Mathf.clamp(igniteTime / igniteDuration);
@@ -351,13 +394,13 @@ public class FusionCore extends PowerGenerator {
         public float progressFraction(){
             if(running) return Mathf.clamp(warmup);
             if(igniting) return Mathf.clamp(igniteTime / igniteDuration);
-            return moduleCount() / 4f;
+            return moduleCount() / (float)pipeCount;
         }
 
         public String statusText(){
             if(running) return Core.bundle.get("mirror-world.fusion.status.running");
             if(igniting) return Core.bundle.get("mirror-world.fusion.status.igniting");
-            if(!allModulesPresent()) return Core.bundle.format("mirror-world.fusion.status.modules", moduleCount(), 4);
+            if(!allModulesPresent()) return Core.bundle.format("mirror-world.fusion.status.modules", moduleCount(), pipeCount);
             if(!items.has(startupItems, 1f)) return Core.bundle.get("mirror-world.fusion.status.items");
             if(!hasPowerBuffer()) return Core.bundle.get("mirror-world.fusion.status.power");
             return Core.bundle.get("mirror-world.fusion.status.ready");
@@ -450,21 +493,6 @@ public class FusionCore extends PowerGenerator {
             float status = Mathf.clamp(heat / Math.max(heatOutput, 0.001f));
 
             drawBase(s, status, pulse);
-
-            // 缺失模块的蓝图幽灵
-            if(!running && moduleCount() < 4 && FusionCore.module != null){
-                float dist = 2.5f * tilesize;
-                float ghostSize = FusionCore.module.size * tilesize;
-                for(int i = 0; i < 4; i++){
-                    int sx = (i % 2 == 0) ? -1 : 1;
-                    int sy = (i / 2 == 0) ? -1 : 1;
-                    if(!hasModule(sx, sy)){
-                        Draw.z(z);
-                        drawGhostModule(x + sx * dist, y + sy * dist, ghostSize, pulse, 1f, x, y);
-                    }
-                }
-            }
-
             drawChamber(s, glow, pulse);
 
             if(igniting){
@@ -555,7 +583,7 @@ public class FusionCore extends PowerGenerator {
         }
 
         private void drawChargeRings(float chargeFin){
-            float scale = block.size / 7f;
+            float scale = block.size / 4f;
             float chargeFout = 1f - chargeFin;
             float spacing = 1f / (chargeRings + chargeRingMerge);
 
@@ -654,7 +682,7 @@ public class FusionCore extends PowerGenerator {
 
             table.label(() -> Core.bundle.get("mirror-world.fusion.title")).padBottom(4f).row();
             table.label(() -> statusText()).row();
-            table.label(() -> Core.bundle.format("mirror-world.fusion.modules", moduleCount(), 4)).row();
+            table.label(() -> Core.bundle.format("mirror-world.fusion.modules", moduleCount(), pipeCount)).row();
 
             table.table(req -> {
                 int i = 0;
@@ -703,10 +731,10 @@ public class FusionCore extends PowerGenerator {
         }
     }
 
-    /** 聚变约束模块：放在核心四角的 2x2 结构件。 */
-    public static class FusionModule extends Block {
+    /** 聚变管道模块：2x2 的约束管道，按蓝图放置在核心周围。 */
+    public static class FusionPipe extends Block {
 
-        public FusionModule(String name){
+        public FusionPipe(String name){
             super(name);
             update = false;
             solid = true;
@@ -737,12 +765,12 @@ public class FusionCore extends PowerGenerator {
             drawPlanConfig(plan, list);
         }
 
-        public class FusionModuleBuild extends Building {
+        public class FusionPipeBuild extends Building {
 
-            /** 寻找邻近的聚变核心（模块放在核心四角）。 */
+            /** 寻找邻近的聚变核心（管道放在核心周围 3~5 格内）。 */
             public FusionCore.FusionCoreBuild nearbyCore(){
-                for(int dx = -3; dx <= 3; dx++){
-                    for(int dy = -3; dy <= 3; dy++){
+                for(int dx = -6; dx <= 6; dx++){
+                    for(int dy = -6; dy <= 6; dy++){
                         Tile t = world.tile(tile.x + dx, tile.y + dy);
                         if(t != null && t.build instanceof FusionCore.FusionCoreBuild fc){
                             return fc;
@@ -779,7 +807,7 @@ public class FusionCore extends PowerGenerator {
                     Fill.rect(x + sx * poff, y + sy * poff, plate, plate);
                 }
 
-                // 约束线圈（嵌套方框 + 对角结构线）
+                // 管道约束线圈（嵌套方框 + 对角结构线）
                 Draw.color(Tmp.c1.set(FusionCore.FUSION_BLUE).lerp(FusionCore.FUSION_HEAT, glow), 0.65f + 0.25f * pulse);
                 Lines.stroke(1.4f);
                 Lines.rect(x - s * 0.30f, y - s * 0.30f, s * 0.60f, s * 0.60f);
@@ -798,6 +826,261 @@ public class FusionCore extends PowerGenerator {
                     Draw.color(Color.white, 0.75f * glow);
                     Fill.poly(x, y, 4, s * 0.12f * (0.85f + 0.15f * pulse), 45f);
                 }
+
+                Draw.reset();
+                Draw.z(z);
+            }
+        }
+    }
+
+    /** 聚变蓝图模块：2x2 的建造标记，显示需要放置的核心与管道，全部建好后自动爆炸。 */
+    public static class FusionBlueprint extends Block {
+
+        /** 需要的核心模块相对蓝图原点的偏移（核心 4x4，原点为中心 tile）。 */
+        public int coreOffsetX = 0, coreOffsetY = -3;
+        /** 需要的管道模块相对蓝图原点的偏移（管道 2x2，原点即左下角 tile）。 */
+        public int[][] pipeOffsets = {};
+
+        public FusionBlueprint(String name){
+            super(name);
+            update = true;
+            solid = true;
+            hasItems = false;
+            acceptsItems = false;
+            configurable = false;
+            saveConfig = false;
+            canOverdrive = false;
+            rotate = false;
+            squareSprite = false;
+        }
+
+        @Override
+        public void load(){
+            super.load();
+            if(!Core.atlas.has(name)){
+                region = Core.atlas.find("small-heat-redirector");
+            }
+        }
+
+        @Override
+        public void loadIcon(){
+            super.loadIcon();
+            if(!Core.atlas.has(name)){
+                fullIcon = Core.atlas.find("small-heat-redirector");
+                uiIcon = fullIcon;
+            }
+        }
+
+        @Override
+        public void drawPlanRegion(BuildPlan plan, Eachable<BuildPlan> list){
+            float s = size * tilesize;
+            Draw.rect(fullIcon, plan.drawx(), plan.drawy(), s, s);
+            drawPlanConfig(plan, list);
+        }
+
+        @Override
+        public boolean canPlaceOn(Tile tile, Team team, int rotation){
+            if(!super.canPlaceOn(tile, team, rotation)) return false;
+            return layoutFree(tile.x, tile.y);
+        }
+
+        @Override
+        public void drawPlace(int x, int y, int rotation, boolean valid){
+            super.drawPlace(x, y, rotation, valid);
+
+            float alpha = valid ? 1f : 0.4f;
+            if(core != null){
+                drawGhostAt(x + coreOffsetX, y + coreOffsetY, core, 0f, alpha, null);
+            }
+            if(pipe != null){
+                for(int[] o : pipeOffsets){
+                    drawGhostAt(x + o[0], y + o[1], pipe, 0f, alpha, null);
+                }
+            }
+            if(!layoutFree(x, y)){
+                drawPlaceText(Core.bundle.get("mirror-world.fusion.needspace"), x, y, false);
+            }
+            Draw.reset();
+        }
+
+        /** 蓝图所需的整片区域是否都可建造（无建筑、无墙体、无深水）。 */
+        public boolean layoutFree(int bx, int by){
+            if(!areaFree(bx, by, 2)) return false;
+            if(core != null && !areaFree(bx + coreOffsetX - (core.size - 1) / 2, by + coreOffsetY - (core.size - 1) / 2, core.size)) return false;
+            for(int[] o : pipeOffsets){
+                if(!areaFree(bx + o[0], by + o[1], 2)) return false;
+            }
+            return true;
+        }
+
+        private boolean areaFree(int fx, int fy, int size){
+            for(int x = fx; x < fx + size; x++){
+                for(int y = fy; y < fy + size; y++){
+                    Tile t = world.tile(x, y);
+                    if(t == null) return false;
+                    if(t.block() != Blocks.air || t.build != null) return false;
+                    if(t.floor().isDeep() || !t.floor().placeableOn) return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * 以建筑原点 tile (ox, oy) 为中心绘制建筑贴图幽灵：
+         * 默认 0.72 倍大小、50% 透明度；selectLerp 接近 1 时放大并显示建筑名称。
+         */
+        public static void drawGhostAt(int ox, int oy, Block block, float selectLerp, float alphaMul, String name){
+            if(block == null) return;
+
+            int size = block.size;
+            float cx = (ox + (size % 2 == 0 ? 0.5f : 0f)) * tilesize;
+            float cy = (oy + (size % 2 == 0 ? 0.5f : 0f)) * tilesize;
+            float base = size * tilesize;
+
+            float scale = Mathf.lerp(0.72f, 1.08f, selectLerp) * (1f + 0.03f * selectLerp * Mathf.absin(Time.time, 12f, 1f));
+            float alpha = Mathf.lerp(0.5f, 1f, selectLerp) * alphaMul;
+
+            Draw.color(Color.white, alpha);
+            Draw.rect(block.fullIcon, cx, cy, base * scale, base * scale);
+
+            if(selectLerp > 0.01f){
+                Draw.color(Color.white, 0.85f * selectLerp * alphaMul);
+                Lines.stroke(1.2f);
+                Lines.rect(cx - base * 0.5f, cy - base * 0.5f, base, base);
+
+                if(name != null){
+                    Draw.z(Layer.blockOver + 0.1f);
+                    float old = Drawf.text();
+                    Drawf.text(name, cx, cy + base * 0.5f + 8f,
+                            Tmp.c1.set(Color.white).a(selectLerp * alphaMul),
+                            0.9f * (Scl.scl(4f) / renderer.getDisplayScale()));
+                    Draw.z(old);
+                }
+            }
+        }
+
+        public class FusionBlueprintBuild extends Building {
+            public int selectedIndex = -1;
+            public float[] selectLerps = new float[1 + pipeOffsets.length];
+
+            public boolean hasAt(Block req, int ox, int oy){
+                if(req == null) return false;
+                Tile t = world.tile(ox, oy);
+                if(t == null || t.build == null) return false;
+                Building b = t.build;
+                return b.block == req && b.tileX() == ox && b.tileY() == oy;
+            }
+
+            public boolean isSatisfied(int index){
+                if(index == 0){
+                    return hasAt(core, tile.x + coreOffsetX, tile.y + coreOffsetY);
+                }
+                int[] o = pipeOffsets[index - 1];
+                return hasAt(pipe, tile.x + o[0], tile.y + o[1]);
+            }
+
+            public boolean allPlaced(){
+                for(int i = 0; i < selectLerps.length; i++){
+                    if(!isSatisfied(i)) return false;
+                }
+                return true;
+            }
+
+            /** 点击检测：命中的是某个尚未放置的蓝图位置，则选中并返回 true。 */
+            public boolean selectAt(int tx, int ty){
+                for(int i = 0; i < selectLerps.length; i++){
+                    if(isSatisfied(i)) continue;
+                    Block req = i == 0 ? core : pipe;
+                    if(req == null) continue;
+                    int ox = i == 0 ? tile.x + coreOffsetX : tile.x + pipeOffsets[i - 1][0];
+                    int oy = i == 0 ? tile.y + coreOffsetY : tile.y + pipeOffsets[i - 1][1];
+                    int s = req.size;
+                    int minX = ox - (s - 1) / 2, minY = oy - (s - 1) / 2;
+                    if(tx >= minX && tx < minX + s && ty >= minY && ty < minY + s){
+                        selectedIndex = i;
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            public void clearSelection(){
+                selectedIndex = -1;
+            }
+
+            @Override
+            public void updateTile(){
+                if(!net.client() && allPlaced()){
+                    complete();
+                    return;
+                }
+
+                if(selectedIndex >= 0 && isSatisfied(selectedIndex)){
+                    selectedIndex = -1;
+                }
+                for(int i = 0; i < selectLerps.length; i++){
+                    selectLerps[i] = Mathf.lerpDelta(selectLerps[i], i == selectedIndex ? 1f : 0f, 0.25f);
+                }
+            }
+
+            /** 全部按蓝图建好：自动爆炸并播放白色特效，随后移除蓝图模块。 */
+            public void complete(){
+                whiteExplosion.at(x, y);
+                CoreLauncher.whiteLaunchRing.at(x, y);
+                CoreLauncher.whiteConstruct.at(x, y, block.size);
+                Sounds.blockExplode2.at(x, y);
+                Effect.shake(5f, 8f, this);
+                Call.removeTile(tile);
+            }
+
+            public void drawGhosts(){
+                if(core == null || pipe == null) return;
+
+                float z = Draw.z();
+                Draw.z(Layer.blockOver);
+                for(int i = 0; i < selectLerps.length; i++){
+                    if(isSatisfied(i)) continue;
+                    Block req = i == 0 ? core : pipe;
+                    int ox = i == 0 ? tile.x + coreOffsetX : tile.x + pipeOffsets[i - 1][0];
+                    int oy = i == 0 ? tile.y + coreOffsetY : tile.y + pipeOffsets[i - 1][1];
+                    drawGhostAt(ox, oy, req, selectLerps[i], 1f, req.localizedName);
+                }
+                Draw.reset();
+                Draw.z(z);
+            }
+
+            @Override
+            public void draw(){
+                float z = Draw.z();
+                float s = block.size * tilesize;
+                float pulse = 0.5f + 0.5f * Mathf.absin(Time.time, 18f, 1f);
+
+                // 几何矢量底座
+                Draw.color(Pal.darkestMetal);
+                Fill.rect(x, y, s - 1f, s - 1f);
+                Draw.color(Pal.darkMetal);
+                Fill.rect(x, y, s - 3f, s - 3f);
+                Draw.color(Pal.darkerMetal);
+                Fill.rect(x, y, s - 6f, s - 6f);
+
+                // 蓝图方框与四角角标
+                Draw.color(Color.white, 0.45f + 0.35f * pulse);
+                Lines.stroke(1.2f);
+                Lines.rect(x - s * 0.32f, y - s * 0.32f, s * 0.64f, s * 0.64f);
+
+                Lines.stroke(2f);
+                float c = s * 0.14f, h = s * 0.42f;
+                for(int i = 0; i < 4; i++){
+                    float sx = (i % 2 == 0) ? -1f : 1f;
+                    float sy = (i / 2 == 0) ? -1f : 1f;
+                    float px = x + sx * h, py = y + sy * h;
+                    Lines.line(px, py, px - sx * c, py);
+                    Lines.line(px, py, px, py - sy * c);
+                }
+
+                // 中央菱形标记
+                Draw.color(Color.white, 0.7f + 0.3f * pulse);
+                Fill.poly(x, y, 4, s * 0.14f, 45f);
 
                 Draw.reset();
                 Draw.z(z);
