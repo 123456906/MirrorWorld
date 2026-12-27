@@ -125,7 +125,11 @@ public class MrTechTree {
                     TechTree.node(emberGenerator, with(nickelAlloy, 300), () -> {});
                 });
 
-                TechTree.node(voidReactor, with(molybdenumOre, 600, tungstenAlloy, 400, lithiumBattery, 200), () -> {});
+                TechTree.node(voidReactor, with(molybdenumOre, 600, tungstenAlloy, 400, lithiumBattery, 200), () -> {
+                    TechTree.node(FusionCore.core, with(molybdenumOre, 1200, tungstenAlloy, 800, lithiumBattery, 400, circuitBoard, 500), () -> {
+                        TechTree.node(FusionCore.module, with(tungstenAlloy, 500, borosilicateGlass, 300, lithiumBattery, 200), () -> {});
+                    });
+                });
             });
 
             /* ================= 制造 ================= */

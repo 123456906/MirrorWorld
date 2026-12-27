@@ -71,9 +71,9 @@ public final class CoreLaunchers {
     private static int worldLevel(){
         int max = 0;
         for(Building b : Groups.build){
-            // 只有已输入资源与电力、真正运转中的发射器才算数
-            if(b instanceof CoreLauncher.CoreLauncherBuild && b.efficiency > 0.01f){
-                max = Math.max(max, ((CoreLauncher.CoreLauncherBuild)b).launcherLevel());
+            // 只有供电、供料、核心构建完成且电网储能达标的发射器才算数
+            if(b instanceof CoreLauncher.CoreLauncherBuild cb && cb.active()){
+                max = Math.max(max, cb.launcherLevel());
             }
         }
         return max;
@@ -165,7 +165,17 @@ public final class CoreLaunchers {
                 ui.showInfoFade(Core.bundle.get("mirrorworld.launcher.blocked"));
                 return;
             }
-            super.show(core, sector, destination, confirm);
+            super.show(core, sector, destination, () -> {
+                // 点击确认时再校验一次（可能期间储能/供料已不足）
+                if(sector != null && destination != null && sector.planet == destination.planet){
+                    if(!canLaunch(sector, destination)){
+                        ui.showInfoFade(Core.bundle.get("mirrorworld.launcher.blocked"));
+                        return;
+                    }
+                    CoreLauncher.launchFrom(sector);
+                }
+                confirm.run();
+            });
         }
     }
 }

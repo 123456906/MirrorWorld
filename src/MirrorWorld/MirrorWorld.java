@@ -4,6 +4,7 @@ import MirrorWorld.content.AntichthonBlocks;
 import MirrorWorld.content.AntichthonGenerator;
 import MirrorWorld.content.CoreLaunchers;
 import MirrorWorld.content.CoreLauncher;
+import MirrorWorld.content.FusionCore;
 import MirrorWorld.content.MrBlocks;
 import MirrorWorld.content.MrFx;
 import MirrorWorld.content.MrTechTree;
@@ -757,6 +758,7 @@ public class MirrorWorld extends Mod {
         MrUnits.load();
         MrBlocks.load();
         CoreLauncher.loadContent();
+        FusionCore.loadContent();
         MrStatus.load();
         MrCustomTech.load();
         AntichthonBlocks.load();
