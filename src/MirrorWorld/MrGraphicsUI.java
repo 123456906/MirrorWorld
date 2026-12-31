@@ -1,15 +1,12 @@
 package MirrorWorld;
 
-import arc.Core;
-import arc.scene.ui.TextButton;
 import arc.util.Log;
 import mindustry.Vars;
-import mindustry.graphics.Pal;
-import mindustry.ui.Styles;
 
 /**
- * 阶段2 UI：设置 → 图形 里加入四档画质切换。
- * 选中即生效（运行时切换），并显示光追降级提示。
+ * 图形设置入口。所有选项注册在 设置 → 图形 里：
+ *  - 「画面风格」滑块 0-3：简约/经典/灵动视效/光线追踪
+ *  - 「伪3D挤出」开关：建筑/墙壁/单位侧立面
  */
 final class MrGraphicsUI {
 
@@ -18,15 +15,39 @@ final class MrGraphicsUI {
 
     static void init(){
         try{
-            // 直接构建: 依次按钮式单选（Mindustry settings 没有原生 radio，用 4 个 boolean pref 行等价实现）
-            for(GraphicsQuality.Mode m : GraphicsQuality.Mode.values()){
-                Vars.ui.settings.graphics.checkPref(m.title(), GraphicsQuality.mode() == m, v -> {
-                    if(v) GraphicsQuality.setMode(m);
-                });
-            }
+            var g = Vars.ui.settings.graphics;
+
+            // 画质档位：滑块 0..3，带档位名后缀；松手即生效，无需重启
+            g.sliderPref("mirrorworld-quality", modeIndex(GraphicsQuality.mode()), 0, 3, 1, v -> {
+                GraphicsQuality.Mode m = modeFor(v);
+                if(m != GraphicsQuality.mode()) GraphicsQuality.setMode(m);
+                return m.title();
+            });
+
+            // 伪3D挤出开关
+            g.checkPref(MrFake3D.SETTING_3D, MrFake3D.enabled(), MrFake3D::setEnabled);
+
             Log.info("[MirrorWorld] graphics UI ready");
         }catch(Throwable t){
             Log.err("[MirrorWorld] graphics UI failed: " + t);
         }
+    }
+
+    private static int modeIndex(GraphicsQuality.Mode m){
+        return switch(m){
+            case simple -> 0;
+            case fancy -> 1;
+            case vibrant -> 2;
+            case raytraced -> 3;
+        };
+    }
+
+    private static GraphicsQuality.Mode modeFor(int i){
+        return switch(Math.max(0, Math.min(3, i))){
+            case 0 -> GraphicsQuality.Mode.simple;
+            case 2 -> GraphicsQuality.Mode.vibrant;
+            case 3 -> GraphicsQuality.Mode.raytraced;
+            default -> GraphicsQuality.Mode.fancy;
+        };
     }
 }
