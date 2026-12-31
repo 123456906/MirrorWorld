@@ -131,6 +131,8 @@ public class MirrorWorld extends Mod {
             MrGraphicsPipeline.init();
             // 伪3D挤出（建筑/墙壁/单位侧立面）
             MrFake3D.init();
+            // 3D视角（相机倾斜 10~20 度，投影矩阵垂直压缩）
+            Mr3DCamera.init();
             MrGraphicsUI.init();
             MrTransition.init();
             installAntichthonIcon();

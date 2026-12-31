@@ -27,6 +27,13 @@ final class MrGraphicsUI {
             // 伪3D挤出开关
             g.checkPref(MrFake3D.SETTING_3D, MrFake3D.enabled(), MrFake3D::setEnabled);
 
+            // 3D视角开关 + 倾角滑块（10~20 度）
+            g.checkPref(Mr3DCamera.SETTING_3D_CAM, Mr3DCamera.enabled(), Mr3DCamera::setEnabled);
+            g.sliderPref("mirrorworld-3dcam-tilt", (int)Mr3DCamera.tilt(), 10, 20, 1, v -> {
+                Mr3DCamera.setTilt(v);
+                return (int)Mr3DCamera.tilt() + "°";
+            });
+
             Log.info("[MirrorWorld] graphics UI ready");
         }catch(Throwable t){
             Log.err("[MirrorWorld] graphics UI failed: " + t);
