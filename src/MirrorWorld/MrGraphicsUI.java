@@ -6,7 +6,8 @@ import mindustry.Vars;
 /**
  * 图形设置入口。所有选项注册在 设置 → 图形 里：
  *  - 「画面风格」滑块 0-3：简约/经典/灵动视效/光线追踪
- *  - 「伪3D挤出」开关：建筑/墙壁/单位侧立面
+ *  - 「3D引擎」开关（Relief3D 整屏接管，F9 游戏内切换 / Alt+鼠标 旋转视角，
+ *    手机端双指旋转/倾斜；详见 设置 → Relief 3D 分类）
  */
 final class MrGraphicsUI {
 
@@ -24,16 +25,8 @@ final class MrGraphicsUI {
                 return m.title();
             });
 
-            // 真3D引擎开关 + 俯仰角滑块（10~20 度）+ 镜面反射强度
+            // 真3D引擎（Relief3D 整屏接管）：默认开，GPU 不支持自动留在 2D
             g.checkPref(Mr3DEngine.SETTING_3D, Mr3DEngine.enabled(), Mr3DEngine::setEnabled);
-            g.sliderPref(Mr3DEngine.SETTING_PITCH, (int)Mr3DEngine.pitch(), 10, 20, 1, v -> {
-                Mr3DEngine.setPitch(v);
-                return (int)Mr3DEngine.pitch() + "°";
-            });
-            g.sliderPref(Mr3DEngine.SETTING_SPECULAR, (int)(Mr3DEngine.specular() * 100f), 0, 100, 5, v -> {
-                Mr3DEngine.setSpecular(v / 100f);
-                return (int)(Mr3DEngine.specular() * 100f) + "%";
-            });
 
             Log.info("[MirrorWorld] graphics UI ready");
         }catch(Throwable t){
