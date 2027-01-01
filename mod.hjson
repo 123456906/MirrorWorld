@@ -19,5 +19,8 @@ version: 15
 #the minimum game build required to run this mod
 minGameVersion: 158
 
+# 内嵌 Relief3D (GPL-3.0) 后整体须按 GPL-3.0 发布
+license: "GPL-3.0"
+
 #this is a java mod
 java: true
