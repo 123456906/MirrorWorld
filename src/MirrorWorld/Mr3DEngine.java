@@ -66,13 +66,12 @@ public final class Mr3DEngine {
     public static void init(){
         if(Core.app.isHeadless()) return;
         try{
-            // 档位联动：灵动视效/光追档默认开启 3D；简约/经典档默认关闭。
-            // 只写默认值，用户手动改过 r3d-on 后以用户设置为准。
-            GraphicsQuality.Mode m = GraphicsQuality.mode();
-            if(!Core.settings.has("mirrorworld-3d-engine")){
-                boolean on = m == GraphicsQuality.Mode.vibrant || m == GraphicsQuality.Mode.raytraced;
-                Core.settings.put("mirrorworld-3d-engine", on);
-                Core.settings.put("r3d-on", on);
+            // 档位联动（一次性迁移）：老版本曾按画质档把 r3d-on 写成 false，
+            // 导致 3D 从不显示。现在把 r3d-on 强制修正为 true（GPU 不满足时
+            // Relief3D 自己会失败并留在 2D，安全），并标记迁移完成不再执行。
+            if(!Core.settings.has("mirrorworld-3d-migrated")){
+                Core.settings.put("mirrorworld-3d-migrated", true);
+                Core.settings.put("r3d-on", true);
             }
             relief3d.Relief3D.bootstrap();
             Log.info("[MirrorWorld] 3D engine v4 (Relief3D) bootstrapped");
