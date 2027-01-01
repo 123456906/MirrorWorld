@@ -65,6 +65,7 @@ public final class Mr3DEngine {
     /** ClientLoad 时调用：注册 Relief3D 的所有事件钩子 + 设置面板 + 按键。 */
     public static void init(){
         if(Core.app.isHeadless()) return;
+        MrDebug.log("3d.init: enter, r3d-on=" + Core.settings.getBool("r3d-on", true));
         try{
             // 档位联动（一次性迁移）：老版本曾按画质档把 r3d-on 写成 false，
             // 导致 3D 从不显示。现在把 r3d-on 强制修正为 true（GPU 不满足时
@@ -72,10 +73,13 @@ public final class Mr3DEngine {
             if(!Core.settings.has("mirrorworld-3d-migrated")){
                 Core.settings.put("mirrorworld-3d-migrated", true);
                 Core.settings.put("r3d-on", true);
+                MrDebug.log("3d.init: migrated r3d-on -> true");
             }
             relief3d.Relief3D.bootstrap();
+            MrDebug.log("3d.init: bootstrap() returned OK");
             Log.info("[MirrorWorld] 3D engine v4 (Relief3D) bootstrapped");
         }catch(Throwable t){
+            MrDebug.log("3d.init: bootstrap THREW " + t);
             Log.err("[MirrorWorld] Relief3D bootstrap failed (staying 2D): " + t);
         }
     }

@@ -60,7 +60,13 @@ public class Meter{
 
     static void init(){
         for(String[] p : plan){ Line l = new Line(); l.id = p[0]; lines.add(l); for(int i = 1; i < p.length; i += 2) stage(p[i], p[i + 1], l); } copies = known.get("화면 복사"); game = known.get("게임 계산"); calls = known.get("원본 호출"); shore = known.get("물가 번짐");
-        Events.on(ClientLoadEvent.class, e -> build()); Events.run(Trigger.update, () -> safe(Meter::next)); Events.run(Trigger.preDraw, () -> { if(on) lap("게임 계산"); }); Events.run(Trigger.postDraw, () -> { if(on) lap(solid() ? "원본 호출" : "2D 그리기"); }); Events.run(Trigger.uiDrawEnd, () -> { if(on) done(); });
+        Events.on(ClientLoadEvent.class, e -> clientLoad()); Events.run(Trigger.update, () -> safe(Meter::next)); Events.run(Trigger.preDraw, () -> { if(on) lap("게임 계산"); }); Events.run(Trigger.postDraw, () -> { if(on) lap(solid() ? "원본 호출" : "2D 그리기"); }); Events.run(Trigger.uiDrawEnd, () -> { if(on) done(); });
+    }
+
+    /** ClientLoad 时的 HUD 构建。内嵌（MirrorWorld bootstrap）时事件 fire 已过，
+     *  由 Relief3D.bootstrap() 直接调用本方法，不再依赖监听器。 */
+    static void clientLoad(){
+        build();
     }
     private static void safe(Runnable r){ try{ r.run(); }catch(Throwable t){ Log.err("Relief 3D 속도 측정 오류. 측정을 끕니다.", t); on = false; Core.settings.put("r3d-meter", false); try{ drop(); }catch(Throwable e){ idle.clear(); flying.clear(); take = null; running = gpu = false; } } } //재는 쪽의 잘못으로 게임이 멈추지 않게
     private static boolean solid(){ return Relief3D.self.cam.on; } //지금 3D로 그리는지

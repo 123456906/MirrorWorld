@@ -23,6 +23,7 @@ public class Relief3D extends Mod{
     private final Capture mute = new Capture();
     private Batch vanilla;
     private boolean failed, displays;
+    private boolean loggedWhy; // 诊断用：进图后 cam.on=false 的原因只记一次
 
     public Relief3D(){
         self = this;
@@ -36,12 +37,19 @@ public class Relief3D extends Mod{
     }
 
     /** MirrorWorld 内嵌入口：不实例化本 Mod（mod.hjson 只指向 MirrorWorld），
-     *  由 MirrorWorld.ClientLoadEvent 手动调用；等效于构造器 + init()。 */
+     *  由 MirrorWorld.ClientLoadEvent 手动调用。
+     *  注意：调用发生在 ClientLoadEvent 的 fire 过程中，arc 的 Events.fire 是快照遍历，
+     *  此刻再 Events.on(ClientLoadEvent) 注册的监听器本轮不会被调用（游戏只 fire 一次），
+     *  所以这里必须直接内联执行 clientLoad()，不能再走 init() 的监听器注册路径。 */
     public static void bootstrap(){
         if(booted) return;
         booted = true;
         if(headless) return;
-        new Relief3D().init();
+        Relief3D r = new Relief3D();
+        r.init();
+        r.registerOtherEvents();
+        r.clientLoad(); //已在 ClientLoad 事件内：直接执行，不等下一轮 fire
+        Meter.clientLoad(); //Meter.build() 同样挂在 ClientLoad 上，内嵌时也要直接执行
     }
     private static boolean booted;
 
@@ -49,9 +57,16 @@ public class Relief3D extends Mod{
         if(headless) return;
         Puffs.prepare(); Meter.init(); //그리기 처리보다 먼저 걸어야 시간의 경계가 맞는다
         mute.mute = true;
-        Events.on(ClientLoadEvent.class, e -> {
+        registerOtherEvents();
+        Events.on(ClientLoadEvent.class, e -> clientLoad());
+    }
+
+    /** ClientLoad 时的全部初始化（standalone 走监听器，内嵌走 bootstrap 直调）。 */
+    private void clientLoad(){
+        {
             settings();
-            if(!Gpu.enough()){ failed = true; Core.app.post(() -> ui.showInfoToast(Gpu.es ? "@r3d.nogles" : "@r3d.nogl", 6f)); return; }
+            MirrorWorld.MrDebug.log("r3d.ClientLoad: enter, enough=" + Gpu.enough() + " es=" + Gpu.es);
+            if(!Gpu.enough()){ failed = true; MirrorWorld.MrDebug.log("r3d.ClientLoad: GPU NOT enough -> 2D"); Core.app.post(() -> ui.showInfoToast(Gpu.es ? "@r3d.nogles" : "@r3d.nogl", 6f)); return; }
             long begun = Time.millis();
             try{
                 Fi root3d = null;
@@ -60,15 +75,20 @@ public class Relief3D extends Mod{
                     try{
                         Mods.LoadedMod lm = mods.getMod(MirrorWorld.MirrorWorld.class);
                         if(lm != null && lm.root.child("relief3d").child("models.bin").exists()) root3d = lm.root.child("relief3d");
+                        MirrorWorld.MrDebug.log("r3d.ClientLoad: MirrorWorld root probe, found=" + (root3d != null));
                     }catch(Throwable ignored){}
                 }
                 if(root3d == null) root3d = mods.list().first().root;
-                scene = new Scene(cam, root3d); Log.info("Relief 3D: 준비에 @ms (@, @)", Time.timeSinceMillis(begun), Gpu.es ? "OpenGL ES" : "OpenGL", Gpu.pack() == Gpu.astc ? "ASTC" : Gpu.pack() == Gpu.bc7 ? "BC7" : "RGBA");
+                MirrorWorld.MrDebug.log("r3d.ClientLoad: root3d=" + root3d.absolutepath() + " models.bin=" + root3d.child("models.bin").exists());
+                scene = new Scene(cam, root3d); MirrorWorld.MrDebug.log("r3d.ClientLoad: Scene created in " + Time.timeSinceMillis(begun) + "ms"); Log.info("Relief 3D: 준비에 @ms (@, @)", Time.timeSinceMillis(begun), Gpu.es ? "OpenGL ES" : "OpenGL", Gpu.pack() == Gpu.astc ? "ASTC" : Gpu.pack() == Gpu.bc7 ? "BC7" : "RGBA");
             }catch(Throwable t){ failed = true; Log.err("Relief 3D 초기화 실패", t); Core.app.post(() -> ui.showException("@r3d.broken", t)); return; }
-            cam.position.set(Core.camera.position); cam.width = Core.camera.width; cam.height = Core.camera.height;
-            Core.camera = cam; cam.heights = scene::pickHeight; cam.see = scene.see;
-            if(mobile) new Palm(cam, scene.sprites).build();
-        });
+        }
+        cam.position.set(Core.camera.position); cam.width = Core.camera.width; cam.height = Core.camera.height;
+        Core.camera = cam; cam.heights = scene::pickHeight; cam.see = scene.see;
+        if(mobile) new Palm(cam, scene.sprites).build();
+    }
+
+    private void registerOtherEvents(){
         Events.on(WorldLoadEvent.class, e -> { cam.fly = false; cam.pitch = Mathf.clamp(cam.pitch, 8f, 89f); if(scene != null) scene.reset(); }); //자유 비행은 새 맵으로 이어지지 않는다. 지난 맵의 자리에서 시작하게 된다
         Events.on(TileChangeEvent.class, e -> { if(scene != null) scene.dirty(e.tile); });
         Events.on(TileOverlayChangeEvent.class, e -> { if(scene != null){ scene.land.reset(); scene.land.spoil(e.tile); scene.cliffs.dirty(e.tile.x, e.tile.y); scene.paved(); } });
@@ -79,6 +99,10 @@ public class Relief3D extends Mod{
             boolean game = state.isGame() && !Core.scene.hasField() && !ui.chatfrag.shown();
             if(game && Core.input.keyTap(toggle)) Core.settings.put("r3d-on", !Core.settings.getBool("r3d-on", true));
             cam.on = state.isGame() && Core.settings.getBool("r3d-on", true) && !renderer.isCutscene() && !MirrorWorld.Mr3DEngine.active();
+            if(state.isGame() && !cam.on && !loggedWhy){
+                loggedWhy = true;
+                MirrorWorld.MrDebug.log("r3d.update: in game but cam.on=false (r3d-on=" + Core.settings.getBool("r3d-on", true) + " cutscene=" + renderer.isCutscene() + " engineActive=" + MirrorWorld.Mr3DEngine.active() + " failed=" + failed + " sceneNull=" + (scene == null) + ")");
+            }
             scene.sprites.on = cam.on && game && (scene.sprites.hold || Core.input.keyDown(sprites)); //글을 쓰는 중이거나 3D가 꺼져 있으면 아무 일도 하지 않는다
             if(mobile && !cam.on && cam.fly) cam.toggleFly(); //휴대폰의 2D에서는 유닛이 카메라를 따라가므로 비행하던 자리로 날아가 버린다
             if(cam.on && game){
