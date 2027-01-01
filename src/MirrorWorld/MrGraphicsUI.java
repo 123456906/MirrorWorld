@@ -24,14 +24,15 @@ final class MrGraphicsUI {
                 return m.title();
             });
 
-            // 伪3D挤出开关
-            g.checkPref(MrFake3D.SETTING_3D, MrFake3D.enabled(), MrFake3D::setEnabled);
-
-            // 3D视角开关 + 倾角滑块（10~20 度）
-            g.checkPref(Mr3DCamera.SETTING_3D_CAM, Mr3DCamera.enabled(), Mr3DCamera::setEnabled);
-            g.sliderPref("mirrorworld-3dcam-tilt", (int)Mr3DCamera.tilt(), 10, 20, 1, v -> {
-                Mr3DCamera.setTilt(v);
-                return (int)Mr3DCamera.tilt() + "°";
+            // 真3D引擎开关 + 俯仰角滑块（10~20 度）+ 镜面反射强度
+            g.checkPref(Mr3DEngine.SETTING_3D, Mr3DEngine.enabled(), Mr3DEngine::setEnabled);
+            g.sliderPref(Mr3DEngine.SETTING_PITCH, (int)Mr3DEngine.pitch(), 10, 20, 1, v -> {
+                Mr3DEngine.setPitch(v);
+                return (int)Mr3DEngine.pitch() + "°";
+            });
+            g.sliderPref(Mr3DEngine.SETTING_SPECULAR, (int)(Mr3DEngine.specular() * 100f), 0, 100, 5, v -> {
+                Mr3DEngine.setSpecular(v / 100f);
+                return (int)(Mr3DEngine.specular() * 100f) + "%";
             });
 
             Log.info("[MirrorWorld] graphics UI ready");

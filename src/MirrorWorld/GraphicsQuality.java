@@ -42,6 +42,8 @@ public final class GraphicsQuality {
         public boolean deferredEnabled;    // 延迟管线
         public RTMode raytracingMode = RTMode.off;
         public boolean volumetricLights;
+        public boolean engine3d;           // 真3D引擎（侧壁网格+法线光照）
+        public float specular;             // 镜面反射强度（光追档拉满）
 
         public Profile(){
         }
@@ -74,6 +76,8 @@ public final class GraphicsQuality {
             p.shadowResolution = 1024;
             p.deferredEnabled = true;
             p.volumetricLights = true;
+            p.engine3d = true;
+            p.specular = 0.55f;
             return p;
         }
 
@@ -81,6 +85,7 @@ public final class GraphicsQuality {
             Profile p = vibrant();
             // 能力检测在 apply 时决定 hardware 或 ssr 降级
             p.raytracingMode = RTMode.ssr; // 默认降级路径，检测到硬件才升
+            p.specular = 1f;               // 光追档镜面反射拉满：法线高光+菲涅尔全开
             return p;
         }
     }
