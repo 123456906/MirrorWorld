@@ -6,6 +6,7 @@ import arc.util.Log;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -23,28 +24,22 @@ public final class MrDebug{
 
     public static void log(String msg){
         try{
-            // 游戏进程对共享存储的写入需走它自己的外部存储权限；
-            // 用 Core.settings 的目录兜底，两端都试。
             File f = new File(PATH);
             try(FileOutputStream fos = new FileOutputStream(f, true);
-                OutputStreamWriter w = new OutputStreamWriter(wos(fos), StandardCharsets.UTF_8)){
+                Writer w = new OutputStreamWriter(fos, StandardCharsets.UTF_8)){
                 w.write(new SimpleDateFormat("HH:mm:ss").format(new Date()) + " " + msg + "\n");
             }
             wrote = true;
         }catch(Throwable t){
-            // 共享存储写不进就写到游戏私有外部目录的兜底路径
+            // 共享存储写不进就写到游戏私有数据目录的兜底路径
             try{
-                File f2 = new File(Core.settings.getDataDirectory(), "mw_debug.log");
+                File f2 = new File(Core.settings.getDataDirectory().file(), "mw_debug.log");
                 try(FileOutputStream fos = new FileOutputStream(f2, true);
-                    OutputStreamWriter w = new OutputStreamWriter(wos(fos), StandardCharsets.UTF_8)){
+                    Writer w = new OutputStreamWriter(fos, StandardCharsets.UTF_8)){
                     w.write(new SimpleDateFormat("HH:mm:ss").format(new Date()) + " [fallback] " + msg + "\n");
                 }
             }catch(Throwable ignored){}
         }
-    }
-
-    private static java.io.Writer wos(FileOutputStream fos){
-        return new java.io.BufferedWriter(new OutputStreamWriter(fos, StandardCharsets.UTF_8), 256);
     }
 
     public static boolean wrote(){

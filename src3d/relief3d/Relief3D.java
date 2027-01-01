@@ -79,7 +79,7 @@ public class Relief3D extends Mod{
                     }catch(Throwable ignored){}
                 }
                 if(root3d == null) root3d = mods.list().first().root;
-                MirrorWorld.MrDebug.log("r3d.ClientLoad: root3d=" + root3d.absolutepath() + " models.bin=" + root3d.child("models.bin").exists());
+                MirrorWorld.MrDebug.log("r3d.ClientLoad: root3d=" + root3d.path() + " models.bin=" + root3d.child("models.bin").exists());
                 scene = new Scene(cam, root3d); MirrorWorld.MrDebug.log("r3d.ClientLoad: Scene created in " + Time.timeSinceMillis(begun) + "ms"); Log.info("Relief 3D: 준비에 @ms (@, @)", Time.timeSinceMillis(begun), Gpu.es ? "OpenGL ES" : "OpenGL", Gpu.pack() == Gpu.astc ? "ASTC" : Gpu.pack() == Gpu.bc7 ? "BC7" : "RGBA");
             }catch(Throwable t){ failed = true; Log.err("Relief 3D 초기화 실패", t); Core.app.post(() -> ui.showException("@r3d.broken", t)); return; }
         }
