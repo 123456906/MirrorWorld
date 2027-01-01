@@ -1,3 +1,5 @@
+precision mediump float;
+
 varying vec3 v_normal;
 varying vec4 v_color;
 varying float v_depth;
@@ -24,6 +26,7 @@ void main(){
 
     float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0) * u_fresnel;
 
+    // AO：z 越低（越接近地面）越暗；v_depth 范围 0~25
     float ao = mix(1.0, clamp(1.0 - v_depth * 0.012, 0.0, 1.0), u_ao);
 
     vec3 col = v_color.rgb * (amb + diff * 0.85) + u_skycolor * (spec + fres);

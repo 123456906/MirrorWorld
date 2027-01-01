@@ -87,6 +87,9 @@ public class MirrorWorld extends Mod {
         Core.app.post(this::swapLoadingScreen);
 
         Events.on(WorldLoadEvent.class, e -> {
+            // 真3D引擎：世界加载后挂每帧渲染回调（不能在 ClientLoad 挂——
+            // batch 未就绪时 Draw.draw 的 Runnable 会被同步执行，即 v1 崩溃栈）
+            Mr3DEngine.registerDrawHook();
             spawnPendingWarp();
             // 第一关开局强制把地图里原有的白队建筑 / 单位转换为黄队
             enforceFirstLevelYellowTeam();

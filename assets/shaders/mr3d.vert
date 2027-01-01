@@ -11,6 +11,6 @@ varying float v_depth;
 void main(){
     v_normal = a_normal;
     v_color = a_color;
-    v_depth = -a_position.z;
+    v_depth = a_position.z;
     gl_Position = u_projView * a_position;
 }
