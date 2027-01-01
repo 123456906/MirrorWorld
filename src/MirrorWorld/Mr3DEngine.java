@@ -48,8 +48,13 @@ import static mindustry.Vars.*;
  *       产生相机从南侧俯视的真实观感；深度 z/zRange 供深度测试排序；
  *  3. 画家算法：Tile 行优先遍历（y 从低到高），南排先画北排后画；
  *     同列内南面→东西面→北面的写入顺序保证自遮挡正确（深度测试兜底）；
- *  4. 挂接点：Trigger.draw 事件（Renderer 主渲染中，batch 排序态稳定），
- *     而不是 Draw.draw 队列 —— 队列行为依赖 batch 内部状态，不可靠。
+ *  4. 挂接点（v3.1 修正，第一轮实机反馈"全是平面"的根因）：
+ *     Trigger.draw 事件在 Renderer.draw() 第 330 行 fire，而地板/方块精灵是
+ *     之后入队、第 438 行 Draw.flush() 时按 z 升序统一执行的——直接在事件里
+ *     画 3D 会画在所有层之前，被地板和方块整个盖住（这正是实机看不到 3D 的原因）。
+ *     ⇒ 正确做法：事件回调里调 Draw.draw(Layer.block + 0.005f, this::render)
+ *       把渲染入队到方块精灵之后、光照/暗角(Layer.light/darkness)之前，
+ *       flush 的 z 排序保证侧壁盖在方块顶面上。
  *
  * 顶点布局（7 floats）：x, y, z, rgba(打包), nx, ny, nz
  */
@@ -141,30 +146,40 @@ public final class Mr3DEngine {
 
     /**
      * 渲染循环挂接：由主类在 WorldLoadEvent 后调用一次。
-     * 挂 Trigger.draw 事件（Renderer.draw() 主渲染阶段，相机/世界均已就绪）。
-     * 注意：不能在 ClientLoadEvent 里挂 —— v1 崩溃栈证明过早点位的绘制回调
-     * 会在 batch 未就绪时被同步执行。
+     *
+     * v3.1 关键修正（实机反馈"全是平面"的根因）：
+     * Trigger.draw 在 Renderer.draw() 开头 fire，此时地板/方块还没画。
+     * 事件里直接画 3D = 画在最底层，随后被 floor/block 精灵整个盖住。
+     * ⇒ 事件回调里改用 Draw.draw(Layer.block + 0.005f, ...) 把真正的渲染
+     *   入队到方块精灵之后。Renderer.draw() 末尾统一 Draw.flush() 时，
+     *   SortedSpriteBatch 按 z 升序执行队列：floor → 块精灵 → 我们的侧壁
+     *   → light/darkness → bullet/effect。顺序正确，侧壁可见。
      */
     public static void registerDrawHook(){
         if(!hooked || headless || hooked_draw) return;
         hooked_draw = true;
-        Events.run(Trigger.draw, Mr3DEngine::renderScheduled);
-        Log.info("[MirrorWorld] 3D engine draw hook registered on Trigger.draw");
+        Events.run(Trigger.draw, Mr3DEngine::enqueueRender);
+        Log.info("[MirrorWorld] 3D engine draw hook registered (queued at Layer.block+0.005)");
     }
 
     private static boolean hooked_draw;
 
-    /** 每帧入口：所有失败模式只降级自身，绝不向上抛。 */
+    /** 每帧把渲染命令入队到方块层之后（Trigger.draw 回调，队列注册阶段）。 */
+    private static void enqueueRender(){
+        if(!enabled || failed || shaderFailed) return;
+        if(!(state.isPlaying() || state.isEditor())) return;
+        // 3D 侧壁要盖在方块顶面精灵之上、原版光照/暗角之前
+        Draw.draw(mindustry.graphics.Layer.block + 0.005f, Mr3DEngine::renderScheduled);
+    }
+
+    /** 每帧入口（flush 时执行）：所有失败模式只降级自身，绝不向上抛。 */
     private static void renderScheduled(){
         if(!enabled || failed || shaderFailed) return;
-        // 世界/相机未就绪时静默跳过（v1 崩溃即发生在世界加载前）
-        if(state.isPlaying() || state.isEditor()){
-            try{
-                render();
-            }catch(Throwable t){
-                failed = true;
-                Log.err("[MirrorWorld] 3D engine render failed, disabled: " + t);
-            }
+        try{
+            render();
+        }catch(Throwable t){
+            failed = true;
+            Log.err("[MirrorWorld] 3D engine render failed, disabled: " + t);
         }
     }
 

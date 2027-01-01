@@ -57,6 +57,11 @@ public class MrWorldLight{
     private static float shadowLen;
     private static float direct;
     private static float dayFactor, duskFactor, nightFactor;
+
+    /** 液体反射着色器用的昼夜因子（0~1）。 */
+    public static float dayFactorPublic(){ return dayFactor; }
+    public static float duskFactorPublic(){ return duskFactor; }
+    public static float nightFactorPublic(){ return nightFactor; }
     private static float shadowAlpha;
     private static float shadowRed, shadowGreen, shadowBlue;
 
