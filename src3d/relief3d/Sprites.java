@@ -76,6 +76,14 @@ public class Sprites extends SpriteBatch{
             if(b.displayShadow(t)) rects.add(t.x + b.sizeOffset, t.y + b.sizeOffset, b.size); if(q != null) seen.add(q); if(b.drawCached) still.add(t); if(!b.drawDynamic) return;
             if(q == null || linked.add(q.id)) live.add(t); if(q != null && q.power != null && q.power.links.size > 0) for(Building o : q.getPowerConnections(ends)) if(o.block instanceof PowerNode && linked.add(o.id)) live.add(o.tile); //화면 밖의 노드가 그리는 전선
         });
+        //지형 벽(StaticWall 등 cacheLayer != normal)은 게임의 blockTree에 없어 위 훓기에서 빠진다: 3D에서 벽 그림자가 사라진다. 보이는 범위를 직접 훓어 그림자를 채운다
+        Core.camera.bounds(area).grow(16f);
+        int wx0 = Math.max(0, (int)(area.x / 8f) - 1), wy0 = Math.max(0, (int)(area.y / 8f) - 1);
+        int wx1 = Math.min(world.width() - 1, (int)((area.x + area.width) / 8f) + 1), wy1 = Math.min(world.height() - 1, (int)((area.y + area.height) / 8f) + 1);
+        for(int y = wy0; y <= wy1; y++) for(int x = wx0; x <= wx1; x++){
+            Block b = world.rawTile(x, y).block();
+            if(b instanceof mindustry.world.blocks.environment.StaticWall && b.hasShadow) rects.add(x + b.sizeOffset, y + b.sizeOffset, b.size);
+        }
         for(Tile t : still){ Block b = t.block(); Draw.z(b.buildingCacheLayer.layer); pin = true; b.drawBaseCached(t); Draw.reset(); if(t.build != null && t.build.team != team && b.drawTeamOverlay){ t.build.drawTeam(); Draw.reset(); } pin = false; }
         for(Tile t : live){
             Block b = t.block(); Building q = t.build; Draw.z(Layer.block); b.drawBase(t); Draw.reset(); if(b.customShadow){ Draw.z(Layer.block - 1); b.drawShadow(t); }

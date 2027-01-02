@@ -26,13 +26,13 @@ import static mindustry.Vars.*;
  *
  * 高度完全固定（不受 r3d-height / r3d-wall 滑条影响）：
  *   墙 50px（6.25 格），建筑主体 32px（4 格），建筑附加件 16px（2 格），
- *   单位身体 12px（1.5 格）+ 黑色描边底座 7px（0.875 格）。
+ *   单位身体 24px（3 格）+ 黑色描边底座 8px（1 格）。
  * 树木 / 岩石 / 水晶等环境装饰保留 Relief3D 原模型。
  */
 final class Flats{
     /** 固定高度，单位 = 游戏格（顶点 z 通道直接是格）：墙 50px=6.25、建筑 32px=4、
-     *  部件 16px=2、单位身体 12px=1.5、描边底座 7px=0.875。 */
-    static final float WALL_H = 6.25f, BUILD_H = 4f, PART_H = 2f, UNIT_H = 1.5f, BASE_H = 0.875f;
+     *  部件 16px=2、单位身体 24px=3、描边底座 8px=1。 */
+    static final float WALL_H = 6.25f, BUILD_H = 4f, PART_H = 2f, UNIT_H = 3f, BASE_H = 1f;
 
     private Flats(){}
 
@@ -190,7 +190,16 @@ final class Flats{
                 int w = Math.max(reg.width, 1), h = Math.max(reg.height, 1);
                 put(lib, pn, w, h, box(reg, w, h, WALL_H), WALL_H, reg);
             }
-        }else{
+        }
+        //大墙 -large 2x2：游戏把 64×64 贴图 split 成四块 32×32 画。注册整图模型（名字=…-large，
+        //与 atlas region 同名），Reliefs.index() 会把它 split 成四块并按 quadrant 注册——
+        //绘制时 Cmd 的 UV 正是 split 子块的 UV，即可命中
+        if(b instanceof StaticWall s && s.large != null && s.large.found()){
+            TextureRegion lg = s.large;
+            int w = Math.max(lg.width, 1), h = Math.max(lg.height, 1);
+            put(lib, b.name + "-large", w, h, box(lg, w, h, WALL_H), WALL_H, lg);
+        }
+        if(!(b instanceof StaticWall s2 && s2.variants > 0 && s2.variantRegions.length > 0)){
             TextureRegion reg = b.region;
             if(reg == null || !reg.found()) return;
             String pn = atlasName(reg);

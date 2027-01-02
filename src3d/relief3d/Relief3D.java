@@ -124,6 +124,13 @@ public class Relief3D extends Mod{
             Core.batch = vanilla; vanilla = null; renderer.drawDisplays = displays;
             try{
                 if(scene.sprites.on) drain(); scene.render();
+                //3D 合成整屏覆盖了本帧早前画的 UI（scene UI 在 Renderer 之前更新），
+                //这里按 UI.update 的同一投影补画一次，HUD/对话框才不会被埋掉
+                if(!disableUI && Core.scene != null && Core.scene.root != null){
+                    Draw.flush();
+                    Core.scene.draw();
+                    Draw.flush();
+                }
             }catch(Throwable t){ fail(t); }
             drain();
         });

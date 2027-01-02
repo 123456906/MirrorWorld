@@ -134,7 +134,10 @@ public class Puffs{
     /** 유닛 엔진: 게임은 바깥 원과, 지름이 절반이고 몸 쪽으로 조금 옮긴 흰 원을 잇달아 그린다. 두 원의 중심을 이은 방향으로 불을 뿜는다. */
     private boolean engine(Cmd c, Unit u){
         Seq<Cmd> l = sc.cap.cmds; int i = l.indexOf(c, true); float r = Math.abs(c.w) / 2f; if(r < 0.05f) return false; boolean in = false; Cmd o = i + 1 < l.size ? l.items[i + 1] : null; if(!pair(c, o)){ o = c; c = i > 0 ? l.items[i - 1] : null; in = true; if(!pair(c, o)) return false; }
-        float big = Math.abs(c.w) / 2f, dx = (c.x - o.x) / big * 4f, dy = (c.y - o.y) / big * 4f, z = u.elevation * sc.flyZ + 2.2f * sc.hs / Scene.tall; flame(c.x - dx * big * 1.1f, c.y - dy * big * 1.1f, z, dx, dy, 0f, r * 0.95f, big * (in ? 2.8f : 4.2f), in ? o.color : c.color, id, big, Time.time * 2.2f, 0.28f); return true;
+        float big = Math.abs(c.w) / 2f, dx = (c.x - o.x) / big * 4f, dy = (c.y - o.y) / big * 4f, z = u.elevation * sc.flyZ + 2.2f * sc.hs / Scene.tall;
+        //圆形尾焰（像原版）：球状光团贴在喷口，不再拉成长条
+        float ex = c.x - dx * big * 1.1f, ey = c.y - dy * big * 1.1f, size = r * (in ? 1.35f : 1.8f);
+        add(ex, ey, z, size, 0f, 0f, 1f, size * 0.9f, ex * 0.02f + id * 0.377f % 1f, ey * 0.02f + id * 0.619f % 1f, 0f, Time.time * 0.05f % 64f, flame, 0.3f, 1.6f, in ? o.color : c.color); return true;
     }
     private static boolean pair(Cmd a, Cmd b){ return a != null && b != null && a.rect && b.rect && a.tex == b.tex && a.u == b.u && a.v == b.v && Math.abs(b.w - a.w / 2f) < 0.01f && Math.abs(Mathf.dst(a.x, a.y, b.x, b.y) - Math.abs(a.w) / 8f) < 0.05f + a.w * 0.01f; }
 
