@@ -2,6 +2,7 @@ package MirrorWorld.content;
 
 import arc.graphics.Color;
 import arc.math.Angles;
+import arc.math.Interp;
 import arc.math.Mathf;
 import arc.math.Rand;
 import arc.math.geom.Vec2;
@@ -102,9 +103,112 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     @Override
     public float getHeight(Vec3 pos) {
-        // 星球网格只用平滑的大陆高度；elevation 里的高频山脊会把表面挤出尖刺
+        // 大陆基底 + 山脊隆起：让星球球面有真实的山脉起伏（赛普罗式），
+        // 山脊幅度压小避免尖刺，再叠加小幅噪声增加粗糙质感
         float h = rawHeight(pos);
-        return Math.max(h, 2.0f / marsArr[0].length);
+        float relief = 0f;
+        try{
+            float ridge = Ridged.noise3d(SEED + 2024, pos.x * scl, pos.y * scl + 300f, pos.z * scl, 3, 2.4f);
+            ridge = Mathf.clamp(ridge, 0f, 1f);
+            float bumps = Simplex.noise3d(SEED + 2026, 3, 0.5f, 1f / 5f,
+                    pos.x * scl, pos.y * scl + 800f, pos.z * scl) * 0.5f + 0.5f;
+            relief = ridge * ridge * 0.38f + bumps * 0.045f;
+        }catch(Exception e){
+            relief = 0f;
+        }
+        float water = 2.0f / marsArr[0].length;
+        float total = h + relief;
+        // 海面/液面保持平：低于水线的部分压回水线
+        return Math.max(total, water);
+    }
+
+    @Override
+    public boolean isEmissive(){
+        return true;
+    }
+
+    /**
+     * 夜面自发光（赛普罗城市灯光配方）：
+     *   1. 敌方（crux）区块有基地 → 暗红激光阵，越难越亮；
+     *   2. 玩家占领区块 → 镜界青白光，随光 Coverage 面积增强；
+     *   3. 镜潮流体湖 / 熔融镜湖 → 天然发光（模组特色）。
+     * 夜面这些灯光通过 bloom 形成真正的"星球上有文明"的感觉。
+     */
+    @Override
+    public void getEmissiveColor(Vec3 position, Color out){
+        float dst = 999f, captureDst = 999f, lightScl = 0f;
+
+        // self 行星可能尚未完成 content 注册（网格在 load 期间构建），空值兜底
+        if(MirrorSystemPlanets.antichthon == null) return;
+
+        Object[] sectors = MirrorSystemPlanets.antichthon.sectors.items;
+        int size = MirrorSystemPlanets.antichthon.sectors.size;
+
+        for(int i = 0; i < size; i ++){
+            var sector = (mindustry.type.Sector)sectors[i];
+
+            if(sector.hasEnemyBase() && !sector.isCaptured()){
+                dst = Math.min(dst, position.dst(sector.tile.v) - (sector.preset != null ? sector.preset.difficulty/10f * 0.03f - 0.03f : 0f));
+            }else if(sector.hasBase()){
+                float cdst = position.dst(sector.tile.v);
+                if(cdst < captureDst){
+                    captureDst = cdst;
+                    lightScl = sector.info.lightCoverage;
+                }
+            }
+        }
+
+        lightScl = Math.min(lightScl / 50000f, 1.3f);
+        if(lightScl < 1f) lightScl = Interp.pow5Out.apply(lightScl);
+
+        double metalDstScl = 0.25;
+        float freq = 0.05f, freq2 = 0.07f;
+
+        // 敌占区：crux 暗红网格灯光（与赛普罗同款公式）
+        if(position.dst(basePos) < 0.3f ?
+            dst*metalDstScl + Simplex.noise3d(seed + 1, 3, 0.4, 5.5f, position.x, position.y + 200f, position.z)*0.08f + ((basePos.dst(position) + 0.00f) % freq < freq/2f ? 1f : 0f) * 0.07f < 0.08f :
+            dst*metalDstScl + Simplex.noise3d(seed, 3, 0.4, 9f, position.x, position.y + 370f, position.z)*0.06f < 0.045){
+            out.set(mindustry.game.Team.crux.color)
+                .mul(0.8f + Simplex.noise3d(seed, 1, 1, 9f, position.x, position.y + 99f, position.z) * 0.4f)
+                .lerp(mindustry.game.Team.sharded.color, 0.2f*Simplex.noise3d(seed, 1, 1, 9f, position.x, position.y + 999f, position.z));
+        }else if(captureDst*metalDstScl + Simplex.noise3d(seed, 3, 0.4, 9f, position.x, position.y + 600f, position.z)*0.07f < 0.05 * lightScl){
+            // 玩家占领区：镜界青白灯光
+            out.set(Color.valueOf("9fd8ff"))
+                .mul(0.7f + Simplex.noise3d(seed, 1, 1, 9f, position.x, position.y + 99f, position.z) * 0.4f)
+                .lerp(mindustry.game.Team.crux.color, 0.3f*Simplex.noise3d(seed, 1, 1, 9f, position.x, position.y + 999f, position.z));
+        }
+
+        // ===== 发光湖（模组特色）：镜潮流体湖在夜面自发光 =====
+        Block surf = null;
+        try{ surf = getBlock(position, true); }catch(Exception e){ surf = null; }
+        if(surf == AntichthonBlocks.mirrorDeep || surf == AntichthonBlocks.mirrorShallow){
+            out.set(Color.valueOf("9fd8ff")).mul(1.2f);
+        }else if(surf == AntichthonBlocks.lumenDeep || surf == AntichthonBlocks.lumenShallow){
+            out.set(Color.valueOf("d8ff9f")).mul(1.1f);
+        }else if(surf == AntichthonBlocks.voidDeep || surf == AntichthonBlocks.voidShallow){
+            out.set(Color.valueOf("a86aff")).mul(1.0f);
+        }else if(surf == AntichthonBlocks.phaseDeep || surf == AntichthonBlocks.phaseShallow){
+            out.set(Color.valueOf("8fa8ff")).mul(1.0f);
+        }else if(surf == AntichthonBlocks.moltenDeep || surf == AntichthonBlocks.moltenShallow){
+            // 熔融镜湖昼液也发光（岩浆式）
+            out.set(Color.valueOf("ffb066")).mul(1.4f);
+        }
+    }
+
+    /** 区块占领/丢失后重刷星球网格：夜面灯光立即变化（赛普罗同款）。 */
+    @Override
+    public void onSectorCaptured(mindustry.type.Sector sector){
+        sector.planet.reloadMeshAsync();
+    }
+
+    @Override
+    public void onSectorLost(mindustry.type.Sector sector){
+        sector.planet.reloadMeshAsync();
+    }
+
+    @Override
+    public void beforeSaveWrite(mindustry.type.Sector sector){
+        sector.planet.reloadMeshAsync();
     }
 
     @Override
@@ -112,20 +216,11 @@ public class AntichthonGenerator extends PlanetGenerator {
         try {
             Block block = getBlock(pos, true);
             if (block != null) {
-                // 高度明暗：低地略暗、高地提亮，用平滑高度避免星球表面出现噪点
-                float shade = 0.88f + 0.24f * rawHeight(pos);
-                out.set(block.mapColor).mul(shade);
-                // 星球远景整体略降饱和，缓和暖橙红沙与冷蓝冰盖的对比
-                float lum = out.r * 0.2126f + out.g * 0.7152f + out.b * 0.0722f;
-                out.r = Mathf.lerp(out.r, lum, 0.20f);
-                out.g = Mathf.lerp(out.g, lum, 0.20f);
-                out.b = Mathf.lerp(out.b, lum, 0.20f);
-                if (block instanceof Floor && ((Floor) block).liquidDrop != null) {
-                    out.mul(0.7f);
-                }
-                // a 通道 = 1 - albedo，着色器据此计算粗糙度与镜面高光（液体同样有水面反光）
-                float a = 1.0f - block.albedo;
-                out.a = Float.isNaN(a) ? 1.0f : a;
+                // 赛普罗式干净配色：直接 mapColor + albedo，不做整体去饱和/压暗。
+                // a 通道 = 1 - albedo，着色器据此计算粗糙度与镜面高光
+                out.set(block.mapColor).a(1f - block.albedo);
+                float a = out.a;
+                out.a = Float.isNaN(a) ? 1.0f : Mathf.clamp(a, 0f, 1f);
             } else {
                 out.set(Color.valueOf("888888"));
                 out.a = 1f;

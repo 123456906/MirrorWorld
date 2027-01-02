@@ -146,7 +146,10 @@ public class MrPlanetShaders{
             Planet planet = src.planet;
             setUniformf("u_lightdir", src.lightDir.x, src.lightDir.y, src.lightDir.z);
             setUniformf("u_ambient", src.ambientColor.r, src.ambientColor.g, src.ambientColor.b);
-            setUniformf("u_emissive", src.emissive ? 1f : 0f);
+            // 自发光开关跟随每个网格自己的 preRender（HexMesh 会按 planet.generator.isEmissive() 更新），
+            // 但要防止上一个行星的 true 泄漏到本行星：只有本行星生成器声明 emissive 才开
+            boolean emissive = src.emissive && planet != null && planet.generator != null && planet.generator.isEmissive();
+            setUniformf("u_emissive", emissive ? 1f : 0f);
 
             float radius = planet == null ? 1f : Math.max(planet.radius, 0.0001f);
             setUniformf("u_planetRadius", radius);

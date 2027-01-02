@@ -54,11 +54,11 @@ void main(){
     float direct = max(ndl, 0.0);
     float night = 1.0 - smoothstep(-0.30, 0.12, ndl);
 
-    // 环境光：带一点上下半球差异的微弱天光（亮度控制在 bloom 阈值以下，同时保持明快）
+    // 环境光：带一点上下半球差异的微弱天光
     vec3 hemi = u_ambient * mix(0.35, 0.72, 0.5 + 0.5 * N.y);
     vec3 col = base * (hemi * 0.18 + u_ambient * diff * 0.68 + u_ambient * direct * 0.05);
 
-    // 镜面高光：冰盖/海洋等低粗糙度表面有宽而柔的反光（只作点缀，避免过曝）
+    // 镜面高光：冰盖/海洋等低粗糙度表面有宽而柔的反光
     vec3 H = normalize(L + V);
     float spec = pow(max(dot(N, H), 0.0), mix(14.0, 110.0, gloss));
     spec *= (0.12 + 0.88 * gloss) * smoothstep(-0.06, 0.22, ndl);
@@ -86,17 +86,23 @@ void main(){
         }
     }
 
-    // 自发光（保持原版行为：夜面岩浆/灯光更明显）
+    // 自发光：夜面城市灯光/发光湖。不再封顶 0.79 —— 让灯光超过 bloom 阈值(0.8)，
+    // 产生赛普罗同款的夜面光斑泛光（PlanetRenderer bloom threshold=0.8）
     if(u_emissive > 0.001){
         float brightness = clamp(ndl * 0.5 + 0.5, 0.0, 1.0);
         float em = v_emissive.a * u_emissive * clamp(pow(1.0 - brightness, 3.0) * 1.25, 0.0, 1.0);
-        col = mix(col, v_emissive.rgb, clamp(em, 0.0, 1.0));
+        em = clamp(em, 0.0, 1.0);
+        // 灯光直接叠加而不是 mix：夜面时 mix 会把灯光压进地表色里显得脏
+        vec3 lightCol = v_emissive.rgb * (1.15 + 0.35 * night);
+        col = mix(col, lightCol, em * (0.55 + 0.45 * night));
+        // 纯夜面再加一档：让灯光能突破 0.8 触发 bloom
+        col += lightCol * em * night * 0.25;
     }
 
-    // 轻微高光压缩 + 上限：最亮处保持在 bloom 阈值(0.8)以下，防止整颗星球泛白
+    // 昼面轻微高光压缩防泛白，但夜面灯光不受压缩
+    float dayMask = smoothstep(-0.12, 0.18, ndl);
     float peak = max(col.r, max(col.g, col.b));
-    col *= 1.0 / (1.0 + peak * 0.06);
-    col = min(col, vec3(0.79));
+    col = mix(col, col * (1.0 / (1.0 + peak * 0.10)), dayMask * 0.85);
 
     gl_FragColor = vec4(col, 1.0);
 }

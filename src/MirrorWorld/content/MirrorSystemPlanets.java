@@ -93,6 +93,7 @@ public class MirrorSystemPlanets {
         );
 
         // 行星本体 + 木星式尘埃星环（MultiMesh 一起渲染）；
+        // divisions=6 与赛普罗一致（8 会生成 1500 万顶点 ~570MB 显存，手机不可承受）
         // 模组光影着色器在 ClientLoadEvent（主线程、已有 GL 上下文）中由 MrPlanetShaders.install() 统一替换，
         // 这里先沿用原版着色器占位，避免在资源加载线程编译着色器失败
         antichthon.meshLoader = () -> new MultiMesh(

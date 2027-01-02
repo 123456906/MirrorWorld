@@ -156,7 +156,8 @@ public class AntichthonBlocks {
             cacheLayer = CacheLayer.water;
             liquidDrop = liquidCO2;
             variants = 0;
-            mapColor.set(Color.valueOf("6773D680"));
+            // 星球视图：浅海亮靛蓝（mapColor 会被 a=1-albedo 覆盖 alpha，这里只取 rgb）
+            mapColor.set(Color.valueOf("7d8ee8"));
         }};
 
         co2Deep = new Floor("co2-deep") {{
@@ -171,7 +172,8 @@ public class AntichthonBlocks {
             cacheLayer = CacheLayer.water;
             albedo = 0.9f;
             supportsOverlay = true;
-            mapColor.set(Color.valueOf("4E569D80"));
+            // 星球视图：深海深靛蓝，与亮色陆地形成赛普罗式海陆对比
+            mapColor.set(Color.valueOf("39418f"));
         }};
 
         /* ================= 自然矿物地板 ================= */
@@ -208,21 +210,29 @@ public class AntichthonBlocks {
         rustyGravel = floor("rusty-gravel", "9a5a3a", "6a3a25", 3);
         redRock = floor("red-rock", "6a3025", "4a2018", 2);
         hematiteRock = floor("hematite-rock", "4a1a15", "2a0e08", 2);
-        frostedSand = floor("frosted-sand", "b68d84", "b28a82", 3);
-        dryIce = floor("dry-ice", "d8e4f0", "a8b8c8", 3);
-        deepDryIce = floor("deep-dry-ice", "eef4fc", "c8d8e8", 2);
+        frostedSand = floor("frosted-sand", "b68d84", "b28a82", 3, new Color(0.73f, 0.58f, 0.54f, 1f));
+        // 干冰两层在星球视图必须拉开：dryIce 带明显青蓝灰，deepDryIce 接近纯白
+        dryIce = floor("dry-ice", "d8e4f0", "a8b8c8", 3, new Color(0.72f, 0.78f, 0.86f, 1f));
+        deepDryIce = floor("deep-dry-ice", "eef4fc", "c8d8e8", 2, new Color(0.97f, 0.98f, 1.00f, 1f));
         // 极地靛蓝干冰：干冰本身偏白，只带一点很淡的靛蓝；星球地图色单独指定，避免被 createIcons 覆盖
-        indigoIce = floor("indigo-ice", "bcc2d6", "a1a9be", 3, new Color(0.79f, 0.84f, 1.00f, 1f));
-        deepIndigoIce = floor("deep-indigo-ice", "aab1cc", "929bb5", 2, new Color(0.705f, 0.76f, 0.96f, 1f));
+        indigoIce = floor("indigo-ice", "bcc2d6", "a1a9be", 3, new Color(0.62f, 0.68f, 0.92f, 1f));
+        deepIndigoIce = floor("deep-indigo-ice", "aab1cc", "929bb5", 2, new Color(0.48f, 0.54f, 0.82f, 1f));
         // 冰盖/霜覆地表反照率（albedo）：星球着色器据此生成冰面镜面高光
         frostedSand.albedo = 0.12f;
         dryIce.albedo = 0.30f;
         deepDryIce.albedo = 0.36f;
         indigoIce.albedo = 0.34f;
         deepIndigoIce.albedo = 0.40f;
-        paleMoss = floor("pale-moss", "7a8ac8", "5a6a98", 3);
-        deepPaleMoss = floor("deep-pale-moss", "5a6a98", "3a4a78", 2);
-        olivineSand = floor("olivine-sand", "5a6a4a", "3a4a2a", 2);
+        // 苔原两层拉开：paleMoss 亮灰蓝，deepPaleMoss 深靛蓝
+        paleMoss = floor("pale-moss", "7a8ac8", "5a6a98", 3, new Color(0.55f, 0.58f, 0.78f, 1f));
+        deepPaleMoss = floor("deep-pale-moss", "5a6a98", "3a4a78", 2, new Color(0.36f, 0.39f, 0.60f, 1f));
+        olivineSand = floor("olivine-sand", "5a6a4a", "3a4a2a", 2, new Color(0.42f, 0.55f, 0.44f, 1f));
+        // 红沙系在星球视图拉开明度：红沙亮、暗红沙深、锈砾石偏灰紫
+        redSand.mapColor.set(Color.valueOf("c26b45"));
+        darkRedSand.mapColor.set(Color.valueOf("7e3a22"));
+        rustyGravel.mapColor.set(Color.valueOf("6e5a58"));
+        redRock.mapColor.set(Color.valueOf("8f4634"));
+        hematiteRock.mapColor.set(Color.valueOf("4a2320"));
 
         lichen = new Floor("lichen") {{
             mapColor.set(Color.valueOf("a8b8b8"));

@@ -68,10 +68,10 @@ void main(){
         }
     }
 
-    // 与行星表面一致：轻微压缩 + 上限，避免云层受光面过曝泛白
+    // 与行星表面一致：昼面轻微压缩防过曝，但不再硬性封顶，
+    // 让受光云顶能到 0.8+ 参与 bloom，云层更有层次
     float peak = max(col.r, max(col.g, col.b));
-    col *= 1.0 / (1.0 + peak * 0.06);
-    col = min(col, vec3(0.79));
+    col *= 1.0 / (1.0 + peak * 0.08);
 
     gl_FragColor = vec4(col, v_color.a * u_alpha);
 }
