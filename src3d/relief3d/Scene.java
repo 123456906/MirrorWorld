@@ -507,7 +507,7 @@ public class Scene{
         if(r.unit && cargoEnd < 0 && (kind != unit || owner instanceof Payloadc)) load(kind, c, r, alt, T, id, owner, hull, cs);
         boolean out = away(c, ghost, owner), held = r.unit && !out && (kind != unit || n < cargoEnd); if(held){ alt = cargoZ; T *= cargoFit; legs = cargo instanceof Legsc; name = cargo == null ? "" : cargo.type.name; }
         boolean limb = legs && limb(r);
-        if(r.unit && !limb){ z = T; z0 = !ghost ? alt + lib.lift(name, r.name) * T / tall : held || out ? alt - r.edge * T : alt - r.peak * T; } //완성 그림은 몸체만 있으므로 바닥에 붙인다
+        if(r.unit && !limb){ z = Flats.flat(r) ? 1f : T; z0 = !ghost ? alt + lib.lift(name, r.name) * T / tall : held || out ? alt - (Flats.flat(r) ? r.edge : r.edge * T) : alt - (Flats.flat(r) ? r.peak : r.peak * T); } //완성 그림은 몸체만 있으므로 바닥에 붙인다. 方块体顶点已是格，不再乘高度倍率
         else if(legs && r.name.endsWith("-foot")){ z0 = -0.9f; z = 0.8f * T * 0.6f; }
         else if(legs && r.name.endsWith("-leg-base")){ z = 0.55f * T * 0.6f; z0 = 2.4f * T; sx = -4.6f * T / Math.max(c.w, 1f); }
         else if(legs && r.name.endsWith("-leg")){ z = 0.55f * T * 0.6f; z0 = 3.9f * T; sx = 1.6f * T / Math.max(c.w, 1f); }
@@ -1275,7 +1275,7 @@ lap("합치기");         msTotal = (Time.nanos() - t0) / 1e6f;
             if(g.drape){ if(which == 3) Blending.additive.apply(); else g.blend.apply(); s.setUniformf("u_emis", g.glow); }else if(which == 2) s.setUniformf("u_emis", 0f);
             if(g.drape && which >= 2){ if(g.clip != null) s.setUniformf("u_clip", g.clip[0], g.clip[1], g.clip[2], g.clip[3]); else s.setUniformf("u_clip", -9f, -9f, 9f, 9f); s.setUniformf("u_coat", g.coat ? 1f : 0f); }
             if(hi) s.setUniformf("u_uvn", g.r.normal.u, g.r.normal.v, g.r.normal.u2, g.r.normal.v2);
-            s.setUniformf("u_size", g.r.w, g.r.h); s.setUniformf("u_asm", g.r.asm ? (g.team != null ? 2f : 1f) + (lv > 0 ? 2f : 0f) : 0f); if(g.r.asm) s.setUniformf("u_sw", 6f / (g.r.w * g.r.dense), 6f / (g.r.h * g.r.dense), g.r.w * g.r.dense / 6); if(which == 2 && g.team != null) s.setUniformf("u_team", g.team.r, g.team.g, g.team.b); s.setUniformf("u_loop", g.r.loop ? 1f : 0f); if(which == 2) s.setUniformf("u_rock", g.r.rock); s.setUniformf("u_uv", main.u, main.v, main.u2, main.v2); s.setUniformf("u_cut", lod || !g.r.baked ? hi ? 0.06f : 0.35f : 0f);
+            s.setUniformf("u_size", g.r.w, g.r.h); s.setUniformf("u_asm", g.r.asm ? (g.team != null ? 2f : 1f) + (lv > 0 ? 2f : 0f) : 0f); if(g.r.asm) s.setUniformf("u_sw", 6f / (g.r.w * g.r.dense), 6f / (g.r.h * g.r.dense), g.r.w * g.r.dense / 6); if(which == 2 && g.team != null) s.setUniformf("u_team", g.team.r, g.team.g, g.team.b); s.setUniformf("u_loop", g.r.loop ? 1f : 0f); if(which == 2) s.setUniformf("u_rock", g.r.rock); s.setUniformf("u_uv", main.u, main.v, main.u2, main.v2); s.setUniformf("u_cut", lod || !g.r.baked || g.r.plainModel ? hi ? 0.06f : 0.35f : 0f); //方块体贴原版贴图：透明像素必须裁掉（outline/单位轮廓才有镂空）
             int gf = (skip & 1) != 0 ? 0 : g.face; if(gf != face){ if(gf == 0) Gl.disable(Gl.cullFace); else{ Gl.enable(Gl.cullFace); Gl.frontFace(gf == 1 ? Gl.ccw : Gl.cw); } face = gf; }
             Gl.bindBuffer(Gl.elementArrayBuffer, lod ? g.r.lodIndex : slim ? g.r.slimIndex : g.r.index); Gl.bindBuffer(Gl.arrayBuffer, buf);
             for(int k = 0; k < 3; k++) if(loc[k] >= 0) Gl.vertexAttribPointer(loc[k], k == 0 ? 4 : k == 1 ? 2 : 3, k == 2 ? Gl.byteV : Gl.shortV, false, Pack.stride, k == 0 ? 0 : 4 + k * 4);

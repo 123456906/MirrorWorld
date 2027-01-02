@@ -103,21 +103,23 @@ public class AntichthonGenerator extends PlanetGenerator {
 
     @Override
     public float getHeight(Vec3 pos) {
-        // 大陆基底 + 山脊隆起：让星球球面有真实的山脉起伏（赛普罗式），
-        // 山脊幅度压小避免尖刺，再叠加小幅噪声增加粗糙质感
+        // 大陆基底 + 山脊隆起：让星球球面有真实的山脉起伏（赛普罗式）。
+        // 防尖刺三件套：山脊经平滑重映射（消 ridged 噪声零交叉处的 V 形尖谷）、
+        // 幅度压低、八度降到 2（divisions=6 细分下 3 个八度会混叠成针尖）。
         float h = rawHeight(pos);
         float relief = 0f;
         try{
-            float ridge = Ridged.noise3d(SEED + 2024, pos.x * scl, pos.y * scl + 300f, pos.z * scl, 3, 2.4f);
+            float ridge = Ridged.noise3d(SEED + 2024, pos.x * scl, pos.y * scl + 300f, pos.z * scl, 2, 1.6f);
             ridge = Mathf.clamp(ridge, 0f, 1f);
-            float bumps = Simplex.noise3d(SEED + 2026, 3, 0.5f, 1f / 5f,
+            ridge = ridge * ridge * (3f - 2f * ridge); //smoothstep：尖谷变圆滑，山体仍隆起
+            float bumps = Simplex.noise3d(SEED + 2026, 2, 0.5f, 1f / 5f,
                     pos.x * scl, pos.y * scl + 800f, pos.z * scl) * 0.5f + 0.5f;
-            relief = ridge * ridge * 0.38f + bumps * 0.045f;
+            relief = ridge * ridge * 0.16f + bumps * 0.03f;
         }catch(Exception e){
             relief = 0f;
         }
         float water = 2.0f / marsArr[0].length;
-        float total = h + relief;
+        float total = Math.min(h + relief, 1f); //归一化回 0..1，防止超出后分层映射溢出
         // 海面/液面保持平：低于水线的部分压回水线
         return Math.max(total, water);
     }
@@ -437,15 +439,17 @@ public class AntichthonGenerator extends PlanetGenerator {
      */
     private float elevation(Vec3 pos) {
         try {
+            //与 getHeight 同源（平滑山脊、低八度、归一化），保证贴图分层与球面起伏一致
             float base = rawHeight(pos);
             float px = pos.x * scl, py = pos.y * scl, pz = pos.z * scl;
 
-            float ridge = Ridged.noise3d(SEED + 2024, px, py + 300f, pz, 3, 2.4f);
+            float ridge = Ridged.noise3d(SEED + 2024, px, py + 300f, pz, 2, 1.6f);
             ridge = Mathf.clamp(ridge, 0f, 1f);
-            float hills = Simplex.noise3d(SEED + 2025, 4, 0.5f, 1f / 2.2f, px, py + 700f, pz) * 0.5f + 0.5f;
+            ridge = ridge * ridge * (3f - 2f * ridge);
+            float hills = Simplex.noise3d(SEED + 2025, 3, 0.5f, 1f / 2.2f, px, py + 700f, pz) * 0.5f + 0.5f;
             float mountain = ridge * ridge * (0.55f + 0.45f * base);
 
-            return Mathf.clamp(base * 0.72f + mountain * 0.34f + hills * 0.06f, 0f, 1f);
+            return Mathf.clamp(base * 0.72f + mountain * 0.30f + hills * 0.05f, 0f, 1f);
         } catch (Exception e) {
             return rawHeight(pos);
         }

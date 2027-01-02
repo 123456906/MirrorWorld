@@ -45,7 +45,8 @@ final class Flats{
             if(b == null) continue;
             try{
                 if(b instanceof StaticWall || b instanceof Cliff) wall(lib, b);
-                else if(b.synthetic() || b instanceof Prop) building(lib, b);
+                else if(b.synthetic()) building(lib, b);
+                //环境装饰（岩石/植物等 Prop）保留 Relief3D 原模型，不生成方块体
             }catch(Throwable t){
                 Log.err("Flats: block @: @", b.name, t);
             }
@@ -60,74 +61,109 @@ final class Flats{
 
     /**
      * 造一个盒子模型。顶面贴 region（宽高 = 贴图原尺寸），四侧壁用 region
-     * 四边最后一排像素竖向拉伸（u 沿边方向、v 用边缘处的定值）。
-     * @param w,h 顶面尺寸（像素）  height 盒高（像素）  ao 顶点环境光遮蔽(0..255)
+     * 四边最后一排/列像素竖向拉伸。顶点顺序、绕序与法线逐字对齐 Pack.box()（本管线
+     * 唯一权威参照，保证面剔除下全部可见）；数据布局与 Pack.plain 分支一致
+     * （6 通道各自成块 + 法线 3 字节 + 顶点号差值）。
+     * @param w,h 顶面尺寸（像素）  height 盒高（格）
      */
     private static Pack box(TextureRegion r, int w, int h, float height){
         int points = 20; //顶面4 + 四侧各4
-        byte[] flat = new byte[points * 15];
-        short[] ids = new short[30]; //5 面 × 2 三角
         FloatSeq vx = new FloatSeq(points * 8); //x,y,z,u,v,nx,ny,nz（打包前中间态）
-        //a_pic 是模型局部像素坐标（shader 除以 u_size 后映射到 region），顶面全贴图、
-        //四侧贴四边最后一排/列像素：u 或 v 固定在边缘半像素处
-        top(vx, 0, 0, w, h, height);
-        side(vx, 0, 0, w, 0, height, 0, w, h - 0.5f, false, false); //南壁：局部 v 取 h-0.5（贴图 y=0 是 v 高端）
-        side(vx, w, 0, w, h, height, 0, h, w - 0.5f, true, false);  //东壁：局部 u 取 w-0.5
-        side(vx, w, h, 0, h, height, 0, w, 0.5f, false, false);     //北壁：局部 v 取 0.5
-        side(vx, 0, h, 0, 0, height, 0, h, 0.5f, true, false);      //西壁：局部 u 取 0.5
-        //写扁平布局：6 通道各为 little-endian short 终值（plain 分支直读，无 zigzag/delta）
+        //顶面：与 Pack.box 顶面完全同序（(0,h)→(w,h)→(w,0)→(0,0)，法线 (0,0,1)），UV = 顶点 xy
+        quad(vx, 0, h, height, w, h, height, w, 0, height, 0, 0, height, 0f, 0f, 1f,
+             0f, h, w, h, w, 0f, 0f, 0f);
+        //四壁：与 Pack.box 四壁同序同法线；贴图 u 沿边行程、v 固定在边缘半像素处
+        //（与 baked 模型的侧壁 UV 惯例一致：duo 西壁 u=定值列、v=y；南壁 u=x、v=定值行）
+        side(vx, 0, h, w, h, height, 0f, -1f, h - 0.5f);   //南壁（世界 -y）：贴图底排
+        side(vx, w, h, w, 0, height, 1f, 0f, w - 0.5f);    //东壁：贴图 x=w-0.5 一列
+        side(vx, w, 0, 0, 0, height, 0f, 1f, 0.5f);        //北壁（世界 +y）：贴图顶排
+        side(vx, 0, 0, 0, h, height, -1f, 0f, 0.5f);       //西壁：贴图 x=0.5 一列
+        //写扁平布局：6 通道各为 little-endian short 终值（plain 分支按通道成块直读）
+        byte[] flat = new byte[points * 15];
         int o = 0;
+        int[][] cur = new int[points][6];
         for(int i = 0; i < points; i++){
             float x = vx.items[i * 8], y = vx.items[i * 8 + 1], z = vx.items[i * 8 + 2], u = vx.items[i * 8 + 3], v = vx.items[i * 8 + 4];
-            int[] cur = {(int)Math.round(x * 16), (int)Math.round(y * 16), (int)Math.round(z * 256), 255, (int)Math.round(u * 16), (int)Math.round(v * 16)};
-            for(int c = 0; c < 6; c++){
-                int e = Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, cur[c]));
-                flat[o++] = (byte)e; flat[o++] = (byte)(e >> 8);
-            }
-            float nx = vx.items[i * 8 + 5], ny = vx.items[i * 8 + 6], nz = vx.items[i * 8 + 7];
-            flat[o++] = (byte)Math.round(nx * 127); flat[o++] = (byte)Math.round(ny * 127); flat[o++] = (byte)Math.round(nz * 127);
+            cur[i][0] = (int)Math.round(x * 16);
+            cur[i][1] = (int)Math.round(y * 16);
+            cur[i][2] = (int)Math.round(z * 256);
+            cur[i][3] = 255;
+            cur[i][4] = (int)Math.round(u * 16);
+            cur[i][5] = (int)Math.round(v * 16);
         }
-        //顶点号：unfold 读 k=0 视为"新顶点"（id = next++）。全 0 即顺序顶点 0..n
-        java.util.Arrays.fill(ids, (short)0);
+        for(int c = 0; c < 6; c++) for(int i = 0; i < points; i++){
+            int e = Mathf.clamp(cur[i][c], Short.MIN_VALUE, Short.MAX_VALUE);
+            flat[o++] = (byte)e; flat[o++] = (byte)(e >> 8);
+        }
+        for(int i = 0; i < points; i++){
+            flat[o++] = (byte)Math.round(vx.items[i * 8 + 5] * 127);
+            flat[o++] = (byte)Math.round(vx.items[i * 8 + 6] * 127);
+            flat[o++] = (byte)Math.round(vx.items[i * 8 + 7] * 127);
+        }
+        //顶点号：unfold 里 k=0 视为"新顶点"（id = next++），k>0 表示 id = next - k。
+        //5 个四边形面，每面扇形三角 (f, f+1, f+2, f, f+2, f+3)：每个面发射 k = [0,0,0, 3,1,0]
+        short[] ids = new short[30]; //5 面 × 2 三角
+        for(int f = 0; f < 30; f += 6){
+            ids[f] = 0; ids[f + 1] = 0; ids[f + 2] = 0;
+            ids[f + 3] = 3; ids[f + 4] = 1; ids[f + 5] = 0;
+        }
         return Pack.from(flat, ids);
     }
 
-    /** 顶面 4 顶点（南西、南东、北东、北西），局部 UV = 顶点 xy。 */
-    private static void top(FloatSeq vx, int x0, int y0, int x1, int y1, float h){
-        vx.addAll(x0, y0, h, x0, y0, 0f, 0f, 1f);
-        vx.addAll(x1, y0, h, x1, y0, 0f, 0f, 1f);
-        vx.addAll(x1, y1, h, x1, y1, 0f, 0f, 1f);
-        vx.addAll(x0, y1, h, x0, y1, 0f, 0f, 1f);
+    /** 一个四边形面：4 顶点（位置、UV）+ 共用法线，绕序三角 (0,1,2)/(0,2,3)。 */
+    private static void quad(FloatSeq vx, float x1, float y1, float z1, float x2, float y2, float z2,
+                             float x3, float y3, float z3, float x4, float y4, float z4,
+                             float nx, float ny, float nz,
+                             float u1, float v1, float u2, float v2, float u3, float v3, float u4, float v4){
+        vx.addAll(x1, y1, z1, u1, v1, nx, ny, nz);
+        vx.addAll(x2, y2, z2, u2, v2, nx, ny, nz);
+        vx.addAll(x3, y3, z3, u3, v3, nx, ny, nz);
+        vx.addAll(x4, y4, z4, u4, v4, nx, ny, nz);
     }
 
-    /** 一个侧面 4 顶点（底两端 + 顶两端）。a_pic 的 u 沿边方向走 0..len，
-     *  v 固定在边缘半像素处（贴原贴图四边的最后一排/列像素）。vertical: 边沿 y 轴。 */
-    private static void side(FloatSeq vx, int ax, int ay, int bx, int by, float h, float u0, float u1, float fix, boolean vertical, boolean unused){
-        //法线 = 边的垂直方向（朝外）
-        float ex = bx - ax, ey = by - ay;
-        float nx, ny;
-        if(Math.abs(ex) > Math.abs(ey)){ nx = 0f; ny = ex > 0 ? 1f : -1f; }
-        else{ nx = ey > 0 ? 1f : -1f; ny = 0f; }
-        float vLow = vertical ? ax + 0.5f : ay + 0.5f, vHigh = vLow; //横向：固定局部 x；纵向：固定局部 y
-        vx.addAll(ax, ay, 0f, u0, vLow, nx, ny, 0f);
-        vx.addAll(bx, by, 0f, u1, vLow, nx, ny, 0f);
-        vx.addAll(bx, by, h, u1, vHigh, nx, ny, 0f);
-        vx.addAll(ax, ay, h, u0, vHigh, nx, ny, 0f);
+    /** 一个侧面：底边 (ax,ay)→(bx,by)，法线 (nx,ny)（世界朝外），底两端 + 顶两端。
+     *  贴图 u 沿底边行程（= 边另一轴的局部坐标）、v 固定在边缘行/列 fix。
+     *  顶点顺序与 Pack.box 对应壁完全一致（含两端先后）。 */
+    private static void side(FloatSeq vx, float ax, float ay, float bx, float by, float h, float nx, float ny, float fix){
+        //Pack.box 的南壁：(0,h)→(w,h)→(w,h,T)→(0,h,T)，u 沿 +x，v = h-e（底排）
+        //东壁：(w,h)→(w,0)→(w,0,T)→(w,h,T)，u = w-e（定值列）……纵向壁 u 固定、v 沿边
+        boolean alongX = Math.abs(bx - ax) > Math.abs(by - ay);
+        if(alongX){
+            //横向壁：u = 局部 x（沿边）、v = fix
+            vx.addAll(ax, ay, 0f, ax, fix, nx, ny, 0f);
+            vx.addAll(bx, by, 0f, bx, fix, nx, ny, 0f);
+            vx.addAll(bx, by, h, bx, fix, nx, ny, 0f);
+            vx.addAll(ax, ay, h, ax, fix, nx, ny, 0f);
+        }else{
+            //纵向壁：u = fix、v = 局部 y（沿边）
+            vx.addAll(ax, ay, 0f, fix, ay, nx, ny, 0f);
+            vx.addAll(bx, by, 0f, fix, by, nx, ny, 0f);
+            vx.addAll(bx, by, h, fix, by, nx, ny, 0f);
+            vx.addAll(ax, ay, h, fix, ay, nx, ny, 0f);
+        }
     }
 
     // --------------------------------------------------------------- 注册
 
     private static void put(Reliefs lib, String name, int w, int h, Pack p, float topH, TextureRegion reg, boolean whole){
+        put(lib, name, w, h, p, topH, reg, whole, false);
+    }
+
+    private static void put(Reliefs lib, String name, int w, int h, Pack p, float topH, TextureRegion reg){
+        put(lib, name, w, h, p, topH, reg, true, false);
+    }
+
+    /** unitFlag: 单位的身体/描边/武器部件 —— stand() 的 r.unit 分支按贴地/飞行高度摆放，
+     *  不设这个标志会被当成建筑部件用 support() 计算位置而错位。 */
+    private static void put(Reliefs lib, String name, int w, int h, Pack p, float topH, TextureRegion reg, boolean whole, boolean unitFlag){
         byte[] grid = new byte[((w + 3) / 4) * ((h + 3) / 4)];
         Arrays.fill(grid, (byte)Math.min(255, (int)(topH / 0.05f)));
         Relief r = new Relief(name, w, h, (w + 3) / 4, (h + 3) / 4, grid, p);
         r.peak = topH; r.top = topH; r.dense = 1; r.whole = whole; r.plainModel = true; //whole: 整体缩放贴地，不随高度滑条抬升
+        r.unit = unitFlag;
+        if(unitFlag) r.edge = 0f; //unit 部件底面高度（stand() 用 alt - edge*T 贴地）
         r.region = reg != null && reg.found() ? reg : Core.atlas.white();
         lib.byName.put(name, r);
-    }
-
-    private static void put(Reliefs lib, String name, int w, int h, Pack p, float topH, TextureRegion reg){
-        put(lib, name, w, h, p, topH, reg, true);
     }
 
     // --------------------------------------------------------------- 墙
@@ -202,18 +238,18 @@ final class Flats{
     private static void unit(Reliefs lib, UnitType t){
         if(t.region == null || !t.region.found()) return;
         int w = Math.max(t.region.width, 1), h = Math.max(t.region.height, 1);
-        put(lib, t.name, w, h, box(t.region, w, h, UNIT_H), UNIT_H, t.region);
+        put(lib, t.name, w, h, box(t.region, w, h, UNIT_H), UNIT_H, t.region, true, true);
         //黑描边底座：贴单位轮廓贴图，7px 高
         if(t.outlineRegion != null && t.outlineRegion.found()){
             int ow = Math.max(t.outlineRegion.width, 1), oh = Math.max(t.outlineRegion.height, 1);
-            put(lib, t.name + "-outline", ow, oh, box(t.outlineRegion, ow, oh, BASE_H), BASE_H, t.outlineRegion, false);
+            put(lib, t.name + "-outline", ow, oh, box(t.outlineRegion, ow, oh, BASE_H), BASE_H, t.outlineRegion, false, true);
         }
         //武器贴图：16px 方块（-relief3d 里武器名即贴图名）
         for(Weapon wep : t.weapons){
             if(wep == null || wep.region == null || !wep.region.found()) continue;
             String pn = atlasName(wep.region);
             if(pn == null || lib.byName.containsKey(pn)) continue;
-            put(lib, pn, wep.region.width, wep.region.height, box(wep.region, wep.region.width, wep.region.height, PART_H), PART_H, wep.region, false);
+            put(lib, pn, wep.region.width, wep.region.height, box(wep.region, wep.region.width, wep.region.height, PART_H), PART_H, wep.region, false, true);
         }
     }
 }
