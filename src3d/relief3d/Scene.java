@@ -92,8 +92,9 @@ public class Scene{
     final FrameBuffer glow = new FrameBuffer(2, 2), glow2 = new FrameBuffer(2, 2), glow3 = new FrameBuffer(2, 2);
 
     public Scene(Cam3D cam, Fi root) throws Exception{
-        this.cam = cam; 
+        this.cam = cam;
         lib.load(root); lib.index(); lib.flames();
+        Flats.generate(lib); lib.index(); //方块体覆盖墙/建筑/单位模型后重建贴图索引
         Fi s = root.child("shaders");
         String common = s.child("common.glsl").readString();
         twins.add(s.child("mesh.vert").readString(), common + s.child("mesh.frag").readString(), x -> mesh = x);
@@ -139,7 +140,7 @@ public class Scene{
         if(t == null) return 0f;
         if(t.build != null) return sprites.on ? 0f : low(t.build.block) ? 0.9f * hs : tops.get(t.build.block.id, 4f * hs) * 0.8f;
         if(sprites.on && cliffy && Cliffs.natural(t.block())) return Cliffs.height(x, y) * hs * wallH / tall; //절벽 가장자리에 걸친 그림도 보이는 칸 그대로 집는다
-        return t.block() instanceof StaticWall ? 4.5f * hs * wallH : 0f;
+        return t.block() instanceof StaticWall ? Flats.WALL_H : 0f; //方块墙：固定高
     }
 
     static boolean low(Block b){ return b instanceof Conveyor || b instanceof StackConveyor || b instanceof Duct || b instanceof Conduit || b instanceof PayloadConveyor; }
@@ -402,9 +403,10 @@ public class Scene{
                 float part = Mathf.clamp(Math.min(c.w, c.h) / 8f, 0.35f, 1f), inset = 1f; //작은 부품은 얇게
                 if(e.item){
                     z = 0.32f * zs; float s = support(c, r, 0.8f); z0 = (Float.isNaN(s) ? topZ : s) - 0.1f; if(block instanceof Duct){ z0 = 0.95f * T; z *= 0.8f; } //관 속: 들여다보이는 바닥 위, 유리 아래
-                }else if(r.whole && !r.unit && kind != unit){ z = T; z0 = sunk > 0f ? -sunk : 0f; foot = z0;
+                }else if(r.whole && !r.unit && kind != unit){ z = Flats.flat(r) ? 1f : T; z0 = sunk > 0f ? -sunk : 0f; foot = z0;
                 }else if(kind == wall){
-                    z = T * rel * 0.6f * wallH; z0 = r.fine() ? r.top * (T * wallH - z) : 3.2f * wallH * T - (2f + r.top) * z; foot = 0f;
+                    if(Flats.flat(r)){ z = 1f; z0 = 0f; foot = 0f; } //方块墙：顶点已是格，固定 50px
+                    else{ z = T * rel * 0.6f; z0 = r.fine() ? r.top * (T - z) : 3.2f * T - (2f + r.top) * z; foot = 0f; }
                 }else if(kind == unit || r.unit && kind != bullet){
                     stand(kind, c, r, e.ghost, legs, alt, T, k, part, id, n, owner, hull, cs); z0 = uz0; z = uz; sx = usx; sy = 0f; foot = ufoot;
                     if(outline) z0 -= 0.3f;
@@ -431,6 +433,7 @@ public class Scene{
                     else{
                         boolean deep = hull != null && placed && !turning; float s = supportCached(c, r, deep ? 0.85f : 0.5f, id, n); //속이 깊은 건물에서는 테두리에 걸쳐 얹힌다
                         if(Float.isNaN(s)){ z0 = isLow ? -T + 2f * up : r.top * up; foot = ground; }
+                        else if(Flats.flat(r)){ z0 = s; z = 1f; foot = Math.max(ground, s - 1f); } //方块部件：直接落在支撑面（主体顶）上
                         else{ z0 = r.fine() ? s + (0.35f + 0.45f * part) * T * 0.8f - r.seat * k : s + (0.55f + 0.75f * part) * T * 0.8f - 2f * k; foot = turning ? s - 0.25f : Math.min(z0, s - 2f * T); if(!turning) foot = Math.max(foot, ground); if(deep){ float want = lib.partTop(block, r); if(!Float.isNaN(want)) z0 = Math.max(want, s + 0.25f * T) - r.peak * k; foot = Math.min(supportCached(c, r, 0.2f, id, n + 128), z0 + r.peak * k) - 0.25f; } }
                     }
                     //분류기와 공급기는 본체 구멍 밑에 색판을 먼저 그린다. 높아진 본체 속에 파묻히지 않게 판을 끌어올린다
@@ -509,7 +512,7 @@ public class Scene{
         else if(legs && r.name.endsWith("-leg-base")){ z = 0.55f * T * 0.6f; z0 = 2.4f * T; sx = -4.6f * T / Math.max(c.w, 1f); }
         else if(legs && r.name.endsWith("-leg")){ z = 0.55f * T * 0.6f; z0 = 3.9f * T; sx = 1.6f * T / Math.max(c.w, 1f); }
         else if(legs && r.name.endsWith("-joint")){ z = 0.6f * T * 0.6f; z0 = 4.4f * T; }
-        else if(r.whole){ z = T; z0 = alt; } //궤도 몸체
+        else if(r.whole){ z = Flats.flat(r) ? 1f : T; z0 = alt; } //方块体顶点已是格，不乘高度倍率；궤도 몸체
         else{
             float s = supportCached(c, r, 0.6f, id, n), thin = 0.45f + 0.55f * part; boolean first = Float.isNaN(s);
             float bottom = legs ? 3.2f * T : alt; z = k * thin;
@@ -600,7 +603,7 @@ public class Scene{
     float surface(float x, float y){
         Tile t = world.tileWorld(x, y); if(t == null) return 0.3f;
         if(t.build != null) return tops.get(t.build.block.id, 4f * hs);
-        return t.block() instanceof StaticWall ? 5f * hs * wallH : 0.3f;
+        return t.block() instanceof StaticWall ? Flats.WALL_H : 0.3f;
     }
 
     final IntMap<float[]> rims = new IntMap<>(); //건물의 테두리 안쪽(전력선이 닿는 자리)에서 열여섯 방향의 높이
@@ -1089,7 +1092,7 @@ public class Scene{
     public void render(){
         long t0 = Time.nanos(); share = pace.share();
         float ohs = hs, owh = wallH; hs = Core.settings.getInt("r3d-height", 100) / 100f * tall; float orl = rel; rel = Core.settings.getInt("r3d-relief", 55) / 100f; wallH = Core.settings.getInt("r3d-wall", 100) / 100f;
-        boolean ocl = cliffy; cliffy = Core.settings.getInt("r3d-wallstyle", 1) == 1; cliffs.sc = this; cliffs.join(cliffy, rel); fineLand = Core.settings.getBool("r3d-ground", true); land.prepare();
+        boolean ocl = cliffy; cliffy = false; cliffs.sc = this; cliffs.join(false, rel); fineLand = Core.settings.getBool("r3d-ground", true); land.prepare(); //连体悬崖关停：墙一律原版贴图方块
         if(ohs != hs || owh != wallH || ocl != cliffy || orl != rel){ for(Chunk c : chunks){ c.dirty = true; c.kept = null; } supports.clear(); tops.clear(); rims.clear(); pipeLow.clear(); paneZ.clear(); }
         flyZ = Core.settings.getInt("r3d-fly", 26); lodDist = Core.settings.getInt("r3d-lod", 45) * 8f; drawDist = Core.settings.getInt("r3d-dist", 90); cam.range = drawDist >= endless ? Mathf.len(world.unitWidth(), world.unitHeight()) * 1.45f : drawDist * tilesize; dot = 2f * 0.41421f / lines(); pixel = 0.7f * 2f * 0.41421f / Core.graphics.getHeight() * 360f / lodDist; //모델은 그리는 해상도를 낮춰도 화면 크기로 고른다. 작은 부속까지 사라지면 낮춘 것보다 더 거칠어 보인다
         if(chunks.length == 0) reset();

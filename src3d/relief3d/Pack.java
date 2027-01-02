@@ -14,6 +14,18 @@ final class Pack{
     private int side = -1, lid = Short.MAX_VALUE; private float w, h; //네 변 가운데 하나만 쓰거나, 이 높이(1/256)에서 꼭지를 자른 것
 
     Pack(int points, int[] marks, byte[] data){ this.points = points; this.marks = marks; this.data = data; }
+
+    private boolean plain; //Flats 运行时生成：data 已是展开后的 models.bin 布局，不再解压
+    /** Flats 运行时生成用。verts = points*15 字节（6 个 little-endian short：x*16,y*16,z*256,AO*255,u*16,v*16 + 法线 3 byte）；
+     *  ks = unfold 编码的顶点号差值（k=0 表示新顶点）。 */
+    static Pack from(byte[] verts, short[] ks){
+        byte[] all = new byte[verts.length + ks.length * 2];
+        System.arraycopy(verts, 0, all, 0, verts.length);
+        for(int i = 0; i < ks.length; i++){ all[verts.length + i * 2] = (byte)ks[i]; all[verts.length + i * 2 + 1] = (byte)(ks[i] >> 8); }
+        Pack p = new Pack(verts.length / 15, new int[]{ks.length}, all);
+        p.plain = true;
+        return p;
+    }
     private Pack copy(){ Pack p = new Pack(points, marks, data); p.side = side; p.lid = lid; p.w = w; p.h = h; return p; }
     /** 가운데에서 본 방향으로 나눈 네 변 가운데 하나. 대각선을 넘는 삼각형은 변환기가 미리 잘라 두었다. 그쪽에 아무것도 없으면 null */
     Pack side(int k, float w, float h){ Pack p = copy(); p.side = k; p.w = w; p.h = h; p.unfold(); return total == 0 ? null : p; }
@@ -25,11 +37,18 @@ final class Pack{
     private static ByteBuffer points8, marks8;
     private void unfold(){
         int m = 0; for(int k : marks) m += k; int size = points * 15 + m * 2; if(raw.length < size) raw = new byte[size]; if(v.length < points * 6) v = new short[points * 6]; if(n.length < points * 3) n = new byte[points * 3]; if(id.length < m) id = new short[m];
-        Inflater f = new Inflater(); f.setInput(data); int o = 0; try{ while(o < size){ int k = f.inflate(raw, o, size - o); if(k <= 0) break; o += k; } }catch(DataFormatException e){ throw new ArcRuntimeException("Relief 3D: models.bin 읽기 실패", e); }finally{ f.end(); }
+        int o = 0;
+        if(plain){ //Flats 生成的未压缩数据：通道已是最终值，直接展开
+            for(int c = 0; c < 6; c++, o += points * 2) for(int i = 0; i < points; i++) v[i * 6 + c] = (short)(data[o + i * 2] & 0xff | (data[o + i * 2 + 1] & 0xff) << 8);
+            for(int c = 0; c < 3; c++, o += points) for(int i = 0; i < points; i++) n[i * 3 + c] = data[o + i];
+            for(int i = 0, next = 0; i < m; i++){ int k = data[o + i] & 0xff | (data[o + m + i] & 0xff) << 8; id[i] = (short)(next - k); if(k == 0) next++; }
+        }else{
+        Inflater f = new Inflater(); f.setInput(data); try{ while(o < size){ int k = f.inflate(raw, o, size - o); if(k <= 0) break; o += k; } }catch(DataFormatException e){ throw new ArcRuntimeException("Relief 3D: models.bin 읽기 실패", e); }finally{ f.end(); }
         if(o < size) throw new ArcRuntimeException("Relief 3D: models.bin이 잘렸습니다"); o = 0;
         for(int c = 0; c < 6; c++, o += points * 2){ int a = 0; for(int i = 0; i < points; i++){ int z = raw[o + i] & 0xff | (raw[o + points + i] & 0xff) << 8; a += z >>> 1 ^ -(z & 1); v[i * 6 + c] = (short)a; } }
         for(int c = 0; c < 3; c++, o += points){ byte a = 0; for(int i = 0; i < points; i++) n[i * 3 + c] = a += raw[o + i]; }
         for(int i = 0, next = 0; i < m; i++){ int k = raw[o + i] & 0xff | (raw[o + m + i] & 0xff) << 8; id[i] = (short)(next - k); if(k == 0) next++; }
+        }
         if(lid < Short.MAX_VALUE) for(int i = 2; i < points * 6; i += 6) if(v[i] > lid) v[i] = (short)lid;
         total = m; if(side < 0) return; total = 0;
         for(int i = 0; i < m; i += 3){

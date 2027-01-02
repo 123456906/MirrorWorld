@@ -30,6 +30,7 @@ public class Relief{
     public Relief[] side; public Relief gateIn, gateOut; public float floor; //화물 건물: 네 변(오른쪽, 위, 왼쪽, 아래)과, 문이 열린 변(들어오는 문은 왼쪽, 나가는 문은 오른쪽 기준)
     public boolean whole; //땅에 서 있는 온전한 입체(나무, 덤불, 결정, 궤도): 몸통을 늘리지 않고 통째로 키운다
     public boolean loop; //고리로 말아 돌리는 궤도 띠
+    public boolean plainModel; //Flats 运行时生成的方块体（顶点高度单位已是格）
     public Relief ring; //몸통과 따로 오르내리는 고리(위상 컨베이어와 위상 파이프)
     public Relief crown; //숲 안쪽에 서서 윗부분만 보일 때 쓰는 메시
     public Pack far; //멀리서 쓰는 단순한 메시(없으면 상자)
