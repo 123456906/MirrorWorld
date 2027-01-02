@@ -44,9 +44,11 @@ final class Flats{
         for(Block b : content.blocks()){
             if(b == null) continue;
             try{
-                if(b instanceof StaticWall || b instanceof Cliff) wall(lib, b);
+                if(b instanceof Cliff) continue; //悬崖无独立贴图，贴地处理
+                if(b instanceof StaticWall) wall(lib, b);
+                else if(b instanceof StaticTree) tree(lib, b);
+                else if(b instanceof Prop) prop(lib, b); //环境装饰也用方块体（baked 模型已删）
                 else if(b.synthetic()) building(lib, b);
-                //环境装饰（岩石/植物等 Prop）保留 Relief3D 原模型，不生成方块体
             }catch(Throwable t){
                 Log.err("Flats: block @: @", b.name, t);
             }
@@ -169,15 +171,54 @@ final class Flats{
     // --------------------------------------------------------------- 墙
 
     private static void wall(Reliefs lib, Block b){
-        TextureRegion reg = wallRegion(b);
+        //墙的 atlas 名带 variant 后缀（copper-wall1/2/3…）：每个实际绘制的 region
+        //各注册一个模型，index() 才能按 region 名匹配上（主名匹配不上 variant）
+        if(b instanceof StaticWall s && s.variants > 0 && s.variantRegions.length > 0){
+            for(TextureRegion reg : s.variantRegions){
+                if(reg == null || !reg.found()) continue;
+                String pn = atlasName(reg);
+                if(pn == null) pn = b.name + "-wall";
+                int w = Math.max(reg.width, 1), h = Math.max(reg.height, 1);
+                put(lib, pn, w, h, box(reg, w, h, WALL_H), WALL_H, reg);
+            }
+        }else{
+            TextureRegion reg = b.region;
+            if(reg == null || !reg.found()) return;
+            String pn = atlasName(reg);
+            if(pn == null) pn = b.name;
+            int w = Math.max(reg.width, 1), h = Math.max(reg.height, 1);
+            put(lib, pn, w, h, box(reg, w, h, WALL_H), WALL_H, reg);
+        }
+    }
+
+    /** 树木：树冠贴图方块（整株一个盒，高度走 WALL_H）。 */
+    private static void tree(Reliefs lib, Block b){
+        TextureRegion reg = b.variants > 0 && b.variantRegions.length > 0 ? b.variantRegions[0] : b.region;
         if(reg == null || !reg.found()) return;
         int w = Math.max(reg.width, 1), h = Math.max(reg.height, 1);
         put(lib, b.name, w, h, box(reg, w, h, WALL_H), WALL_H, reg);
     }
 
-    private static TextureRegion wallRegion(Block b){
-        if(b instanceof StaticWall s) return s.variants > 0 && s.variantRegions.length > 0 ? s.variantRegions[0] : s.region;
-        return b.region;
+    /** 环境装饰（岩石/植物）：贴图方块，高度按贴图大小取 2~6 格。 */
+    private static void prop(Reliefs lib, Block b){
+        if(b.variants > 0 && b.variantRegions.length > 0){
+            for(TextureRegion reg : b.variantRegions){
+                if(reg == null || !reg.found()) continue;
+                String pn = atlasName(reg);
+                if(pn == null || lib.byName.containsKey(pn)) continue;
+                int w = Math.max(reg.width, 1), h = Math.max(reg.height, 1);
+                float ph = Math.min(6f, Math.max(2f, Math.max(w, h) / 16f));
+                put(lib, pn, w, h, box(reg, w, h, ph), ph, reg, false);
+            }
+        }else{
+            TextureRegion reg = b.region;
+            if(reg == null || !reg.found()) return;
+            String pn = atlasName(reg);
+            if(pn == null) pn = b.name;
+            int w = Math.max(reg.width, 1), h = Math.max(reg.height, 1);
+            float ph = Math.min(6f, Math.max(2f, Math.max(w, h) / 16f));
+            put(lib, pn, w, h, box(reg, w, h, ph), ph, reg, false);
+        }
     }
 
     // --------------------------------------------------------------- 建筑

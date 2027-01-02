@@ -39,6 +39,7 @@ public class Reliefs{
     public void load(Fi root) throws IOException{
         loadTops(root.child("tops.txt")); Seq<Texture> pages = new Seq<>();
         for(int i = 0; Pages.has(root, "fine" + i + "_a.png"); i++) for(String k : new String[]{"_a", "_b"}){ Texture t = Pages.open(root, "fine" + i + k + ".png"); pages.add(t); loaded.add(t); }
+        if(!root.child("models.bin").exists()){ cap(); return; } //全部模型由 Flats 程序化生成（baked 模型已移除）
         Seq<Relief> panes = new Seq<>(), fars = new Seq<>(); ObjectMap<String, Pack> few = new ObjectMap<>();
         try(DataInputStream in = new DataInputStream(new BufferedInputStream(root.child("models.bin").read(), 1 << 16))){
             if(in.readInt() != 0x52334431) throw new IOException("models.bin의 형식이 다릅니다");

@@ -74,7 +74,7 @@ public class Relief3D extends Mod{
                 if(root3d == null){
                     try{
                         Mods.LoadedMod lm = mods.getMod(MirrorWorld.MirrorWorld.class);
-                        if(lm != null && lm.root.child("relief3d").child("models.bin").exists()) root3d = lm.root.child("relief3d");
+                        if(lm != null && lm.root.child("relief3d").child("shaders").exists()) root3d = lm.root.child("relief3d"); //baked 模型已删，shaders 目录即 3D 资产根
                         MirrorWorld.MrDebug.log("r3d.ClientLoad: MirrorWorld root probe, found=" + (root3d != null));
                     }catch(Throwable ignored){}
                 }
