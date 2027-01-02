@@ -21,7 +21,9 @@ final class Pack{
     static Pack from(byte[] verts, short[] ks){
         byte[] all = new byte[verts.length + ks.length * 2];
         System.arraycopy(verts, 0, all, 0, verts.length);
-        for(int i = 0; i < ks.length; i++){ all[verts.length + i * 2] = (byte)ks[i]; all[verts.length + i * 2 + 1] = (byte)(ks[i] >> 8); }
+        //顶点号区布局必须与 unfold() plain 分支的读法一致：先全部低字节，再全部高字节（分离，非交错）
+        for(int i = 0; i < ks.length; i++) all[verts.length + i] = (byte)ks[i];
+        for(int i = 0; i < ks.length; i++) all[verts.length + ks.length + i] = (byte)(ks[i] >> 8);
         Pack p = new Pack(verts.length / 15, new int[]{ks.length}, all);
         p.plain = true;
         return p;

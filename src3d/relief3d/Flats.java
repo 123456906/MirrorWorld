@@ -61,6 +61,9 @@ final class Flats{
 
     // --------------------------------------------------------------- 建模
 
+    /** 当前要写的顶点 AO（0..255），quad/side 写顶点时使用。 */
+    static float ao = 255f;
+
     /**
      * 造一个盒子模型。顶面贴 region（宽高 = 贴图原尺寸），四侧壁用 region
      * 四边最后一排/列像素竖向拉伸。顶点顺序、绕序与法线逐字对齐 Pack.box()（本管线
@@ -72,7 +75,9 @@ final class Flats{
         int points = 20; //顶面4 + 四侧各4
         FloatSeq vx = new FloatSeq(points * 8); //x,y,z,u,v,nx,ny,nz（打包前中间态）
         //顶面：与 Pack.box 顶面完全同序（(0,h)→(w,h)→(w,0)→(0,0)，法线 (0,0,1)），UV = 顶点 xy
-        quad(vx, 0, h, height, w, h, height, w, 0, height, 0, 0, height, 0f, 0f, 1f,
+        //顶面 z 略低 0.001 格：相邻同高墙共面 z-fight 会闪出缺角
+        ao = 235f;
+        quad(vx, 0, h, height - 0.001f, w, h, height - 0.001f, w, 0, height - 0.001f, 0, 0, height - 0.001f, 0f, 0f, 1f,
              0f, h, w, h, w, 0f, 0f, 0f);
         //四壁：与 Pack.box 四壁同序同法线；贴图 u 沿边行程、v 固定在边缘半像素处
         //（与 baked 模型的侧壁 UV 惯例一致：duo 西壁 u=定值列、v=y；南壁 u=x、v=定值行）
@@ -89,7 +94,7 @@ final class Flats{
             cur[i][0] = (int)Math.round(x * 16);
             cur[i][1] = (int)Math.round(y * 16);
             cur[i][2] = (int)Math.round(z * 256);
-            cur[i][3] = 255;
+            cur[i][3] = (int)ao;
             cur[i][4] = (int)Math.round(u * 16);
             cur[i][5] = (int)Math.round(v * 16);
         }
@@ -125,21 +130,25 @@ final class Flats{
 
     /** 一个侧面：底边 (ax,ay)→(bx,by)，法线 (nx,ny)（世界朝外），底两端 + 顶两端。
      *  贴图 u 沿底边行程（= 边另一轴的局部坐标）、v 固定在边缘行/列 fix。
-     *  顶点顺序与 Pack.box 对应壁完全一致（含两端先后）。 */
+     *  顶点顺序与 Pack.box 对应壁完全一致（含两端先后）。
+     *  AO：底边暗（150）顶边亮（230）—— 墙脚缝隙处自然变暗。 */
     private static void side(FloatSeq vx, float ax, float ay, float bx, float by, float h, float nx, float ny, float fix){
         //Pack.box 的南壁：(0,h)→(w,h)→(w,h,T)→(0,h,T)，u 沿 +x，v = h-e（底排）
         //东壁：(w,h)→(w,0)→(w,0,T)→(w,h,T)，u = w-e（定值列）……纵向壁 u 固定、v 沿边
         boolean alongX = Math.abs(bx - ax) > Math.abs(by - ay);
+        ao = 150f;
         if(alongX){
             //横向壁：u = 局部 x（沿边）、v = fix
             vx.addAll(ax, ay, 0f, ax, fix, nx, ny, 0f);
             vx.addAll(bx, by, 0f, bx, fix, nx, ny, 0f);
+            ao = 230f;
             vx.addAll(bx, by, h, bx, fix, nx, ny, 0f);
             vx.addAll(ax, ay, h, ax, fix, nx, ny, 0f);
         }else{
             //纵向壁：u = fix、v = 局部 y（沿边）
             vx.addAll(ax, ay, 0f, fix, ay, nx, ny, 0f);
             vx.addAll(bx, by, 0f, fix, by, nx, ny, 0f);
+            ao = 230f;
             vx.addAll(bx, by, h, fix, by, nx, ny, 0f);
             vx.addAll(ax, ay, h, fix, ay, nx, ny, 0f);
         }
